@@ -5,7 +5,7 @@ import {
   PRODUCT_DATE_BASIS,
   PRODUCT_SORT_BY,
   SORT_DIRECTION,
-} from '../constants/products';
+} from '@ocop/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminProductsRepository } from './admin/admin-products.repository';
 import { AdminScoringRepository } from './admin/admin-scoring.repository';

@@ -16,15 +16,18 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { ProductUpdateDto, ProductWriteDto } from './products.dto';
 import {
+  enumValues,
   PRODUCT_DATE_BASIS,
+  PRODUCT_REGISTRATION_TYPE,
+  PRODUCT_SORT_BY,
   SORT_DIRECTION,
-  productDateBasisValues,
-  productRegistrationTypes,
-  productSortByValues,
-  sortDirectionValues,
-} from '../constants/products';
+  type ProductDateBasis,
+  type ProductRegistrationType,
+  type ProductSortBy,
+  type SortDirection,
+} from '@ocop/shared';
+import { ProductUpdateDto, ProductWriteDto } from './products.dto';
 
 const trimText = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -103,10 +106,10 @@ export class AdminProductQueryDto {
   @IsEnum(ProductStatus)
   status?: ProductStatus;
 
-  @ApiPropertyOptional({ enum: productRegistrationTypes })
+  @ApiPropertyOptional({ enum: [...enumValues(PRODUCT_REGISTRATION_TYPE)] })
   @IsOptional()
-  @IsIn(productRegistrationTypes)
-  registrationType?: (typeof productRegistrationTypes)[number];
+  @IsIn(enumValues(PRODUCT_REGISTRATION_TYPE))
+  registrationType?: ProductRegistrationType;
 
   @ApiPropertyOptional({ minimum: 2020, maximum: 2100 })
   @IsOptional()
@@ -117,13 +120,12 @@ export class AdminProductQueryDto {
   assessmentYear?: number;
 
   @ApiPropertyOptional({
-    enum: productDateBasisValues,
+    enum: [...enumValues(PRODUCT_DATE_BASIS)],
     default: PRODUCT_DATE_BASIS.SUBMITTED_AT,
   })
   @IsOptional()
-  @IsIn(productDateBasisValues)
-  dateBasis: (typeof productDateBasisValues)[number] =
-    PRODUCT_DATE_BASIS.SUBMITTED_AT;
+  @IsIn(enumValues(PRODUCT_DATE_BASIS))
+  dateBasis: ProductDateBasis = PRODUCT_DATE_BASIS.SUBMITTED_AT;
 
   @ApiPropertyOptional({ format: 'date-time' })
   @ValidateIf((_object, value) => value !== undefined)
@@ -145,18 +147,18 @@ export class AdminProductQueryDto {
   @Max(5)
   starRating?: 1 | 2 | 3 | 4 | 5;
 
-  @ApiPropertyOptional({ enum: productSortByValues })
+  @ApiPropertyOptional({ enum: [...enumValues(PRODUCT_SORT_BY)] })
   @IsOptional()
-  @IsIn(productSortByValues)
-  sortBy?: (typeof productSortByValues)[number];
+  @IsIn(enumValues(PRODUCT_SORT_BY))
+  sortBy?: ProductSortBy;
 
   @ApiPropertyOptional({
-    enum: sortDirectionValues,
+    enum: [...enumValues(SORT_DIRECTION)],
     default: SORT_DIRECTION.DESC,
   })
   @IsOptional()
-  @IsIn(sortDirectionValues)
-  sortDirection?: (typeof sortDirectionValues)[number];
+  @IsIn(enumValues(SORT_DIRECTION))
+  sortDirection?: SortDirection;
 }
 
 export class AdminProductCreateDto extends ProductWriteDto {

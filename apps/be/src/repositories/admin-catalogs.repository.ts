@@ -4,19 +4,17 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Prisma, ProductStatus } from '@prisma/client';
-import type {
-  AdminCategoryDetail,
-  AdminCategoryRecord,
-  AdminCategorySortBy,
-  LocalityQuery,
-  LocalityRecord,
-  LocalitySortBy,
-} from '@ocop/shared';
 import {
   ADMIN_CATEGORY_SORT_BY,
   LOCALITY_SORT_BY,
   SORT_DIRECTION,
-} from '../constants/products';
+  type AdminCategoryDetail,
+  type AdminCategoryRecord,
+  type AdminCategorySortBy,
+  type LocalityQuery,
+  type LocalityRecord,
+  type LocalitySortBy,
+} from '@ocop/shared';
 import type {
   AdminCategoriesQueryDto,
   CreateLocalityDto,

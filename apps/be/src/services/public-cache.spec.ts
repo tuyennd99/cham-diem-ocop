@@ -1,7 +1,7 @@
 import { Module, NotFoundException } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ProductPublicationState, ProductStatus } from '@prisma/client';
-import { SORT_DIRECTION } from '../constants/products';
+import { SORT_DIRECTION } from '@ocop/shared';
 import type {
   CreateLocalityDto,
   PublicLocalitiesQueryDto,

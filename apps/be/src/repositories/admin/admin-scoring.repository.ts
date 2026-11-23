@@ -7,19 +7,17 @@ import {
   Role,
   StaffPermission,
 } from '@prisma/client';
-import type {
-  AdminCriteriaSetDetail,
-  AdminCriteriaSetRecord,
-  AdminCriteriaSetSortBy,
-  AdminEvaluationRecord,
-  AdminEvaluationSortBy,
-  SortDirection,
-} from '@ocop/shared';
 import {
   ADMIN_CRITERIA_SET_SORT_BY,
   ADMIN_EVALUATION_SORT_BY,
   SORT_DIRECTION,
-} from '../../constants/products';
+  type AdminCriteriaSetDetail,
+  type AdminCriteriaSetRecord,
+  type AdminCriteriaSetSortBy,
+  type AdminEvaluationRecord,
+  type AdminEvaluationSortBy,
+  type SortDirection,
+} from '@ocop/shared';
 import { computePaginationSkip } from '../../dtos/common.dto';
 import type {
   AdminCriteriaSetsQueryDto,

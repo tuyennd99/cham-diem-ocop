@@ -14,7 +14,10 @@ import {
 } from '@prisma/client';
 import {
   isSeoEligibleProduct,
+  PRODUCT_DATE_BASIS,
+  PRODUCT_SORT_BY,
   SEO_ELIGIBLE_PRODUCT_STATUSES,
+  SORT_DIRECTION,
   type ProductSortBy,
 } from '@ocop/shared';
 import { type OrderByBuilder, resolveOrderBy } from '../prisma/order-by';
@@ -26,10 +29,7 @@ import {
   MAX_ATTACHMENTS_PER_PRODUCT,
   MAX_FILES_PER_PRODUCT,
   MAX_VIDEOS_PER_PRODUCT,
-  PRODUCT_DATE_BASIS,
   PRODUCT_MUTATION_ACTOR_KIND,
-  PRODUCT_SORT_BY,
-  SORT_DIRECTION,
 } from '../constants/products';
 import type { MyProductsQueryDto } from '../dtos/products.dto';
 import { isVideoAttachmentName } from '../utils/product-files';

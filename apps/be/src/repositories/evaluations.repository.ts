@@ -13,12 +13,15 @@ import {
   Role,
   StaffPermission,
 } from '@prisma/client';
-import type { JudgeQueueSortBy, SortDirection } from '@ocop/shared';
+import {
+  JUDGE_QUEUE_SORT_BY,
+  SORT_DIRECTION,
+  type JudgeQueueSortBy,
+  type SortDirection,
+} from '@ocop/shared';
 import {
   EVALUATION_HISTORY_ACTION,
-  JUDGE_QUEUE_SORT_BY,
   PRODUCT_RESULT_HISTORY_ACTION,
-  SORT_DIRECTION,
 } from '../constants/products';
 import { type OrderByBuilder, resolveOrderBy } from '../prisma/order-by';
 import { PrismaService } from '../prisma/prisma.service';

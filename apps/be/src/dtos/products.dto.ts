@@ -21,13 +21,16 @@ import {
   ValidateNested,
 } from 'class-validator';
 import {
+  enumValues,
   PRODUCT_DATE_BASIS,
+  PRODUCT_REGISTRATION_TYPE,
+  PRODUCT_SORT_BY,
   SORT_DIRECTION,
-  productDateBasisValues,
-  productRegistrationTypes,
-  productSortByValues,
-  sortDirectionValues,
-} from '../constants/products';
+  type ProductDateBasis,
+  type ProductRegistrationType,
+  type ProductSortBy,
+  type SortDirection,
+} from '@ocop/shared';
 
 import {
   normalizedEmail,
@@ -115,11 +118,14 @@ export class ProductApplicationDto {
   @MaxLength(320)
   email?: string;
 
-  @ApiPropertyOptional({ enum: productRegistrationTypes, nullable: true })
+  @ApiPropertyOptional({
+    enum: [...enumValues(PRODUCT_REGISTRATION_TYPE)],
+    nullable: true,
+  })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(trimRequired)
-  @IsIn(productRegistrationTypes)
-  registrationType?: (typeof productRegistrationTypes)[number];
+  @IsIn(enumValues(PRODUCT_REGISTRATION_TYPE))
+  registrationType?: ProductRegistrationType;
 
   @ApiPropertyOptional({ minimum: 1, maximum: 100000, nullable: true })
   @IsOptional()
@@ -299,10 +305,10 @@ export class MyProductsQueryDto {
   @IsEnum(ProductStatus)
   status?: ProductStatus;
 
-  @ApiPropertyOptional({ enum: productRegistrationTypes })
+  @ApiPropertyOptional({ enum: [...enumValues(PRODUCT_REGISTRATION_TYPE)] })
   @IsOptional()
-  @IsIn(productRegistrationTypes)
-  registrationType?: (typeof productRegistrationTypes)[number];
+  @IsIn(enumValues(PRODUCT_REGISTRATION_TYPE))
+  registrationType?: ProductRegistrationType;
 
   @ApiPropertyOptional({ minimum: 2020, maximum: 2100 })
   @IsOptional()
@@ -313,13 +319,12 @@ export class MyProductsQueryDto {
   assessmentYear?: number;
 
   @ApiPropertyOptional({
-    enum: productDateBasisValues,
+    enum: [...enumValues(PRODUCT_DATE_BASIS)],
     default: PRODUCT_DATE_BASIS.SUBMITTED_AT,
   })
   @IsOptional()
-  @IsIn(productDateBasisValues)
-  dateBasis: (typeof productDateBasisValues)[number] =
-    PRODUCT_DATE_BASIS.SUBMITTED_AT;
+  @IsIn(enumValues(PRODUCT_DATE_BASIS))
+  dateBasis: ProductDateBasis = PRODUCT_DATE_BASIS.SUBMITTED_AT;
 
   @ApiPropertyOptional({ format: 'date-time' })
   @ValidateIf((_object, value) => value !== undefined)
@@ -341,18 +346,18 @@ export class MyProductsQueryDto {
   @Max(5)
   starRating?: 1 | 2 | 3 | 4 | 5;
 
-  @ApiPropertyOptional({ enum: productSortByValues })
+  @ApiPropertyOptional({ enum: [...enumValues(PRODUCT_SORT_BY)] })
   @IsOptional()
-  @IsIn(productSortByValues)
-  sortBy?: (typeof productSortByValues)[number];
+  @IsIn(enumValues(PRODUCT_SORT_BY))
+  sortBy?: ProductSortBy;
 
   @ApiPropertyOptional({
-    enum: sortDirectionValues,
+    enum: [...enumValues(SORT_DIRECTION)],
     default: SORT_DIRECTION.DESC,
   })
   @IsOptional()
-  @IsIn(sortDirectionValues)
-  sortDirection?: (typeof sortDirectionValues)[number];
+  @IsIn(enumValues(SORT_DIRECTION))
+  sortDirection?: SortDirection;
 }
 
 const trimNullableOptional = ({ value }: { value: unknown }) =>

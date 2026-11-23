@@ -18,26 +18,26 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import type {
-  AdminUserQuery,
-  AdminUserSortBy,
-  CreateAdminUserInput,
-  ResetAdminUserPasswordInput,
-  UpdateAdminUserProfileInput,
-  UpdateAdminUserStatusInput,
-  CreateOrganizationUnitInput,
-  OrganizationUnitQuery,
-  OrganizationUnitSortBy,
-  SortDirection,
-  UpdateOrganizationUnitInput,
+import {
+  ADMIN_USER_SORT_BY,
+  enumValues,
+  ORGANIZATION_UNIT_SORT_BY,
+  SORT_DIRECTION,
+  USER_KIND,
+  type AdminUserQuery,
+  type AdminUserSortBy,
+  type CreateAdminUserInput,
+  type ResetAdminUserPasswordInput,
+  type UpdateAdminUserProfileInput,
+  type UpdateAdminUserStatusInput,
+  type CreateOrganizationUnitInput,
+  type OrganizationUnitQuery,
+  type OrganizationUnitSortBy,
+  type SortDirection,
+  type UpdateOrganizationUnitInput,
+  type UserKind,
 } from '@ocop/shared';
 import { Role, StaffPermission } from '@prisma/client';
-import { USER_KIND, type UserKind } from '../constants/auth';
-import {
-  adminUserSortByValues,
-  organizationUnitSortByValues,
-  sortDirectionValues,
-} from '../constants/products';
 
 import {
   normalizedEmail,
@@ -86,14 +86,14 @@ export class OrganizationUnitsQueryDto implements OrganizationUnitQuery {
   @MaxLength(100)
   managingAgencyId?: string;
 
-  @ApiPropertyOptional({ enum: organizationUnitSortByValues })
+  @ApiPropertyOptional({ enum: [...enumValues(ORGANIZATION_UNIT_SORT_BY)] })
   @IsOptional()
-  @IsIn(organizationUnitSortByValues)
+  @IsIn(enumValues(ORGANIZATION_UNIT_SORT_BY))
   sortBy?: OrganizationUnitSortBy;
 
-  @ApiPropertyOptional({ enum: sortDirectionValues })
+  @ApiPropertyOptional({ enum: [...enumValues(SORT_DIRECTION)] })
   @IsOptional()
-  @IsIn(sortDirectionValues)
+  @IsIn(enumValues(SORT_DIRECTION))
   sortDirection?: SortDirection;
 }
 
@@ -245,19 +245,19 @@ export class AdminUsersQueryDto implements AdminUserQuery {
   @IsBoolean()
   verified?: boolean;
 
-  @ApiPropertyOptional({ enum: USER_KIND })
+  @ApiPropertyOptional({ enum: [...enumValues(USER_KIND)] })
   @IsOptional()
-  @IsEnum(USER_KIND)
+  @IsIn(enumValues(USER_KIND))
   kind?: UserKind;
 
-  @ApiPropertyOptional({ enum: adminUserSortByValues })
+  @ApiPropertyOptional({ enum: [...enumValues(ADMIN_USER_SORT_BY)] })
   @IsOptional()
-  @IsIn(adminUserSortByValues)
+  @IsIn(enumValues(ADMIN_USER_SORT_BY))
   sortBy?: AdminUserSortBy;
 
-  @ApiPropertyOptional({ enum: sortDirectionValues })
+  @ApiPropertyOptional({ enum: [...enumValues(SORT_DIRECTION)] })
   @IsOptional()
-  @IsIn(sortDirectionValues)
+  @IsIn(enumValues(SORT_DIRECTION))
   sortDirection?: SortDirection;
 }
 

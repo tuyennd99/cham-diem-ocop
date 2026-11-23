@@ -12,6 +12,8 @@ import {
   StaffPermission,
 } from '@prisma/client';
 import {
+  PRODUCT_SORT_BY,
+  SORT_DIRECTION,
   toWireContract,
   type AdminProductDetail,
   type ManagingAgencySummary,
@@ -20,11 +22,7 @@ import {
   type ProductSortBy,
   type RegistrationSnapshot,
 } from '@ocop/shared';
-import {
-  PRODUCT_RESULT_HISTORY_ACTION,
-  PRODUCT_SORT_BY,
-  SORT_DIRECTION,
-} from '../../constants/products';
+import { PRODUCT_RESULT_HISTORY_ACTION } from '../../constants/products';
 import type { AdminProductQueryDto } from '../../dtos/admin-products.dto';
 import { type OrderByBuilder, resolveOrderBy } from '../../prisma/order-by';
 import { PrismaService } from '../../prisma/prisma.service';

@@ -5,13 +5,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, ProductStatus, Role, StaffPermission } from '@prisma/client';
-import type { AdminUserSortBy, OrganizationUnitSortBy } from '@ocop/shared';
-import { USER_KIND } from '../constants/auth';
 import {
   ADMIN_USER_SORT_BY,
   ORGANIZATION_UNIT_SORT_BY,
   SORT_DIRECTION,
-} from '../constants/products';
+  USER_KIND,
+  type AdminUserSortBy,
+  type OrganizationUnitSortBy,
+} from '@ocop/shared';
 import type {
   AdminUsersQueryDto,
   CreateAdminUserDto,

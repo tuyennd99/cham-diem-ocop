@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { SORT_DIRECTION } from '../constants/products';
+import { SORT_DIRECTION } from '@ocop/shared';
 import type { RedisService } from '../services/redis.service';
 
 const logger = new Logger('PublicCache');

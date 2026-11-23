@@ -7,6 +7,7 @@ import {
   JUDGE_QUEUE_SORT_BY,
   LOCALITY_SORT_BY,
   ORGANIZATION_UNIT_SORT_BY,
+  parseEnum,
   PRODUCT_DATE_BASIS,
   PRODUCT_REGISTRATION_TYPE,
   PRODUCT_SORT_BY,
@@ -26,19 +27,13 @@ import {
   type AdminReportQuery,
   type AdminUserQuery,
   type AdminUserSortBy,
-  type EvaluationRecordStatus,
   type JudgeQueueQuery,
-  type JudgeQueueSortBy,
   type LocalityQuery,
   type LocalitySortBy,
   type MyProductQuery,
   type OrganizationUnitQuery,
   type OrganizationUnitSortBy,
-  type ProductRegistrationType,
-  type ProductStatus,
-  type ReportGroupBy,
   type SortDirection,
-  type StaffPermission,
 } from '@ocop/shared';
 import {
   ADMIN_CATALOG_TAB,
@@ -59,26 +54,10 @@ export type AdminProductSearch = AdminProductQuery & {
   returnProductId?: string;
 };
 
-const PRODUCT_STATUSES: readonly ProductStatus[] = [
-  PRODUCT_STATUS.DRAFT,
-  PRODUCT_STATUS.SUBMITTED,
-  PRODUCT_STATUS.RETURNED,
-  PRODUCT_STATUS.APPROVED,
-  PRODUCT_STATUS.SCORING,
-  PRODUCT_STATUS.COMPLETED,
-];
-const REGISTRATION_TYPES: readonly ProductRegistrationType[] = [
-  PRODUCT_REGISTRATION_TYPE.FIRST,
-  PRODUCT_REGISTRATION_TYPE.UPGRADE,
-  PRODUCT_REGISTRATION_TYPE.REASSESSMENT,
-];
-const DETAIL_TABS: readonly AdminProductDetailTab[] = [
-  ADMIN_PRODUCT_DETAIL_TAB.INFORMATION,
-  ADMIN_PRODUCT_DETAIL_TAB.REGISTRATION,
-  ADMIN_PRODUCT_DETAIL_TAB.FILES,
-  ADMIN_PRODUCT_DETAIL_TAB.PROGRESS,
-  ADMIN_PRODUCT_DETAIL_TAB.RESULTS,
-];
+const RETURN_MODES = {
+  PRODUCTS: PRODUCT_WORKSPACE_MODE.PRODUCTS,
+  REGISTRATIONS: PRODUCT_WORKSPACE_MODE.REGISTRATIONS,
+} as const;
 
 function parseScalarInt(
   value: unknown,
@@ -113,11 +92,6 @@ function parseScalarBoolean(value: unknown): boolean | undefined {
   return undefined;
 }
 
-function parseEnum<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
-  if (typeof value !== 'string') return undefined;
-  return (allowed as readonly string[]).includes(value) ? (value as T) : undefined;
-}
-
 export function parseAdminProductSearch(search: Record<string, unknown>): AdminProductSearch {
   const result: AdminProductSearch = {
     page: parseScalarInt(search.page, 1, 100000, 1) ?? 1,
@@ -144,19 +118,16 @@ export function parseAdminProductSearch(search: Record<string, unknown>): AdminP
   if (localityId !== undefined) result.localityId = localityId;
   if (unmappedLocality !== undefined) result.unmappedLocality = unmappedLocality;
 
-  const status = parseEnum(search.status, PRODUCT_STATUSES);
+  const status = parseEnum(PRODUCT_STATUS, search.status);
   if (status !== undefined) result.status = status;
 
-  const registrationType = parseEnum(search.registrationType, REGISTRATION_TYPES);
+  const registrationType = parseEnum(PRODUCT_REGISTRATION_TYPE, search.registrationType);
   if (registrationType !== undefined) result.registrationType = registrationType;
 
   const assessmentYear = parseScalarInt(search.assessmentYear, 2020, 2100);
   if (assessmentYear !== undefined) result.assessmentYear = assessmentYear;
 
-  const dateBasis = parseEnum(search.dateBasis, [
-    PRODUCT_DATE_BASIS.SUBMITTED_AT,
-    PRODUCT_DATE_BASIS.COMPLETED_AT,
-  ] as const);
+  const dateBasis = parseEnum(PRODUCT_DATE_BASIS, search.dateBasis);
   if (dateBasis !== undefined) result.dateBasis = dateBasis;
 
   if (search.from !== undefined && search.from !== null && search.from !== '') {
@@ -188,26 +159,16 @@ export function parseAdminProductSearch(search: Record<string, unknown>): AdminP
   const starRating = parseScalarInt(search.starRating, 1, 5) as 1 | 2 | 3 | 4 | 5 | undefined;
   if (starRating !== undefined) result.starRating = starRating;
 
-  const sortBy = parseEnum(search.sortBy, [
-    PRODUCT_SORT_BY.SUBMITTED_AT,
-    PRODUCT_SORT_BY.NAME,
-    PRODUCT_SORT_BY.FINAL_SCORE,
-  ] as const);
+  const sortBy = parseEnum(PRODUCT_SORT_BY, search.sortBy);
   if (sortBy !== undefined) result.sortBy = sortBy;
 
-  const sortDirection = parseEnum(search.sortDirection, [
-    SORT_DIRECTION.ASC,
-    SORT_DIRECTION.DESC,
-  ] as const);
+  const sortDirection = parseEnum(SORT_DIRECTION, search.sortDirection);
   if (sortDirection !== undefined) result.sortDirection = sortDirection;
 
-  const tab = parseEnum(search.tab, DETAIL_TABS);
+  const tab = parseEnum(ADMIN_PRODUCT_DETAIL_TAB, search.tab);
   if (tab !== undefined) result.tab = tab;
 
-  const returnMode = parseEnum(search.returnMode, [
-    PRODUCT_WORKSPACE_MODE.PRODUCTS,
-    PRODUCT_WORKSPACE_MODE.REGISTRATIONS,
-  ] as const);
+  const returnMode = parseEnum(RETURN_MODES, search.returnMode);
   if (returnMode !== undefined) result.returnMode = returnMode;
 
   const returnProductId = parseScalarString(search.returnProductId, 100);
@@ -257,28 +218,6 @@ export type AdminCatalogSearch = Omit<AdminCategoryQuery, 'sortBy'> &
     sortDirection?: SortDirection;
   };
 
-const CATALOG_TABS: readonly AdminCatalogTab[] = [
-  ADMIN_CATALOG_TAB.CATALOG,
-  ADMIN_CATALOG_TAB.LOCALITIES,
-];
-const ADMIN_CATEGORY_SORT_BYS: readonly AdminCategorySortBy[] = [
-  ADMIN_CATEGORY_SORT_BY.ORDER,
-  ADMIN_CATEGORY_SORT_BY.NAME,
-  ADMIN_CATEGORY_SORT_BY.CRITERIA_SET,
-  ADMIN_CATEGORY_SORT_BY.REFERENCE_COUNT,
-  ADMIN_CATEGORY_SORT_BY.IS_ACTIVE,
-];
-const LOCALITY_SORT_BYS: readonly LocalitySortBy[] = [
-  LOCALITY_SORT_BY.CODE,
-  LOCALITY_SORT_BY.EVENT_NAME,
-  LOCALITY_SORT_BY.NAME,
-  LOCALITY_SORT_BY.PROVINCE_NAME,
-  LOCALITY_SORT_BY.EFFECTIVE_RANGE,
-  LOCALITY_SORT_BY.REGISTRATION_RANGE,
-  LOCALITY_SORT_BY.IS_ACTIVE,
-];
-const SORT_DIRECTIONS: readonly SortDirection[] = [SORT_DIRECTION.ASC, SORT_DIRECTION.DESC];
-
 export function parseAdminCatalogSearch(search: Record<string, unknown>): AdminCatalogSearch {
   const result: AdminCatalogSearch = {
     page: parseScalarInt(search.page, 1, 100000, 1) ?? 1,
@@ -297,15 +236,14 @@ export function parseAdminCatalogSearch(search: Record<string, unknown>): AdminC
   const provinceName = parseScalarString(search.provinceName, 255);
   if (provinceName !== undefined) result.provinceName = provinceName;
 
-  const tab = parseEnum(search.tab, CATALOG_TABS);
+  const tab = parseEnum(ADMIN_CATALOG_TAB, search.tab);
   if (tab !== undefined) result.tab = tab;
 
   const sortBy =
-    parseEnum(search.sortBy, ADMIN_CATEGORY_SORT_BYS) ??
-    parseEnum(search.sortBy, LOCALITY_SORT_BYS);
+    parseEnum(ADMIN_CATEGORY_SORT_BY, search.sortBy) ?? parseEnum(LOCALITY_SORT_BY, search.sortBy);
   if (sortBy !== undefined) result.sortBy = sortBy;
 
-  const sortDirection = parseEnum(search.sortDirection, SORT_DIRECTIONS);
+  const sortDirection = parseEnum(SORT_DIRECTION, search.sortDirection);
   if (sortDirection !== undefined) result.sortDirection = sortDirection;
 
   return result;
@@ -316,7 +254,7 @@ export function toAdminCategoryApiQuery(search: AdminCatalogSearch): AdminCatego
   if (search.q !== undefined) query.q = search.q;
   if (search.isActive !== undefined) query.isActive = search.isActive;
   if (search.managingAgencyId !== undefined) query.managingAgencyId = search.managingAgencyId;
-  const sortBy = parseEnum(search.sortBy, ADMIN_CATEGORY_SORT_BYS);
+  const sortBy = parseEnum(ADMIN_CATEGORY_SORT_BY, search.sortBy);
   if (sortBy !== undefined) query.sortBy = sortBy;
   if (search.sortDirection !== undefined) query.sortDirection = search.sortDirection;
   return query;
@@ -334,7 +272,7 @@ export function toAdminLocalityApiQuery(search: AdminCatalogSearch): LocalityQue
   if (search.q !== undefined) query.q = search.q;
   if (search.isActive !== undefined) query.isActive = search.isActive;
   if (search.provinceName !== undefined) query.provinceName = search.provinceName;
-  const sortBy = parseEnum(search.sortBy, LOCALITY_SORT_BYS);
+  const sortBy = parseEnum(LOCALITY_SORT_BY, search.sortBy);
   if (sortBy !== undefined) query.sortBy = sortBy;
   if (search.sortDirection !== undefined) query.sortDirection = search.sortDirection;
   return query;
@@ -349,30 +287,6 @@ export type AdminUsersSearch = Omit<AdminUserQuery, 'sortBy'> & {
   sortDirection?: SortDirection;
 };
 
-const STAFF_PERMISSIONS: readonly StaffPermission[] = [
-  STAFF_PERMISSION.MANAGE,
-  STAFF_PERMISSION.VIEW,
-  STAFF_PERMISSION.SCORE,
-];
-const USER_KINDS = [USER_KIND.STAFF, USER_KIND.REGISTRANT] as const;
-const USERS_TABS: readonly AdminUsersTab[] = [ADMIN_USERS_TAB.USERS, ADMIN_USERS_TAB.UNITS];
-const ADMIN_USER_SORT_BYS: readonly AdminUserSortBy[] = [
-  ADMIN_USER_SORT_BY.CREATED_AT,
-  ADMIN_USER_SORT_BY.FULL_NAME,
-  ADMIN_USER_SORT_BY.EMAIL,
-  ADMIN_USER_SORT_BY.UNIT,
-  ADMIN_USER_SORT_BY.VERIFIED,
-  ADMIN_USER_SORT_BY.IS_ACTIVE,
-];
-const ORGANIZATION_UNIT_SORT_BYS: readonly OrganizationUnitSortBy[] = [
-  ORGANIZATION_UNIT_SORT_BY.ORDER,
-  ORGANIZATION_UNIT_SORT_BY.CODE,
-  ORGANIZATION_UNIT_SORT_BY.NAME,
-  ORGANIZATION_UNIT_SORT_BY.MANAGING_AGENCY,
-  ORGANIZATION_UNIT_SORT_BY.DESCRIPTION,
-  ORGANIZATION_UNIT_SORT_BY.IS_ACTIVE,
-];
-
 export function parseAdminUsersSearch(search: Record<string, unknown>): AdminUsersSearch {
   const result: AdminUsersSearch = {
     page: parseScalarInt(search.page, 1, 100000, 1) ?? 1,
@@ -382,7 +296,7 @@ export function parseAdminUsersSearch(search: Record<string, unknown>): AdminUse
   const q = parseScalarString(search.q, 255);
   if (q !== undefined) result.q = q;
 
-  const permission = parseEnum(search.permission, STAFF_PERMISSIONS);
+  const permission = parseEnum(STAFF_PERMISSION, search.permission);
   if (permission !== undefined) result.permission = permission;
 
   const organizationUnitId = parseScalarString(search.organizationUnitId, 100);
@@ -397,18 +311,18 @@ export function parseAdminUsersSearch(search: Record<string, unknown>): AdminUse
   const verified = parseScalarBoolean(search.verified);
   if (verified !== undefined) result.verified = verified;
 
-  const kind = parseEnum(search.kind, USER_KINDS);
+  const kind = parseEnum(USER_KIND, search.kind);
   if (kind !== undefined) result.kind = kind;
 
-  const tab = parseEnum(search.tab, USERS_TABS);
+  const tab = parseEnum(ADMIN_USERS_TAB, search.tab);
   if (tab !== undefined) result.tab = tab;
 
   const sortBy =
-    parseEnum(search.sortBy, ADMIN_USER_SORT_BYS) ??
-    parseEnum(search.sortBy, ORGANIZATION_UNIT_SORT_BYS);
+    parseEnum(ADMIN_USER_SORT_BY, search.sortBy) ??
+    parseEnum(ORGANIZATION_UNIT_SORT_BY, search.sortBy);
   if (sortBy !== undefined) result.sortBy = sortBy;
 
-  const sortDirection = parseEnum(search.sortDirection, SORT_DIRECTIONS);
+  const sortDirection = parseEnum(SORT_DIRECTION, search.sortDirection);
   if (sortDirection !== undefined) result.sortDirection = sortDirection;
 
   return result;
@@ -425,7 +339,7 @@ export function toAdminUsersApiQuery(search: AdminUsersSearch): AdminUserQuery {
   if (search.isActive !== undefined) query.isActive = search.isActive;
   if (search.verified !== undefined) query.verified = search.verified;
   if (search.kind !== undefined) query.kind = search.kind;
-  const sortBy = parseEnum(search.sortBy, ADMIN_USER_SORT_BYS);
+  const sortBy = parseEnum(ADMIN_USER_SORT_BY, search.sortBy);
   if (sortBy !== undefined) query.sortBy = sortBy;
   if (search.sortDirection !== undefined) query.sortDirection = search.sortDirection;
   return query;
@@ -439,7 +353,7 @@ export function toAdminUnitsApiQuery(search: AdminUsersSearch): OrganizationUnit
   if (search.q !== undefined) query.q = search.q;
   if (search.isActive !== undefined) query.isActive = search.isActive;
   if (search.managingAgencyId !== undefined) query.managingAgencyId = search.managingAgencyId;
-  const sortBy = parseEnum(search.sortBy, ORGANIZATION_UNIT_SORT_BYS);
+  const sortBy = parseEnum(ORGANIZATION_UNIT_SORT_BY, search.sortBy);
   if (sortBy !== undefined) query.sortBy = sortBy;
   if (search.sortDirection !== undefined) query.sortDirection = search.sortDirection;
   return query;
@@ -453,30 +367,6 @@ export type AdminScoringSearch = Omit<AdminCriteriaSetQuery, 'sortBy'> &
     sortBy?: AdminCriteriaSetSortBy | AdminEvaluationSortBy;
     sortDirection?: SortDirection;
   };
-
-const SCORING_TABS: readonly AdminScoringTab[] = [
-  ADMIN_SCORING_TAB.SETS,
-  ADMIN_SCORING_TAB.EVALUATIONS,
-];
-const EVALUATION_STATUSES: readonly EvaluationRecordStatus[] = [
-  EVALUATION_STATUS.IN_PROGRESS,
-  EVALUATION_STATUS.SUBMITTED,
-  EVALUATION_STATUS.EXCLUDED,
-];
-const ADMIN_CRITERIA_SET_SORT_BYS: readonly AdminCriteriaSetSortBy[] = [
-  ADMIN_CRITERIA_SET_SORT_BY.CATEGORY_NAME,
-  ADMIN_CRITERIA_SET_SORT_BY.SOURCE,
-  ADMIN_CRITERIA_SET_SORT_BY.CRITERION_COUNT,
-  ADMIN_CRITERIA_SET_SORT_BY.MAX_SCORE,
-];
-const ADMIN_EVALUATION_SORT_BYS: readonly AdminEvaluationSortBy[] = [
-  ADMIN_EVALUATION_SORT_BY.PRODUCT,
-  ADMIN_EVALUATION_SORT_BY.JUDGE,
-  ADMIN_EVALUATION_SORT_BY.SCOPE,
-  ADMIN_EVALUATION_SORT_BY.STATUS,
-  ADMIN_EVALUATION_SORT_BY.SUBMITTED_AT,
-  ADMIN_EVALUATION_SORT_BY.TOTAL,
-];
 
 export function parseAdminScoringSearch(search: Record<string, unknown>): AdminScoringSearch {
   const result: AdminScoringSearch = {
@@ -499,18 +389,18 @@ export function parseAdminScoringSearch(search: Record<string, unknown>): AdminS
   const judgeId = parseScalarString(search.judgeId, 100);
   if (judgeId !== undefined) result.judgeId = judgeId;
 
-  const status = parseEnum(search.status, EVALUATION_STATUSES);
+  const status = parseEnum(EVALUATION_STATUS, search.status);
   if (status !== undefined) result.status = status;
 
-  const tab = parseEnum(search.tab, SCORING_TABS);
+  const tab = parseEnum(ADMIN_SCORING_TAB, search.tab);
   if (tab !== undefined) result.tab = tab;
 
   const sortBy =
-    parseEnum(search.sortBy, ADMIN_CRITERIA_SET_SORT_BYS) ??
-    parseEnum(search.sortBy, ADMIN_EVALUATION_SORT_BYS);
+    parseEnum(ADMIN_CRITERIA_SET_SORT_BY, search.sortBy) ??
+    parseEnum(ADMIN_EVALUATION_SORT_BY, search.sortBy);
   if (sortBy !== undefined) result.sortBy = sortBy;
 
-  const sortDirection = parseEnum(search.sortDirection, SORT_DIRECTIONS);
+  const sortDirection = parseEnum(SORT_DIRECTION, search.sortDirection);
   if (sortDirection !== undefined) result.sortDirection = sortDirection;
 
   return result;
@@ -524,7 +414,7 @@ export function toAdminCriteriaSetsApiQuery(search: AdminScoringSearch): AdminCr
   if (search.q !== undefined) query.q = search.q;
   if (search.categoryId !== undefined) query.categoryId = search.categoryId;
   if (search.isActive !== undefined) query.isActive = search.isActive;
-  const sortBy = parseEnum(search.sortBy, ADMIN_CRITERIA_SET_SORT_BYS);
+  const sortBy = parseEnum(ADMIN_CRITERIA_SET_SORT_BY, search.sortBy);
   if (sortBy !== undefined) query.sortBy = sortBy;
   if (search.sortDirection !== undefined) query.sortDirection = search.sortDirection;
   return query;
@@ -540,7 +430,7 @@ export function toAdminEvaluationsApiQuery(search: AdminScoringSearch): AdminEva
   if (search.categoryId !== undefined) query.categoryId = search.categoryId;
   if (search.judgeId !== undefined) query.judgeId = search.judgeId;
   if (search.status !== undefined) query.status = search.status;
-  const sortBy = parseEnum(search.sortBy, ADMIN_EVALUATION_SORT_BYS);
+  const sortBy = parseEnum(ADMIN_EVALUATION_SORT_BY, search.sortBy);
   if (sortBy !== undefined) query.sortBy = sortBy;
   if (search.sortDirection !== undefined) query.sortDirection = search.sortDirection;
   return query;
@@ -575,7 +465,7 @@ export function parseAdminDashboardSearch(search: Record<string, unknown>): Admi
   const categoryId = parseScalarString(search.categoryId, 100);
   if (categoryId !== undefined) result.categoryId = categoryId;
 
-  const registrationType = parseEnum(search.registrationType, REGISTRATION_TYPES);
+  const registrationType = parseEnum(PRODUCT_REGISTRATION_TYPE, search.registrationType);
   if (registrationType !== undefined) result.registrationType = registrationType;
 
   const assessmentYear = parseScalarInt(search.assessmentYear, 2020, 2100);
@@ -590,24 +480,13 @@ export type AdminReportsSearch = AdminReportQuery & {
   tab?: AdminReportTab;
 };
 
-const REPORT_GROUP_BYS: readonly ReportGroupBy[] = [
-  REPORT_GROUP_BY.MONTH,
-  REPORT_GROUP_BY.YEAR,
-  REPORT_GROUP_BY.LOCALITY,
-  REPORT_GROUP_BY.CATEGORY,
-];
-const REPORT_TABS: readonly AdminReportTab[] = [
-  ADMIN_REPORT_TAB.REGISTRATIONS,
-  ADMIN_REPORT_TAB.RESULTS,
-];
-
 export function parseAdminReportsSearch(search: Record<string, unknown>): AdminReportsSearch {
   const base = parseAdminDashboardSearch(search);
   const result: AdminReportsSearch = {
     ...base,
-    groupBy: parseEnum(search.groupBy, REPORT_GROUP_BYS) ?? REPORT_GROUP_BY.MONTH,
+    groupBy: parseEnum(REPORT_GROUP_BY, search.groupBy, REPORT_GROUP_BY.MONTH),
   };
-  const tab = parseEnum(search.tab, REPORT_TABS);
+  const tab = parseEnum(ADMIN_REPORT_TAB, search.tab);
   if (tab !== undefined) result.tab = tab;
   return result;
 }
@@ -655,16 +534,6 @@ export function normalizePublicProductsSearch(
   return result;
 }
 
-const JUDGE_QUEUE_SORT_BYS: readonly JudgeQueueSortBy[] = [
-  JUDGE_QUEUE_SORT_BY.UPDATED_AT,
-  JUDGE_QUEUE_SORT_BY.NAME,
-  JUDGE_QUEUE_SORT_BY.CATEGORY,
-  JUDGE_QUEUE_SORT_BY.STATUS,
-  JUDGE_QUEUE_SORT_BY.EVAL_STATUS,
-  JUDGE_QUEUE_SORT_BY.TOTAL_SCORE,
-  JUDGE_QUEUE_SORT_BY.ATTACHMENTS,
-];
-
 export type JudgeQueueSearch = JudgeQueueQuery;
 
 export function parseJudgeQueueSearch(search: Record<string, unknown>): JudgeQueueSearch {
@@ -676,11 +545,11 @@ export function parseJudgeQueueSearch(search: Record<string, unknown>): JudgeQue
   if (q !== undefined) result.q = q;
   const categoryId = parseScalarString(search.categoryId, 100);
   if (categoryId !== undefined) result.categoryId = categoryId;
-  const evaluationStatus = parseEnum(search.evaluationStatus, EVALUATION_STATUSES);
+  const evaluationStatus = parseEnum(EVALUATION_STATUS, search.evaluationStatus);
   if (evaluationStatus !== undefined) result.evaluationStatus = evaluationStatus;
-  const sortBy = parseEnum(search.sortBy, JUDGE_QUEUE_SORT_BYS);
+  const sortBy = parseEnum(JUDGE_QUEUE_SORT_BY, search.sortBy);
   if (sortBy !== undefined) result.sortBy = sortBy;
-  const sortDirection = parseEnum(search.sortDirection, SORT_DIRECTIONS);
+  const sortDirection = parseEnum(SORT_DIRECTION, search.sortDirection);
   if (sortDirection !== undefined) result.sortDirection = sortDirection;
   return result;
 }

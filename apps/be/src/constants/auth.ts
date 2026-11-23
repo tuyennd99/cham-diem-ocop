@@ -16,12 +16,6 @@ export const PRISMA_ERROR_CODE = {
   WRITE_CONFLICT: 'P2034',
 } as const;
 
-export const USER_KIND = {
-  STAFF: 'STAFF',
-  REGISTRANT: 'REGISTRANT',
-} as const;
-export type UserKind = (typeof USER_KIND)[keyof typeof USER_KIND];
-
 export const GOOGLE_AUTH_INTENT = {
   LOGIN: 'login',
   REGISTER: 'register',
