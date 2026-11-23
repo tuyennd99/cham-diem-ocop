@@ -69,8 +69,8 @@ export function AdminScoringFormsPage({
   onSearchChange,
 }: AdminScoringFormsPageProps) {
   const session = useSession();
-  const canView = hasStaffPermission(session?.user, STAFF_PERMISSION.VIEW);
-  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.MANAGE);
+  const canView = hasStaffPermission(session?.user, STAFF_PERMISSION.ADMIN_VIEW);
+  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
 
   const {
     appliedSearch,

@@ -56,7 +56,7 @@ export function AdminProductGroupsPage({
   onSearchChange,
 }: AdminProductGroupsPageProps) {
   const session = useSession();
-  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.MANAGE);
+  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.CATALOG_MANAGE);
   const mutations = useAdminCatalogMutations();
 
   const { appliedSearch, applySearch, sorting, setSorting } = usePaginatedList<AdminCatalogSearch>({

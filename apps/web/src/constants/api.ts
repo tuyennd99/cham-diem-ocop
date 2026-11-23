@@ -63,6 +63,8 @@ export const API = {
     userResetPassword: (id: string) => `/admin/users/${seg(id)}/reset-password`,
     organizationUnits: '/admin/organization-units',
     organizationUnit: (id: string) => `/admin/organization-units/${seg(id)}`,
+    roles: '/admin/roles',
+    role: (id: string) => `/admin/roles/${seg(id)}`,
     categories: '/admin/categories',
     category: (id: string) => `/admin/categories/${seg(id)}`,
     localities: '/admin/localities',

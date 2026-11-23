@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import type { Role } from '@ocop/shared';
+import type { AccessProfile } from '@ocop/shared';
 import { Link } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,10 +9,7 @@ export interface WorkspaceSidebarProps {
   homePath: string;
   collapsed: boolean;
   onToggleCollapse: () => void;
-  role?: Role;
-  canView: boolean;
-  canManage: boolean;
-  canScore: boolean;
+  access: AccessProfile;
   onLogout: () => void;
 }
 
@@ -20,10 +17,7 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebar({
   homePath,
   collapsed,
   onToggleCollapse,
-  role,
-  canView,
-  canManage,
-  canScore,
+  access,
   onLogout,
 }: WorkspaceSidebarProps) {
   return (
@@ -51,14 +45,7 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebar({
         </Button>
       </div>
       <nav id='admin-desktop-navigation' aria-label='Điều hướng khu vực làm việc'>
-        <WorkspaceNav
-          role={role}
-          canView={canView}
-          canManage={canManage}
-          canScore={canScore}
-          tooltipEnabled={collapsed}
-          onLogout={onLogout}
-        />
+        <WorkspaceNav access={access} tooltipEnabled={collapsed} onLogout={onLogout} />
       </nav>
     </aside>
   );

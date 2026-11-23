@@ -7,8 +7,6 @@ export {
   EVALUATION_STATUS,
   KPI_AVAILABILITY,
   KPI_UNIT,
-  // shortcut: temporary legacy alias until FE migration (#73)
-  LEGACY_STAFF_PERMISSION as STAFF_PERMISSION,
   PRODUCT_DATE_BASIS,
   PRODUCT_PUBLICATION_STATE,
   PRODUCT_REGISTRATION_TYPE,
@@ -16,8 +14,8 @@ export {
   PRODUCT_STATUS,
   REPORT_GROUP_BY,
   SORT_DIRECTION,
+  STAFF_PERMISSION,
   USER_KIND,
-  USER_ROLE,
 } from '@ocop/shared';
 
 export const DEFAULT_PAGE_SIZE = 10;
@@ -62,6 +60,7 @@ export const ADMIN_CATALOG_TAB = {
 export const ADMIN_USERS_TAB = {
   USERS: 'users',
   UNITS: 'units',
+  ROLES: 'roles',
 } as const;
 
 export const ADMIN_SCORING_TAB = {

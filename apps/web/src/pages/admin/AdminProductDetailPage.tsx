@@ -202,8 +202,11 @@ export function AdminProductDetailPage({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const session = useSession();
-  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.MANAGE);
-  const canView = hasStaffPermission(session?.user, STAFF_PERMISSION.VIEW);
+  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
+  const canView = hasStaffPermission(session?.user, STAFF_PERMISSION.ADMIN_VIEW);
+  const canReview = hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_REVIEW);
+  const canAssignJudges = hasStaffPermission(session?.user, STAFF_PERMISSION.JUDGE_ASSIGN);
+  const canPublish = hasStaffPermission(session?.user, STAFF_PERMISSION.RESULT_PUBLISH);
   const [fallbackTab, setFallbackTab] = useState<AdminProductDetailTab>(
     ADMIN_PRODUCT_DETAIL_TAB.INFORMATION,
   );
@@ -236,7 +239,7 @@ export function AdminProductDetailPage({
 
   const adminQuery = useAdminProductDetail(adminMode, canManage, productId, !isOwner);
   const ownerQuery = useMyProduct(isOwner ? productId : undefined);
-  const judgesQuery = useProductEligibleJudges(productId, !isOwner && canView);
+  const judgesQuery = useProductEligibleJudges(productId, !isOwner && canAssignJudges);
 
   const adminProduct = !isOwner ? adminQuery.data?.data : undefined;
   const ownerProduct = isOwner ? ownerQuery.data : undefined;
@@ -677,7 +680,7 @@ export function AdminProductDetailPage({
                 )}
               </>
             )}
-            {!isOwner && canView && isSubmitted && (
+            {!isOwner && canReview && isSubmitted && (
               <>
                 <Button
                   type='button'
@@ -705,7 +708,7 @@ export function AdminProductDetailPage({
                 </Button>
               </>
             )}
-            {!isOwner && canView && isCompleted && (
+            {!isOwner && canPublish && isCompleted && (
               <>
                 {product.finalScore !== null && (!isPublished || isUpdatingResult) && (
                   <Button
@@ -1198,6 +1201,7 @@ export function AdminProductDetailPage({
             isOwner={isOwner}
             isSubmitted={isSubmitted}
             canView={canView}
+            canAssignJudges={canAssignJudges}
             isScoringOrApproved={isScoringOrApproved}
             busy={busy}
             addingJudge={addingJudge}

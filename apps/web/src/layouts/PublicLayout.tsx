@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION, USER_ROLE } from '@ocop/shared';
+import { accessOf, STAFF_PERMISSION } from '@ocop/shared';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import {
   FileSpreadsheet,
@@ -22,7 +22,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { homeFor, setSession, useSession } from '../lib/auth';
-import { hasStaffPermission } from '../lib/session-contract';
 
 export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -31,16 +30,19 @@ export function SiteHeader() {
   const session = useSession();
   const signedIn = Boolean(session);
   const user = session?.user;
-  const isRegistrant = user?.role === USER_ROLE.REGISTRANT;
-  const canView = hasStaffPermission(user, STAFF_PERMISSION.VIEW);
-  const canManage = hasStaffPermission(user, STAFF_PERMISSION.MANAGE);
-  const canScore = hasStaffPermission(user, STAFF_PERMISSION.SCORE);
+  const access = accessOf(user);
+  const isRegistrant = access.isRegistrant;
+  const canView = access.can(STAFF_PERMISSION.ADMIN_VIEW);
+  const canSeeProductsNav = access.canAny([
+    STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+    STAFF_PERMISSION.USER_MANAGE,
+    STAFF_PERMISSION.CATALOG_MANAGE,
+  ]);
+  const canScore = access.can(STAFF_PERMISSION.PRODUCT_SCORE);
   const isCatalogRoute = pathname === '/products' || pathname.startsWith('/products/');
   const isHomeRoute = pathname === '/';
   const showPublicContextBadge = signedIn && !isRegistrant && (isHomeRoute || isCatalogRoute);
-  const workPath = session
-    ? homeFor(session.user.role, session.user.staffPermissions, '/my/products/new')
-    : '/my/products/new';
+  const workPath = session ? homeFor(session.user, '/my/products/new') : '/my/products/new';
 
   const handleLogout = useCallback(() => {
     setMenuOpen(false);
@@ -173,15 +175,17 @@ export function SiteHeader() {
                         </DropdownMenuItem>
                         <DropdownMenuItem asChild>
                           <Link
-                            to={canManage ? '/admin/products' : '/admin/registrations'}
+                            to={canSeeProductsNav ? '/admin/products' : '/admin/registrations'}
                             className='cursor-pointer'
                           >
-                            {canManage ? (
+                            {canSeeProductsNav ? (
                               <Package className='size-4' aria-hidden='true' />
                             ) : (
                               <FileText className='size-4' aria-hidden='true' />
                             )}
-                            <span>{canManage ? 'Danh sách sản phẩm' : 'Phiếu đăng ký'}</span>
+                            <span>
+                              {canSeeProductsNav ? 'Danh sách sản phẩm' : 'Phiếu đăng ký'}
+                            </span>
                           </Link>
                         </DropdownMenuItem>
                       </>

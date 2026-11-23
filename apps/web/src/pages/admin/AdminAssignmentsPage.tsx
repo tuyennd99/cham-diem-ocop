@@ -66,7 +66,7 @@ export function AdminAssignmentsPage({
   onSearchChange,
 }: AdminAssignmentsPageProps) {
   const session = useSession();
-  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.MANAGE);
+  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.JUDGE_ASSIGN);
   const queryClient = useQueryClient();
 
   const [fallbackSearch, setFallbackSearch] = useState<AdminAssignmentSearch>({});

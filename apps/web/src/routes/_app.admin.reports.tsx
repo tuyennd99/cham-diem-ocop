@@ -1,11 +1,11 @@
-import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION } from '@ocop/shared';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { createFileRoute } from '@tanstack/react-router';
 import { parseAdminReportsSearch } from '../lib/admin-search';
 import { requirePermission } from '../lib/route-guards';
 import { AdminReportsPage } from '../pages/admin/AdminReportsPage';
 
 export const Route = createFileRoute('/_app/admin/reports')({
-  beforeLoad: requirePermission(STAFF_PERMISSION.VIEW),
+  beforeLoad: requirePermission(STAFF_PERMISSION.ADMIN_VIEW),
   validateSearch: parseAdminReportsSearch,
   component: ReportsRoute,
 });

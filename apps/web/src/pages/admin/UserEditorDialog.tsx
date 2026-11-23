@@ -1,16 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
-import type {
-  AdminUserRecord,
-  CreateAdminUserInput,
-  OrganizationUnitRecord,
-  LegacyStaffPermission as StaffPermission,
-  UpdateAdminUserProfileInput,
-  UpdateAdminUserStatusInput,
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  accessOf,
+  STAFF_PERMISSION,
+  USER_KIND,
+  type AdminUserRecord,
+  type CreateAdminUserInput,
+  type OrganizationUnitRecord,
+  type StaffRoleRecord,
+  type StaffRoleSummary,
+  type UpdateAdminUserProfileInput,
+  type UpdateAdminUserStatusInput,
 } from '@ocop/shared';
 import { useBlocker } from '@tanstack/react-router';
+import { STAFF_PERMISSION_LABELS } from '@/constants/permissions';
 import AlertError from '@/components/alert-error';
 import { FormField } from '@/components/form-field';
 import PasswordInput from '@/components/password-input';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -31,30 +37,23 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { STAFF_PERMISSION, USER_ROLE } from '../../constants/consts';
-import { staffAccessPayloadForForm, staffPermissionsForForm } from '../../lib/admin-user-form';
+import {
+  staffAccessPayloadForForm,
+  staffAccessWouldRevokeSession,
+  staffRoleIdsForForm,
+} from '../../lib/admin-user-form';
 import { messageOf } from '../../lib/api-error';
 import { getSession, validatePasswordBytes } from '../../lib/auth';
 import type { UpdateAdminUserStaffAccessInput } from '../../types/admin';
-
-const STAFF_PERMISSIONS_LIST = [
-  STAFF_PERMISSION.MANAGE,
-  STAFF_PERMISSION.VIEW,
-  STAFF_PERMISSION.SCORE,
-] as const;
-
-export const STAFF_PERMISSION_LABELS: Record<StaffPermission, string> = {
-  MANAGE: 'Quản trị (Quản lý)',
-  VIEW: 'Chủ trì (Xem dữ liệu)',
-  SCORE: 'Giám khảo (Chấm điểm)',
-};
 
 interface UserEditorDialogProps {
   open: boolean;
   user: AdminUserRecord | null;
   units: OrganizationUnitRecord[];
+  roles: StaffRoleRecord[];
   onOpenChange: (open: boolean) => void;
   onManageUnits?: () => void;
+  onManageRoles?: () => void;
   onCreate: (input: CreateAdminUserInput) => Promise<unknown>;
   onUpdateProfile: (id: string, input: UpdateAdminUserProfileInput) => Promise<unknown>;
   onUpdateAccess: (id: string, input: UpdateAdminUserStaffAccessInput) => Promise<unknown>;
@@ -68,26 +67,108 @@ const emptyStaffForm = {
   phone: '',
   password: '',
   organizationUnitId: '',
-  staffPermissions: [] as StaffPermission[],
-  hasRegistrantRole: false,
+  roleIds: [] as string[],
   reason: '',
 };
 
-function samePermissionSet(a: StaffPermission[], b: StaffPermission[]): boolean {
-  const normA = [...staffPermissionsForForm(a)].sort().join(',');
-  const normB = [...staffPermissionsForForm(b)].sort().join(',');
-  return normA === normB;
+function sameIdSet(a: readonly string[], b: readonly string[]): boolean {
+  return (
+    [...staffRoleIdsForForm(a)].sort().join(',') === [...staffRoleIdsForForm(b)].sort().join(',')
+  );
 }
 
-function formatPermissionsList(perms: StaffPermission[]): string {
-  const normalized = staffPermissionsForForm(perms);
-  if (normalized.length === 0) return 'Chưa cấp quyền';
-  return normalized.map((p) => `${STAFF_PERMISSION_LABELS[p]} (${p})`).join(', ');
+function formatRoleNames(roles: readonly StaffRoleSummary[]): string {
+  if (roles.length === 0) return 'Chưa gán vai trò';
+  return roles.map((role) => `${role.name} (${role.code})`).join(', ');
+}
+
+interface RoleChecklistFieldProps {
+  idPrefix: string;
+  availableRoles: readonly (StaffRoleRecord | StaffRoleSummary)[];
+  selectedRoleIds: readonly string[];
+  disabled: boolean;
+  onToggleRole: (roleId: string, checked: boolean) => void;
+  onManageRoles?: () => void;
+}
+
+function RoleChecklistField({
+  idPrefix,
+  availableRoles,
+  selectedRoleIds,
+  disabled,
+  onToggleRole,
+  onManageRoles,
+}: RoleChecklistFieldProps) {
+  const selectedRoles = availableRoles.filter((role) => selectedRoleIds.includes(role.id));
+  const effectiveAccess = useMemo(
+    () => accessOf({ kind: USER_KIND.STAFF, roles: selectedRoles }),
+    [selectedRoles],
+  );
+
+  return (
+    <fieldset className='account-form space-y-3 rounded-md border p-3'>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <legend className='px-1 text-sm font-semibold'>Vai trò nội bộ</legend>
+        {onManageRoles && (
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            disabled={disabled}
+            onClick={onManageRoles}
+          >
+            Quản lý vai trò
+          </Button>
+        )}
+      </div>
+      <div role='group' aria-label='Danh sách vai trò nội bộ' className='grid gap-2'>
+        {availableRoles.map((role) => {
+          const checked = selectedRoleIds.includes(role.id);
+          return (
+            <div key={role.id} className='flex items-start gap-2.5'>
+              <Checkbox
+                id={`${idPrefix}-role-${role.id}`}
+                checked={checked}
+                disabled={disabled || (!role.isActive && !checked)}
+                onCheckedChange={(next) => onToggleRole(role.id, next === true)}
+              />
+              <div className='leading-tight'>
+                <Label htmlFor={`${idPrefix}-role-${role.id}`} className='cursor-pointer'>
+                  {role.name} <span className='text-muted font-mono text-xs'>({role.code})</span>
+                  {!role.isActive ? ' · Đang tạm khóa' : ''}
+                </Label>
+                <p className='text-muted mt-0.5 text-xs'>
+                  {role.permissions.map((perm) => STAFF_PERMISSION_LABELS[perm] ?? perm).join(', ')}
+                </p>
+              </div>
+            </div>
+          );
+        })}
+        {availableRoles.length === 0 && (
+          <p className='text-muted text-xs'>Chưa có vai trò nội bộ đang hoạt động.</p>
+        )}
+      </div>
+      <div className='border-border border-t pt-2.5'>
+        <div className='text-xs font-medium'>Quyền hiệu lực đi kèm (chỉ đọc):</div>
+        {effectiveAccess.permissions.length > 0 ? (
+          <div className='mt-1.5 flex flex-wrap gap-1'>
+            {effectiveAccess.permissions.map((perm) => (
+              <Badge key={perm} variant='outline'>
+                {STAFF_PERMISSION_LABELS[perm] ?? perm}
+              </Badge>
+            ))}
+          </div>
+        ) : (
+          <p className='text-muted mt-1 text-xs'>Chọn ít nhất một vai trò để xem quyền hiệu lực.</p>
+        )}
+      </div>
+    </fieldset>
+  );
 }
 
 export function UserEditorDialog(props: UserEditorDialogProps) {
   const { open, user } = props;
-  const isStaff = Boolean(user && user.role !== USER_ROLE.REGISTRANT);
+  const isStaff = Boolean(user && user.kind === USER_KIND.STAFF);
 
   const [createForm, setCreateForm] = useState(emptyStaffForm);
   const [profileBaseline, setProfileBaseline] = useState(() => ({
@@ -99,17 +180,15 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
   const [profileReason, setProfileReason] = useState('');
   const [profileNotice, setProfileNotice] = useState('');
 
+  const initialRoleIds = useMemo(
+    () => staffRoleIdsForForm(user?.roles?.map((role) => role.id) ?? []),
+    [user],
+  );
   const [accessBaseline, setAccessBaseline] = useState(() => ({
-    permissions: staffPermissionsForForm((user?.staffPermissions ?? []) as StaffPermission[]),
-    hasRegistrantRole: Boolean(user?.roles?.includes(USER_ROLE.REGISTRANT)),
+    roleIds: initialRoleIds,
     organizationUnitId: user?.organizationUnitId ?? '',
   }));
-  const [permissions, setPermissions] = useState<StaffPermission[]>(
-    staffPermissionsForForm((user?.staffPermissions ?? []) as StaffPermission[]),
-  );
-  const [hasRegistrantRole, setHasRegistrantRole] = useState<boolean>(
-    Boolean(user?.roles?.includes(USER_ROLE.REGISTRANT)),
-  );
+  const [roleIds, setRoleIds] = useState<string[]>(initialRoleIds);
   const [organizationUnitId, setOrganizationUnitId] = useState(user?.organizationUnitId ?? '');
   const [accessReason, setAccessReason] = useState('');
   const [accessNotice, setAccessNotice] = useState('');
@@ -130,6 +209,19 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
   const busy = activeSection !== null;
   const bypassBlockerRef = useRef(false);
 
+  const availableRoles = useMemo(() => {
+    const map = new Map<string, StaffRoleRecord | StaffRoleSummary>();
+    for (const role of props.roles) {
+      map.set(role.id, role);
+    }
+    for (const assigned of user?.roles ?? []) {
+      if (!map.has(assigned.id)) {
+        map.set(assigned.id, assigned);
+      }
+    }
+    return [...map.values()];
+  }, [props.roles, user?.roles]);
+
   useEffect(() => {
     if (!open) setPassword('');
   }, [open]);
@@ -142,7 +234,7 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
       createForm.phone.trim().length > 0 ||
       createForm.password.length > 0 ||
       createForm.organizationUnitId.length > 0 ||
-      createForm.staffPermissions.length > 0 ||
+      createForm.roleIds.length > 0 ||
       createForm.reason.trim().length > 0);
 
   const profileDirty =
@@ -155,8 +247,7 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
   const accessDirty =
     open &&
     isStaff &&
-    (!samePermissionSet(permissions, accessBaseline.permissions) ||
-      hasRegistrantRole !== accessBaseline.hasRegistrantRole ||
+    (!sameIdSet(roleIds, accessBaseline.roleIds) ||
       organizationUnitId !== accessBaseline.organizationUnitId ||
       accessReason.trim().length > 0);
 
@@ -217,14 +308,9 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
     props.onOpenChange(nextOpen);
   }
 
-  function handleManageUnitsClick() {
-    if (busy) return;
-    if (
-      dirty &&
-      !window.confirm(
-        'Bạn đã nhập thông tin tài khoản. Bỏ nội dung đang nhập để chuyển sang Quản lý đơn vị?',
-      )
-    ) {
+  function jumpToTab(confirmMessage: string, callback?: () => void) {
+    if (busy || !callback) return;
+    if (dirty && !window.confirm(confirmMessage)) {
       return;
     }
     bypassBlockerRef.current = true;
@@ -232,24 +318,20 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
     setPassword('');
     setError('');
     props.onOpenChange(false);
-    props.onManageUnits?.();
+    callback();
     setTimeout(() => {
       bypassBlockerRef.current = false;
     }, 0);
   }
 
-  function togglePermission(permission: StaffPermission, checked: boolean) {
-    if (permission === STAFF_PERMISSION.SCORE && checked) {
-      setHasRegistrantRole(false);
-    }
-    setPermissions((current) =>
-      staffPermissionsForForm(
-        checked ? [...current, permission] : current.filter((item) => item !== permission),
-      ),
-    );
-  }
-
   const noActiveUnit = props.units.every((unit) => !unit.isActive);
+  const noActiveRole = props.roles.every((role) => !role.isActive);
+
+  const selectedEditRoles = availableRoles.filter((role) => roleIds.includes(role.id));
+  const editHasScoringRole = accessOf({
+    kind: USER_KIND.STAFF,
+    roles: selectedEditRoles,
+  }).can(STAFF_PERMISSION.PRODUCT_SCORE);
 
   const content = user ? (
     <>
@@ -257,7 +339,7 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
         <DialogTitle>Thông tin người dùng: {user.fullName}</DialogTitle>
         <DialogDescription>
           {user.email} ·{' '}
-          {user.role === USER_ROLE.REGISTRANT ? 'Tài khoản người đăng ký' : 'Tài khoản nội bộ'} ·{' '}
+          {user.kind === USER_KIND.REGISTRANT ? 'Tài khoản người đăng ký' : 'Tài khoản nội bộ'} ·{' '}
           {user.verified ? 'Đã xác thực' : 'Chưa xác thực'}
         </DialogDescription>
       </DialogHeader>
@@ -335,31 +417,36 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
           onSubmit={(event) => {
             event.preventDefault();
             setAccessNotice('');
-            if (hasRegistrantRole && permissions.includes(STAFF_PERMISSION.SCORE)) {
-              setError(
-                'Người dùng (Người đăng ký) và Giám khảo không được gán chung một tài khoản.',
-              );
+            if (roleIds.length === 0) {
+              setError('Tài khoản nội bộ phải có ít nhất một vai trò.');
               return;
             }
-            const nextRoles: import('@ocop/shared').Role[] = [
-              ...(hasRegistrantRole ? ([USER_ROLE.REGISTRANT] as const) : []),
-              ...(permissions.includes(STAFF_PERMISSION.MANAGE)
-                ? ([USER_ROLE.ADMIN, USER_ROLE.VIEWER] as const)
-                : []),
-              ...(permissions.includes(STAFF_PERMISSION.VIEW) ? ([USER_ROLE.VIEWER] as const) : []),
-              ...(permissions.includes(STAFF_PERMISSION.SCORE) ? ([USER_ROLE.JUDGE] as const) : []),
-            ];
+            if (editHasScoringRole && !organizationUnitId) {
+              setError('Giám khảo phải thuộc một đơn vị công tác.');
+              return;
+            }
             const payload = staffAccessPayloadForForm({
-              staffPermissions: permissions,
-              roles: [...new Set(nextRoles)],
+              roleIds,
               organizationUnitId: organizationUnitId || null,
               reason: accessReason,
             });
-            const beforeText = formatPermissionsList(accessBaseline.permissions);
-            const afterText = formatPermissionsList(payload.staffPermissions);
+            const beforeRoles = availableRoles.filter((role) =>
+              accessBaseline.roleIds.includes(role.id),
+            );
+            const afterRoles = availableRoles.filter((role) => payload.roleIds.includes(role.id));
+            const selfWillRevoke =
+              getSession()?.user.id === user.id &&
+              staffAccessWouldRevokeSession(
+                getSession()?.user,
+                afterRoles,
+                payload.organizationUnitId,
+              );
+            const accessWillRevoke =
+              !sameIdSet(payload.roleIds, accessBaseline.roleIds) ||
+              (payload.organizationUnitId ?? '') !== accessBaseline.organizationUnitId;
             if (
               !window.confirm(
-                `Xác nhận cập nhật quyền cho ${user.email}?\nTrước: ${beforeText}\nSau: ${afterText}`,
+                `Xác nhận cập nhật vai trò cho ${user.email}?\nTrước: ${formatRoleNames(beforeRoles)}\nSau: ${formatRoleNames(afterRoles)}${accessWillRevoke ? '\n\nCảnh báo: Phiên đăng nhập hiện tại của tài khoản này sẽ bị thu hồi.' : ''}${selfWillRevoke ? ' Phiên làm việc hiện tại của bạn cũng sẽ bị đăng xuất để áp dụng quyền mới.' : ''}`,
               )
             ) {
               return;
@@ -367,60 +454,41 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
             void perform('access', async () => {
               await props.onUpdateAccess(user.id, payload);
               setAccessBaseline({
-                permissions: payload.staffPermissions,
-                hasRegistrantRole,
+                roleIds: payload.roleIds,
                 organizationUnitId: payload.organizationUnitId ?? '',
               });
               setAccessReason('');
-              setAccessNotice('Đã lưu quyền và đơn vị công tác.');
+              setAccessNotice('Đã lưu vai trò và đơn vị công tác.');
             });
           }}
         >
-          <h3>Vai trò, quyền và đơn vị</h3>
+          <h3>Vai trò và đơn vị</h3>
           <p className='text-muted text-xs'>
-            Một tài khoản có thể có nhiều vai trò, trừ Người dùng (Người đăng ký) và Giám khảo không
-            được chung một tài khoản. Quyền Quản trị tự bao hàm Chủ trì, không tự bao hàm Giám khảo.
+            Chọn một hoặc nhiều vai trò nội bộ. Tài khoản nội bộ độc lập hoàn toàn với tài khoản
+            người đăng ký.
           </p>
-          <div role='group' aria-label='Quyền nội bộ' className='grid gap-2'>
-            {STAFF_PERMISSIONS_LIST.map((permission) => (
-              <div key={permission} className='inline-flex items-center gap-2'>
-                <Checkbox
-                  id={`user-editor-permission-${permission}`}
-                  checked={permissions.includes(permission)}
-                  disabled={
-                    busy ||
-                    (permission === STAFF_PERMISSION.VIEW &&
-                      permissions.includes(STAFF_PERMISSION.MANAGE)) ||
-                    (permission === STAFF_PERMISSION.SCORE && hasRegistrantRole)
-                  }
-                  onCheckedChange={(checked) => togglePermission(permission, checked === true)}
-                />
-                <Label htmlFor={`user-editor-permission-${permission}`} className='cursor-pointer'>
-                  {STAFF_PERMISSION_LABELS[permission]}
-                  {permission === STAFF_PERMISSION.VIEW &&
-                  permissions.includes(STAFF_PERMISSION.MANAGE)
-                    ? ' — được bao hàm bởi Quản trị'
-                    : permission === STAFF_PERMISSION.SCORE && hasRegistrantRole
-                      ? ' — xung đột với vai trò Người dùng'
-                      : ''}
-                </Label>
-              </div>
-            ))}
-            <div className='inline-flex items-center gap-2'>
-              <Checkbox
-                id='user-editor-role-registrant'
-                checked={hasRegistrantRole}
-                disabled={busy || permissions.includes(STAFF_PERMISSION.SCORE)}
-                onCheckedChange={(checked) => setHasRegistrantRole(checked === true)}
-              />
-              <Label htmlFor='user-editor-role-registrant' className='cursor-pointer'>
-                Người dùng / Người đăng ký
-                {permissions.includes(STAFF_PERMISSION.SCORE)
-                  ? ' — không được gán chung với Giám khảo'
-                  : ''}
-              </Label>
-            </div>
-          </div>
+          <RoleChecklistField
+            idPrefix='user-edit'
+            availableRoles={availableRoles}
+            selectedRoleIds={roleIds}
+            disabled={busy}
+            onToggleRole={(roleId, checked) =>
+              setRoleIds((current) =>
+                staffRoleIdsForForm(
+                  checked ? [...current, roleId] : current.filter((item) => item !== roleId),
+                ),
+              )
+            }
+            onManageRoles={
+              props.onManageRoles
+                ? () =>
+                    jumpToTab(
+                      'Bạn có thay đổi chưa lưu. Rời hộp thoại để chuyển sang Quản lý vai trò?',
+                      props.onManageRoles,
+                    )
+                : undefined
+            }
+          />
           <FormField label='Đơn vị công tác' htmlFor='user-editor-5'>
             <Combobox
               value={organizationUnitId}
@@ -449,7 +517,7 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
               </ComboboxContent>
             </Combobox>
           </FormField>
-          <FormField label='Lý do thay đổi quyền/đơn vị' htmlFor='user-editor-6'>
+          <FormField label='Lý do thay đổi vai trò/đơn vị' htmlFor='user-editor-6'>
             <Input
               id='user-editor-6'
               value={accessReason}
@@ -459,6 +527,14 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
               required
             />
           </FormField>
+          {(!sameIdSet(roleIds, accessBaseline.roleIds) ||
+            organizationUnitId !== accessBaseline.organizationUnitId) && (
+            <p className='text-xs font-medium text-amber-700 dark:text-amber-400' role='status'>
+              Cảnh báo thu hồi phiên: Thay đổi vai trò hoặc đơn vị công tác sẽ thu hồi các phiên
+              đăng nhập hiện tại của tài khoản này
+              {getSession()?.user.id === user.id ? ' (bạn sẽ cần đăng nhập lại).' : '.'}
+            </p>
+          )}
           {accessNotice && (
             <p className='form-message' role='status'>
               {accessNotice}
@@ -471,7 +547,7 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
               loading={activeSection === 'access'}
               disabled={busy}
             >
-              {activeSection === 'access' ? 'Đang lưu…' : 'Lưu quyền và đơn vị'}
+              {activeSection === 'access' ? 'Đang lưu…' : 'Lưu vai trò và đơn vị'}
             </Button>
           </div>
         </form>
@@ -597,7 +673,9 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
     <>
       <DialogHeader>
         <DialogTitle>Tạo tài khoản nội bộ</DialogTitle>
-        <DialogDescription>Chọn đơn vị đang hoạt động và ít nhất một quyền.</DialogDescription>
+        <DialogDescription>
+          Chọn đơn vị đang hoạt động và ít nhất một vai trò nội bộ.
+        </DialogDescription>
       </DialogHeader>
       {error && <AlertError title='Không thể thực hiện thao tác' errors={[error]} />}
       <form
@@ -605,33 +683,19 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
         onSubmit={(event) => {
           event.preventDefault();
           void perform('create', async () => {
-            if (!createForm.staffPermissions.length) throw new Error('Chọn ít nhất một quyền.');
-            if (
-              createForm.hasRegistrantRole &&
-              createForm.staffPermissions.includes(STAFF_PERMISSION.SCORE)
-            ) {
-              throw new Error(
-                'Người dùng (Người đăng ký) và Giám khảo không được gán chung một tài khoản.',
-              );
+            const roleIdsPayload = staffRoleIdsForForm(createForm.roleIds);
+            if (!roleIdsPayload.length) throw new Error('Chọn ít nhất một vai trò nội bộ.');
+            if (!createForm.organizationUnitId) {
+              throw new Error('Chọn đơn vị công tác cho tài khoản nội bộ.');
             }
             validatePasswordBytes(createForm.password);
-            const createPerms = staffPermissionsForForm(createForm.staffPermissions);
-            const createRoles: import('@ocop/shared').Role[] = [
-              ...(createForm.hasRegistrantRole ? ([USER_ROLE.REGISTRANT] as const) : []),
-              ...(createPerms.includes(STAFF_PERMISSION.MANAGE)
-                ? ([USER_ROLE.ADMIN, USER_ROLE.VIEWER] as const)
-                : []),
-              ...(createPerms.includes(STAFF_PERMISSION.VIEW) ? ([USER_ROLE.VIEWER] as const) : []),
-              ...(createPerms.includes(STAFF_PERMISSION.SCORE) ? ([USER_ROLE.JUDGE] as const) : []),
-            ];
             await props.onCreate({
               email: createForm.email,
               fullName: createForm.fullName,
               phone: createForm.phone || null,
               password: createForm.password,
               organizationUnitId: createForm.organizationUnitId,
-              staffPermissions: createPerms,
-              roles: [...new Set(createRoles)],
+              roleIds: roleIdsPayload,
               reason: createForm.reason,
             });
             bypassBlockerRef.current = true;
@@ -710,65 +774,31 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
             </ComboboxContent>
           </Combobox>
         </FormField>
-        <fieldset className='account-form'>
-          <legend className='text-sm font-semibold'>Vai trò &amp; Quyền nội bộ</legend>
-          {STAFF_PERMISSIONS_LIST.map((permission) => (
-            <div key={permission} className='inline-flex items-center gap-2'>
-              <Checkbox
-                id={`user-create-permission-${permission}`}
-                checked={createForm.staffPermissions.includes(permission)}
-                disabled={
-                  busy ||
-                  (permission === STAFF_PERMISSION.VIEW &&
-                    createForm.staffPermissions.includes(STAFF_PERMISSION.MANAGE)) ||
-                  (permission === STAFF_PERMISSION.SCORE && createForm.hasRegistrantRole)
-                }
-                onCheckedChange={(checked) =>
-                  setCreateForm({
-                    ...createForm,
-                    hasRegistrantRole:
-                      permission === STAFF_PERMISSION.SCORE && checked === true
-                        ? false
-                        : createForm.hasRegistrantRole,
-                    staffPermissions: staffPermissionsForForm(
-                      checked === true
-                        ? [...createForm.staffPermissions, permission]
-                        : createForm.staffPermissions.filter((item) => item !== permission),
-                    ),
-                  })
-                }
-              />
-              <Label htmlFor={`user-create-permission-${permission}`} className='cursor-pointer'>
-                {STAFF_PERMISSION_LABELS[permission]}
-                {permission === STAFF_PERMISSION.VIEW &&
-                createForm.staffPermissions.includes(STAFF_PERMISSION.MANAGE)
-                  ? ' — được bao hàm bởi Quản trị'
-                  : permission === STAFF_PERMISSION.SCORE && createForm.hasRegistrantRole
-                    ? ' — xung đột với vai trò Người dùng'
-                    : ''}
-              </Label>
-            </div>
-          ))}
-          <div className='inline-flex items-center gap-2'>
-            <Checkbox
-              id='user-create-role-registrant'
-              checked={createForm.hasRegistrantRole}
-              disabled={busy || createForm.staffPermissions.includes(STAFF_PERMISSION.SCORE)}
-              onCheckedChange={(checked) =>
-                setCreateForm({
-                  ...createForm,
-                  hasRegistrantRole: checked === true,
-                })
-              }
-            />
-            <Label htmlFor='user-create-role-registrant' className='cursor-pointer'>
-              Người dùng / Người đăng ký
-              {createForm.staffPermissions.includes(STAFF_PERMISSION.SCORE)
-                ? ' — không được gán chung với Giám khảo'
-                : ''}
-            </Label>
-          </div>
-        </fieldset>
+        <RoleChecklistField
+          idPrefix='user-create'
+          availableRoles={props.roles.filter((role) => role.isActive)}
+          selectedRoleIds={createForm.roleIds}
+          disabled={busy}
+          onToggleRole={(roleId, checked) =>
+            setCreateForm((current) => ({
+              ...current,
+              roleIds: staffRoleIdsForForm(
+                checked
+                  ? [...current.roleIds, roleId]
+                  : current.roleIds.filter((item) => item !== roleId),
+              ),
+            }))
+          }
+          onManageRoles={
+            props.onManageRoles
+              ? () =>
+                  jumpToTab(
+                    'Bạn đã nhập thông tin tài khoản. Bỏ nội dung đang nhập để chuyển sang Quản lý vai trò?',
+                    props.onManageRoles,
+                  )
+              : undefined
+          }
+        />
         <FormField label='Lý do tạo tài khoản' htmlFor='user-editor-16'>
           <Input
             id='user-editor-16'
@@ -779,30 +809,57 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
             required
           />
         </FormField>
-        {noActiveUnit && (
+        {(noActiveUnit || noActiveRole) && (
           <div className='space-y-2'>
             <AlertError
-              title='Chưa có đơn vị hoạt động'
-              errors={['Cần có đơn vị đang hoạt động trước khi tạo tài khoản nội bộ.']}
+              title={noActiveUnit ? 'Chưa có đơn vị hoạt động' : 'Chưa có vai trò hoạt động'}
+              errors={[
+                noActiveUnit
+                  ? 'Cần có đơn vị đang hoạt động trước khi tạo tài khoản nội bộ.'
+                  : 'Cần có ít nhất một vai trò đang hoạt động trước khi tạo tài khoản nội bộ.',
+              ]}
             />
-            {props.onManageUnits && (
-              <Button
-                type='button'
-                variant='secondary'
-                size='sm'
-                disabled={busy}
-                onClick={handleManageUnitsClick}
-              >
-                Quản lý đơn vị
-              </Button>
-            )}
+            <div className='admin-actions'>
+              {noActiveUnit && props.onManageUnits && (
+                <Button
+                  type='button'
+                  variant='secondary'
+                  size='sm'
+                  disabled={busy}
+                  onClick={() =>
+                    jumpToTab(
+                      'Bạn đã nhập thông tin tài khoản. Bỏ nội dung đang nhập để chuyển sang Quản lý đơn vị?',
+                      props.onManageUnits,
+                    )
+                  }
+                >
+                  Quản lý đơn vị
+                </Button>
+              )}
+              {noActiveRole && props.onManageRoles && (
+                <Button
+                  type='button'
+                  variant='secondary'
+                  size='sm'
+                  disabled={busy}
+                  onClick={() =>
+                    jumpToTab(
+                      'Bạn đã nhập thông tin tài khoản. Bỏ nội dung đang nhập để chuyển sang Quản lý vai trò?',
+                      props.onManageRoles,
+                    )
+                  }
+                >
+                  Quản lý vai trò
+                </Button>
+              )}
+            </div>
           </div>
         )}
         <div className='admin-actions'>
           <Button
             type='submit'
             loading={activeSection === 'create'}
-            disabled={busy || noActiveUnit}
+            disabled={busy || noActiveUnit || noActiveRole}
           >
             {activeSection === 'create' ? 'Đang tạo…' : 'Tạo tài khoản'}
           </Button>

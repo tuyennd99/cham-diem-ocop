@@ -140,7 +140,7 @@ function VerificationForm({
         toast.success('Đã xác thực tài khoản thành công.');
         if (data) {
           setSession({ accessToken: data.accessToken, user: data.user });
-          await navigate({ to: homeFor(data.user.role, data.user.staffPermissions) });
+          await navigate({ to: homeFor(data.user) });
         } else {
           verifyForm.setFieldValue('code', '');
           setSuccess(true);

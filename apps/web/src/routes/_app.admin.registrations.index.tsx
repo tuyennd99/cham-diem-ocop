@@ -1,4 +1,4 @@
-import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION } from '@ocop/shared';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { createFileRoute } from '@tanstack/react-router';
 import AdminFilterError from '@/components/admin-filter-error';
 import { PRODUCT_WORKSPACE_MODE } from '../constants/consts';
@@ -7,7 +7,7 @@ import { requirePermission } from '../lib/route-guards';
 import { AdminProductsPage } from '../pages/admin/AdminProductsPage';
 
 export const Route = createFileRoute('/_app/admin/registrations/')({
-  beforeLoad: requirePermission(STAFF_PERMISSION.VIEW),
+  beforeLoad: requirePermission(STAFF_PERMISSION.ADMIN_VIEW),
   validateSearch: parseAdminProductSearch,
   errorComponent: RegistrationsFilterError,
   component: RegistrationsRoute,

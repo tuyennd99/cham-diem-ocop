@@ -11,25 +11,22 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { authApi } from '../../api';
 import { AUTH_FRAME_MODE, GOOGLE_AUTH_INTENT } from '../../constants/auth';
+import { USER_KIND } from '../../constants/consts';
 import { messageOf } from '../../lib/api-error';
 import { homeFor, setSession } from '../../lib/auth';
 import type { SeedAccount } from '../../types/auth';
 import { AuthFrame } from './AuthFrame';
 
-const ROLE_SHORT_LABEL: Record<string, string> = {
-  ADMIN: 'Quản trị',
-  VIEWER: 'Chủ trì',
-  JUDGE: 'Giám khảo',
-  REGISTRANT: 'Người dùng',
-};
-
 function formatSeedAccountLabel(account: SeedAccount): string {
   if (account.fullName.includes('(')) {
     return `${account.fullName} — ${account.email}`;
   }
-  const roleNames = (account.roles?.length ? account.roles : [account.role])
-    .map((role) => ROLE_SHORT_LABEL[role] ?? role)
-    .join(' + ');
+  const roleNames =
+    account.kind === USER_KIND.REGISTRANT
+      ? 'Người dùng'
+      : account.roles.length > 0
+        ? account.roles.map((r) => r.name).join(' + ')
+        : 'Nội bộ';
   return `${account.fullName} (${roleNames}) — ${account.email}`;
 }
 
@@ -62,7 +59,7 @@ export function LoginPage() {
       try {
         const { data } = await authApi.login(value);
         setSession({ accessToken: data.accessToken, user: data.user });
-        await navigate({ to: homeFor(data.user.role, data.user.staffPermissions) });
+        await navigate({ to: homeFor(data.user) });
       } catch (cause) {
         setError(messageOf(cause));
       }

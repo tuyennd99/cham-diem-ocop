@@ -491,12 +491,11 @@ export interface AdminUserRecord {
   email: string;
   fullName: string;
   phone: string | null;
-  // shortcut: temporary optional role/union during #72-#73; narrow to kind + StaffRoleSummary[] in #74
-  kind?: UserKind;
-  role: Role;
-  roles?: Array<Role | StaffRoleSummary>;
-  // shortcut: temporary union during Expand (#70-#73); narrow to StaffPermission in #74
-  staffPermissions: Array<StaffPermission | LegacyStaffPermission>;
+  kind: UserKind;
+  // shortcut: remove legacy optional role in #74 Contract
+  role?: Role;
+  roles: StaffRoleSummary[];
+  staffPermissions: StaffPermission[];
   organizationUnitId: string | null;
   organizationUnit: OrganizationUnitSummary | null;
   verified: boolean;
@@ -519,8 +518,7 @@ export interface AdminUserQuery {
   page?: number;
   limit?: number;
   q?: string;
-  permission?: StaffPermission | LegacyStaffPermission;
-  role?: Role;
+  permission?: StaffPermission;
   roleId?: string;
   organizationUnitId?: string;
   isActive?: boolean;
@@ -535,11 +533,15 @@ export interface CreateAdminUserInput {
   fullName: string;
   phone?: string | null;
   password: string;
-  organizationUnitId?: string | null;
-  roleIds?: string[];
-  // shortcut: temporary legacy fields until UserEditorDialog switches to roleIds in #73
-  staffPermissions?: Array<StaffPermission | LegacyStaffPermission>;
-  roles?: Role[];
+  organizationUnitId: string;
+  roleIds: string[];
+  reason: string;
+}
+
+export interface UpdateAdminUserStaffAccessInput {
+  roleIds: string[];
+  organizationUnitId: string | null;
+  isActive?: boolean;
   reason: string;
 }
 

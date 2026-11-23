@@ -13,7 +13,7 @@ import {
   ComboboxTrigger,
 } from '@/components/ui/combobox';
 import { publicAttachmentUrl } from '../../constants/api';
-import { ALL, USER_ROLE } from '../../constants/consts';
+import { ALL, USER_KIND } from '../../constants/consts';
 import {
   PUBLIC_PRODUCT_STATUS_LABEL,
   PUBLIC_PRODUCT_STATUS_TONE,
@@ -26,9 +26,7 @@ import type { FeaturedProduct } from '../../types/public';
 
 export function HomePage() {
   const session = useSession();
-  const workPath = session
-    ? homeFor(session.user.role, session.user.staffPermissions)
-    : homeFor(USER_ROLE.REGISTRANT);
+  const workPath = session ? homeFor(session.user) : homeFor({ kind: USER_KIND.REGISTRANT });
   const [categoryId, setCategoryId] = useState('');
   const categoryRequest = useCategories();
   const productRequest = usePublicProducts<FeaturedProduct>({

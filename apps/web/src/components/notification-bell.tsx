@@ -1,5 +1,5 @@
 import { useAdminDashboard } from '@/queries/admin';
-import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION } from '@ocop/shared';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { Bell } from 'lucide-react';
 import { useSession } from '@/lib/auth';
 import { hasStaffPermission } from '@/lib/session-contract';
@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 
 export function NotificationBell() {
   const session = useSession();
-  const canView = hasStaffPermission(session?.user, STAFF_PERMISSION.VIEW);
+  const canView = hasStaffPermission(session?.user, STAFF_PERMISSION.ADMIN_VIEW);
   const dashboardQuery = useAdminDashboard({}, canView);
 
   if (!session?.user || !canView) return null;

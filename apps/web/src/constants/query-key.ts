@@ -75,6 +75,12 @@ export const queryKeys = {
       all: ['admin-organization-units'] as const,
       list: (query: OrganizationUnitQuery) => ['admin-organization-units', 'list', query] as const,
     },
+    roles: {
+      all: ['admin-roles'] as const,
+      list: (query: import('@ocop/shared').StaffRoleQuery) =>
+        ['admin-roles', 'list', query] as const,
+      detail: (id: string) => ['admin-roles', 'detail', id] as const,
+    },
     owners: (query: Pick<AdminUserQuery, 'page' | 'limit' | 'q'>) =>
       ['admin-users', 'owners', query] as const,
   },

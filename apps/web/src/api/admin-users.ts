@@ -4,12 +4,16 @@ import {
   type AdminUserRecord,
   type CreateAdminUserInput,
   type CreateOrganizationUnitInput,
+  type CreateStaffRoleInput,
   type OrganizationUnitQuery,
   type OrganizationUnitRecord,
   type ResetAdminUserPasswordInput,
+  type StaffRoleQuery,
+  type StaffRoleRecord,
   type UpdateAdminUserProfileInput,
   type UpdateAdminUserStatusInput,
   type UpdateOrganizationUnitInput,
+  type UpdateStaffRoleInput,
 } from '@ocop/shared';
 import { API } from '../constants/api';
 import type { UpdateAdminUserStaffAccessInput } from '../types/admin';
@@ -43,6 +47,19 @@ export const adminUsersApi = {
       url: API.admin.organizationUnit(id),
       method: 'PUT',
       data,
+    }),
+  roles: (query: StaffRoleQuery) =>
+    requestJson<StaffRoleRecord[]>({ url: API.admin.roles, params: query }),
+  roleDetail: (id: string) => requestJson<StaffRoleRecord>({ url: API.admin.role(id) }),
+  createRole: (data: CreateStaffRoleInput) =>
+    requestJson<StaffRoleRecord>({ url: API.admin.roles, method: 'POST', data }),
+  updateRole: (id: string, data: UpdateStaffRoleInput) =>
+    requestJson<StaffRoleRecord>({ url: API.admin.role(id), method: 'PUT', data }),
+  deleteRole: (id: string, reason?: string) =>
+    requestJson<{ id: string; deleted: boolean }>({
+      url: API.admin.role(id),
+      method: 'DELETE',
+      data: reason ? { reason } : {},
     }),
   listRegistrantOwners: (query: Pick<AdminUserQuery, 'page' | 'limit' | 'q'> = {}) =>
     requestJson<AdminUserRecord[]>({

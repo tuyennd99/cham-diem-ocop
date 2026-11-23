@@ -104,7 +104,7 @@ function ConfiguredGoogleSignIn({
     if (result.kind === GOOGLE_RESULT_KIND.SESSION) {
       clearPendingEmail();
       setSession({ accessToken: result.accessToken, user: result.user });
-      await navigate({ to: homeFor(result.user.role, result.user.staffPermissions) });
+      await navigate({ to: homeFor(result.user) });
     } else if (result.kind === GOOGLE_RESULT_KIND.PROFILE) {
       setProfile(result);
       profileForm.setFieldValue('fullName', result.suggestedName ?? '');

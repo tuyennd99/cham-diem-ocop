@@ -14,7 +14,8 @@ import {
   PRODUCT_STATUS,
   REPORT_GROUP_BY,
   SORT_DIRECTION,
-  LEGACY_STAFF_PERMISSION as STAFF_PERMISSION,
+  STAFF_PERMISSION,
+  STAFF_ROLE_SORT_BY,
   USER_KIND,
   type AdminCategoryQuery,
   type AdminCategorySortBy,
@@ -34,6 +35,8 @@ import {
   type OrganizationUnitQuery,
   type OrganizationUnitSortBy,
   type SortDirection,
+  type StaffRoleQuery,
+  type StaffRoleSortBy,
 } from '@ocop/shared';
 import {
   ADMIN_CATALOG_TAB,
@@ -283,7 +286,7 @@ export type AdminUsersTab = (typeof ADMIN_USERS_TAB)[keyof typeof ADMIN_USERS_TA
 export type AdminUsersSearch = Omit<AdminUserQuery, 'sortBy'> & {
   tab?: AdminUsersTab;
   managingAgencyId?: string;
-  sortBy?: AdminUserSortBy | OrganizationUnitSortBy;
+  sortBy?: AdminUserSortBy | OrganizationUnitSortBy | StaffRoleSortBy;
   sortDirection?: SortDirection;
 };
 
@@ -298,6 +301,9 @@ export function parseAdminUsersSearch(search: Record<string, unknown>): AdminUse
 
   const permission = parseEnum(STAFF_PERMISSION, search.permission);
   if (permission !== undefined) result.permission = permission;
+
+  const roleId = parseScalarString(search.roleId, 100);
+  if (roleId !== undefined) result.roleId = roleId;
 
   const organizationUnitId = parseScalarString(search.organizationUnitId, 100);
   if (organizationUnitId !== undefined) result.organizationUnitId = organizationUnitId;
@@ -319,7 +325,8 @@ export function parseAdminUsersSearch(search: Record<string, unknown>): AdminUse
 
   const sortBy =
     parseEnum(ADMIN_USER_SORT_BY, search.sortBy) ??
-    parseEnum(ORGANIZATION_UNIT_SORT_BY, search.sortBy);
+    parseEnum(ORGANIZATION_UNIT_SORT_BY, search.sortBy) ??
+    parseEnum(STAFF_ROLE_SORT_BY, search.sortBy);
   if (sortBy !== undefined) result.sortBy = sortBy;
 
   const sortDirection = parseEnum(SORT_DIRECTION, search.sortDirection);
@@ -335,6 +342,7 @@ export function toAdminUsersApiQuery(search: AdminUsersSearch): AdminUserQuery {
   };
   if (search.q !== undefined) query.q = search.q;
   if (search.permission !== undefined) query.permission = search.permission;
+  if (search.roleId !== undefined) query.roleId = search.roleId;
   if (search.organizationUnitId !== undefined) query.organizationUnitId = search.organizationUnitId;
   if (search.isActive !== undefined) query.isActive = search.isActive;
   if (search.verified !== undefined) query.verified = search.verified;
@@ -354,6 +362,19 @@ export function toAdminUnitsApiQuery(search: AdminUsersSearch): OrganizationUnit
   if (search.isActive !== undefined) query.isActive = search.isActive;
   if (search.managingAgencyId !== undefined) query.managingAgencyId = search.managingAgencyId;
   const sortBy = parseEnum(ORGANIZATION_UNIT_SORT_BY, search.sortBy);
+  if (sortBy !== undefined) query.sortBy = sortBy;
+  if (search.sortDirection !== undefined) query.sortDirection = search.sortDirection;
+  return query;
+}
+
+export function toAdminRolesApiQuery(search: AdminUsersSearch): StaffRoleQuery {
+  const query: StaffRoleQuery = {
+    page: search.page ?? 1,
+    limit: search.limit ?? 20,
+  };
+  if (search.q !== undefined) query.q = search.q;
+  if (search.isActive !== undefined) query.isActive = search.isActive;
+  const sortBy = parseEnum(STAFF_ROLE_SORT_BY, search.sortBy);
   if (sortBy !== undefined) query.sortBy = sortBy;
   if (search.sortDirection !== undefined) query.sortDirection = search.sortDirection;
   return query;

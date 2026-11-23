@@ -1,21 +1,19 @@
 import type { User } from '@/types';
+import { USER_KIND } from '@ocop/shared';
 import { useInitials } from '@/hooks/use-initials';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
-const ROLE_LABEL: Record<string, string> = {
-  ADMIN: 'Quản trị viên',
-  VIEWER: 'Chủ trì',
-  JUDGE: 'Giám khảo',
-  REGISTRANT: 'Người đăng ký',
-};
-
 export function UserInfo({ user, showEmail = false }: { user: User; showEmail?: boolean }) {
   const getInitials = useInitials();
+  const roleLabel =
+    user.kind === USER_KIND.REGISTRANT
+      ? 'Người đăng ký'
+      : user.roles.length > 0
+        ? user.roles.map((role) => role.name).join(', ')
+        : 'Nhân sự nội bộ';
   const subLabel = showEmail
     ? user.email
-    : [user.organizationUnit?.name, ROLE_LABEL[user.role] ?? user.role]
-        .filter(Boolean)
-        .join(' · ') || user.email;
+    : [user.organizationUnit?.name, roleLabel].filter(Boolean).join(' · ') || user.email;
 
   return (
     <>

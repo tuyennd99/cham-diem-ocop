@@ -16,7 +16,7 @@ export function AdminLocalitiesPage({
   onSearchChange,
 }: AdminLocalitiesPageProps) {
   const session = useSession();
-  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.MANAGE);
+  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.CATALOG_MANAGE);
   const mutations = useAdminCatalogMutations();
 
   const appliedSearch: LocalityQuery = controlledSearch ?? {

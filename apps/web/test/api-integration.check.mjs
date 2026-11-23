@@ -199,8 +199,12 @@ try {
         email: 'a@example.invalid',
         fullName: 'A',
         phone: null,
-        role: 'REGISTRANT',
+        kind: 'REGISTRANT',
+        roles: [],
         verified: true,
+        staffPermissions: [],
+        organizationUnitId: null,
+        organizationUnit: null,
       },
     };
     setSession(session);

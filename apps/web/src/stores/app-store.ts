@@ -1,4 +1,4 @@
-import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION } from '@ocop/shared';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { create } from 'zustand';
 import type { SessionUser } from '@/types/auth';
 import { ADMIN_SIDEBAR_COLLAPSED_STORAGE_KEY } from '@/constants/auth';
@@ -58,7 +58,9 @@ export const useAppStore = create<AppState & AppActions>((set) => ({
 // Selector hooks to prevent subscribing to the entire store
 export const useAuth = () => useAppStore((state) => state.auth);
 export const useIsAdmin = () =>
-  useAppStore((state) => hasStaffPermission(state.auth.user, STAFF_PERMISSION.MANAGE));
+  useAppStore((state) =>
+    hasStaffPermission(state.auth.user, STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF),
+  );
 export const useSidebarOpen = () => useAppStore((state) => state.sidebarOpen);
 export const useSidebarOpenMobile = () => useAppStore((state) => state.sidebarOpenMobile);
 

@@ -6,7 +6,7 @@ import { homeFor, useSession } from '../../lib/auth';
 
 export function ForbiddenPage() {
   const session = useSession();
-  const home = session ? homeFor(session.user.role, session.user.staffPermissions) : '/';
+  const home = session ? homeFor(session.user) : '/';
   return (
     <main
       id='content'

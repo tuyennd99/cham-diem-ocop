@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION, USER_ROLE } from '@ocop/shared';
+import { accessOf, STAFF_PERMISSION } from '@ocop/shared';
 import { Plus } from 'lucide-react';
 import {
   accountNavItems,
@@ -9,8 +9,7 @@ import {
   mainNavItems,
   registrantNavItems,
 } from '@/config/menu-nav';
-import { homeFor, useSession } from '@/lib/auth';
-import { hasStaffPermission } from '@/lib/session-contract';
+import { useSession } from '@/lib/auth';
 import AppLogo from '@/components/app-logo';
 import { NavMainCollapsible } from '@/components/nav-main-collapsible';
 import { NavUser } from '@/components/nav-user';
@@ -28,14 +27,19 @@ import {
 
 export const AppSidebar = memo(function AppSidebar() {
   const session = useSession();
-  const role = session?.user.role;
-  const permissions = session?.user.staffPermissions ?? [];
-  const canView = hasStaffPermission(session?.user, STAFF_PERMISSION.VIEW);
-  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.MANAGE);
-  const canScore = hasStaffPermission(session?.user, STAFF_PERMISSION.SCORE);
-  const homePath = role ? homeFor(role, permissions) : '/';
+  const access = accessOf(session?.user);
+  const canView = access.can(STAFF_PERMISSION.ADMIN_VIEW);
+  const canWriteOnBehalf = access.can(STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
+  const canManageUsers = access.can(STAFF_PERMISSION.USER_MANAGE);
+  const canSeeProductsNav = access.canAny([
+    STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+    STAFF_PERMISSION.USER_MANAGE,
+    STAFF_PERMISSION.CATALOG_MANAGE,
+  ]);
+  const canScore = access.can(STAFF_PERMISSION.PRODUCT_SCORE);
+  const homePath = access.homePath;
 
-  const workItems = canManage
+  const workItems = canSeeProductsNav
     ? mainNavItems
     : mainNavItems.filter((item) => item.href !== '/admin/products');
 
@@ -47,8 +51,8 @@ export const AppSidebar = memo(function AppSidebar() {
   ];
 
   const adminItems = adminGroup.items.filter((item) => {
-    if (item.href === '/admin/users') return canManage;
-    return canView || canManage;
+    if (item.href === '/admin/users') return canManageUsers;
+    return canView || canManageUsers;
   });
 
   return (
@@ -66,7 +70,7 @@ export const AppSidebar = memo(function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        {canManage && (
+        {canWriteOnBehalf && (
           <div className='px-2 pb-2'>
             <Button asChild className='w-full justify-start'>
               <Link to='/admin/registrations/new'>
@@ -76,7 +80,7 @@ export const AppSidebar = memo(function AppSidebar() {
             </Button>
           </div>
         )}
-        {role === USER_ROLE.REGISTRANT && (
+        {access.isRegistrant && (
           <NavMainCollapsible label='Người đăng ký' items={registrantNavItems} groups={[]} />
         )}
         {canView && <NavMainCollapsible label='Làm việc' items={workItems} groups={[]} />}

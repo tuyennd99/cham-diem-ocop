@@ -1,5 +1,5 @@
 import { memo, useCallback, useState } from 'react';
-import type { Role } from '@ocop/shared';
+import type { AccessProfile } from '@ocop/shared';
 import { Link } from '@tanstack/react-router';
 import { Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,20 +15,14 @@ import { WorkspaceNav } from './WorkspaceNav';
 export interface WorkspaceTopbarProps {
   fullName?: string;
   email?: string;
-  role?: Role;
-  canView: boolean;
-  canManage: boolean;
-  canScore: boolean;
+  access: AccessProfile;
   onLogout: () => void;
 }
 
 export const WorkspaceTopbar = memo(function WorkspaceTopbar({
   fullName,
   email,
-  role,
-  canView,
-  canManage,
-  canScore,
+  access,
   onLogout,
 }: WorkspaceTopbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -64,10 +58,7 @@ export const WorkspaceTopbar = memo(function WorkspaceTopbar({
             </DialogHeader>
             <nav aria-label='Điều hướng di động'>
               <WorkspaceNav
-                role={role}
-                canView={canView}
-                canManage={canManage}
-                canScore={canScore}
+                access={access}
                 tooltipEnabled={false}
                 onNavigate={closeMobileMenu}
                 onLogout={handleMobileLogout}

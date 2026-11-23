@@ -78,7 +78,8 @@ export function AdminDashboardPage({
   onSearchChange,
 }: AdminDashboardPageProps) {
   const session = useSession();
-  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.MANAGE);
+  const canAdminView = hasStaffPermission(session?.user, STAFF_PERMISSION.ADMIN_VIEW);
+  const canManageUsers = hasStaffPermission(session?.user, STAFF_PERMISSION.USER_MANAGE);
   const defaultYear = currentVietnameseYear();
 
   const [fallbackSearch, setFallbackSearch] = useState<AdminReportFilterQuery>({
@@ -971,20 +972,22 @@ export function AdminDashboardPage({
               </div>
             </section>
 
-            {(canManage || hasStaffPermission(session?.user, STAFF_PERMISSION.VIEW)) && (
+            {canAdminView && (
               <section className='dashboard-desk-card' aria-label='Tiến độ giám khảo'>
                 <div className='dashboard-desk-head'>
                   <div>
                     <h2>Tiến độ giám khảo</h2>
                     <p>Phiếu đã nộp trên tổng số hồ sơ được giao.</p>
                   </div>
-                  <Link
-                    className='text-link text-sm'
-                    to='/admin/users'
-                    search={{ permission: STAFF_PERMISSION.SCORE }}
-                  >
-                    Quản lý giám khảo
-                  </Link>
+                  {canManageUsers && (
+                    <Link
+                      className='text-link text-sm'
+                      to='/admin/users'
+                      search={{ permission: STAFF_PERMISSION.PRODUCT_SCORE }}
+                    >
+                      Quản lý giám khảo
+                    </Link>
+                  )}
                 </div>
                 <div className='dashboard-desk-body'>
                   {data.judges.length || judgeSearch || isFetching ? (
@@ -1022,11 +1025,16 @@ export function AdminDashboardPage({
                       <p className='mt-1 mb-3 text-xs'>
                         Dữ liệu tiến độ sẽ xuất hiện sau khi có phân công.
                       </p>
-                      <Button asChild variant='secondary' size='sm'>
-                        <Link to='/admin/users' search={{ permission: STAFF_PERMISSION.SCORE }}>
-                          Quản lý giám khảo
-                        </Link>
-                      </Button>
+                      {canManageUsers && (
+                        <Button asChild variant='secondary' size='sm'>
+                          <Link
+                            to='/admin/users'
+                            search={{ permission: STAFF_PERMISSION.PRODUCT_SCORE }}
+                          >
+                            Quản lý giám khảo
+                          </Link>
+                        </Button>
+                      )}
                     </div>
                   )}
                 </div>

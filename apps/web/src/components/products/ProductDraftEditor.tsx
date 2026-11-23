@@ -266,7 +266,7 @@ export function ProductDraftEditor({ mode, productId, returnSearch }: ProductDra
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const session = useSession();
-  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.MANAGE);
+  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
   const listReturnSearch = returnSearch ? toAdminProductApiQuery(returnSearch) : undefined;
   const categoryQuery = useCategories();
   const ownerProductQuery = useMyProduct(

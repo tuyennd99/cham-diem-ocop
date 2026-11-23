@@ -1,18 +1,17 @@
 import type {
   OrganizationUnitSummary,
-  Role,
-  LegacyStaffPermission as StaffPermission,
+  StaffPermission,
+  StaffRoleSummary,
+  UserKind,
 } from '@ocop/shared';
-
-export type AppRole = Role;
 
 export interface SessionUser {
   id: string;
   email: string;
   fullName: string;
   phone: string | null;
-  role: Role;
-  roles?: Role[];
+  kind: UserKind;
+  roles: StaffRoleSummary[];
   verified: boolean;
   staffPermissions: StaffPermission[];
   organizationUnitId: string | null;
@@ -22,8 +21,8 @@ export interface SessionUser {
 export interface SeedAccount {
   email: string;
   fullName: string;
-  role: Role;
-  roles: Role[];
+  kind: UserKind;
+  roles: StaffRoleSummary[];
   staffPermissions: StaffPermission[];
 }
 

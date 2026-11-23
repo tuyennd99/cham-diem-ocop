@@ -182,7 +182,8 @@ export function AdminProductsPage({
       : PRODUCT_WORKSPACE_MODE.PRODUCTS;
   const queryClient = useQueryClient();
   const session = useSession();
-  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.MANAGE);
+  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
+  const canReview = hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_REVIEW);
   const {
     appliedSearch,
     applySearch,
@@ -682,7 +683,7 @@ export function AdminProductsPage({
                 </TooltipTrigger>
                 <TooltipContent>Mở hồ sơ</TooltipContent>
               </Tooltip>
-              {product.status === PRODUCT_STATUS.SUBMITTED && (
+              {canReview && product.status === PRODUCT_STATUS.SUBMITTED && (
                 <>
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -756,7 +757,7 @@ export function AdminProductsPage({
     );
 
     return columns;
-  }, [appliedSearch, busy, canManage, isOwner, mode]);
+  }, [appliedSearch, busy, canManage, canReview, isOwner, mode]);
 
   function handleStatusSelect(status: ProductStatus | undefined) {
     applySearch({

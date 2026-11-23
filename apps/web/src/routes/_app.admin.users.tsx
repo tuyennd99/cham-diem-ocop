@@ -1,4 +1,4 @@
-import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION } from '@ocop/shared';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { createFileRoute } from '@tanstack/react-router';
 import { parseAdminUsersSearch } from '../lib/admin-search';
 import { requirePermission } from '../lib/route-guards';
@@ -6,7 +6,7 @@ import { AdminUsersPage } from '../pages/admin/AdminUsersPage';
 
 export const Route = createFileRoute('/_app/admin/users')({
   validateSearch: parseAdminUsersSearch,
-  beforeLoad: requirePermission(STAFF_PERMISSION.MANAGE),
+  beforeLoad: requirePermission(STAFF_PERMISSION.USER_MANAGE),
   component: UsersRoute,
 });
 

@@ -1,18 +1,15 @@
 import {
-  LEGACY_STAFF_PERMISSION as STAFF_PERMISSION,
-  USER_ROLE,
+  accessOf,
+  isEnumValue,
+  satisfiesAccess,
+  STAFF_PERMISSION,
+  USER_KIND,
   type OrganizationUnitSummary,
-  type Role,
-  type LegacyStaffPermission as StaffPermission,
+  type StaffPermission,
+  type StaffRoleSummary,
+  type UserKind,
 } from '@ocop/shared';
 import type { Session, SessionUser } from '../types/auth';
-
-const roles: Role[] = [USER_ROLE.REGISTRANT, USER_ROLE.JUDGE, USER_ROLE.ADMIN, USER_ROLE.VIEWER];
-const staffPermissions: StaffPermission[] = [
-  STAFF_PERMISSION.MANAGE,
-  STAFF_PERMISSION.VIEW,
-  STAFF_PERMISSION.SCORE,
-];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -27,60 +24,61 @@ function isOrganizationUnit(value: unknown): value is OrganizationUnitSummary {
   );
 }
 
-const LEGACY_ROLE_PERMISSIONS: Partial<Record<Role, readonly StaffPermission[]>> = {
-  [USER_ROLE.ADMIN]: [STAFF_PERMISSION.MANAGE, STAFF_PERMISSION.VIEW],
-  [USER_ROLE.JUDGE]: [STAFF_PERMISSION.SCORE],
-  [USER_ROLE.VIEWER]: [STAFF_PERMISSION.VIEW],
-};
-
-function resolveStaffPermissions(role: Role, rawPermissions: unknown): StaffPermission[] {
-  if (role === USER_ROLE.REGISTRANT) return [];
-  const permissions = Array.isArray(rawPermissions)
-    ? rawPermissions.filter((permission): permission is StaffPermission =>
-        staffPermissions.includes(permission as StaffPermission),
-      )
-    : [...(LEGACY_ROLE_PERMISSIONS[role] ?? [])];
-  const effective = [...new Set(permissions)];
-  if (effective.includes(STAFF_PERMISSION.MANAGE) && !effective.includes(STAFF_PERMISSION.VIEW)) {
-    effective.push(STAFF_PERMISSION.VIEW);
+function parseStaffRoleSummary(value: unknown): StaffRoleSummary | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.code !== 'string') {
+    return null;
   }
-  return effective;
+  const rawPerms = Array.isArray(value.permissions) ? value.permissions : [];
+  const permissions = rawPerms.filter((p): p is StaffPermission =>
+    isEnumValue(STAFF_PERMISSION, p),
+  );
+  return {
+    id: value.id,
+    code: value.code,
+    name: typeof value.name === 'string' ? value.name : value.code,
+    isSystem: value.isSystem === true,
+    isActive: value.isActive !== false,
+    permissions,
+  };
 }
 
 export function normalizeSession(value: unknown): Session | null {
-  if (!isRecord(value) || typeof value.accessToken !== 'string' || !isRecord(value.user))
+  if (!isRecord(value) || typeof value.accessToken !== 'string' || !isRecord(value.user)) {
     return null;
+  }
   const user = value.user;
-  if (typeof user.id !== 'string' || !roles.includes(user.role as Role)) return null;
+  if (typeof user.id !== 'string' || !isEnumValue(USER_KIND, user.kind)) {
+    return null;
+  }
 
-  const role = user.role as Role;
-  const rawRoles: Role[] = Array.isArray(user.roles)
-    ? user.roles.filter((r): r is Role => roles.includes(r as Role))
-    : [role];
-  const effectivePermissions = resolveStaffPermissions(role, user.staffPermissions);
+  const kind: UserKind = user.kind;
+  const rawRoles = Array.isArray(user.roles)
+    ? user.roles
+        .map(parseStaffRoleSummary)
+        .filter((role): role is StaffRoleSummary => role !== null)
+    : undefined;
+  const rawPerms = Array.isArray(user.staffPermissions)
+    ? user.staffPermissions.filter((p): p is StaffPermission => isEnumValue(STAFF_PERMISSION, p))
+    : undefined;
 
-  const derivedRoles = new Set<Role>(rawRoles.length ? rawRoles : [role]);
-  if (effectivePermissions.includes(STAFF_PERMISSION.MANAGE)) {
-    derivedRoles.add(USER_ROLE.ADMIN);
-    derivedRoles.add(USER_ROLE.VIEWER);
-  }
-  if (effectivePermissions.includes(STAFF_PERMISSION.VIEW)) {
-    derivedRoles.add(USER_ROLE.VIEWER);
-  }
-  if (effectivePermissions.includes(STAFF_PERMISSION.SCORE)) {
-    derivedRoles.add(USER_ROLE.JUDGE);
-    derivedRoles.delete(USER_ROLE.REGISTRANT);
-  }
+  const access = accessOf({
+    kind,
+    roles: rawRoles,
+    staffPermissions: rawPerms,
+  });
 
   const sessionUser: SessionUser = {
     id: user.id,
     email: typeof user.email === 'string' ? user.email : '',
     fullName: typeof user.fullName === 'string' ? user.fullName : '',
     phone: typeof user.phone === 'string' ? user.phone : null,
-    role,
-    roles: [...derivedRoles],
+    kind,
+    roles: access.roles.map((role) => ({
+      ...role,
+      permissions: [...role.permissions],
+    })),
     verified: user.verified === true,
-    staffPermissions: effectivePermissions,
+    staffPermissions: [...access.permissions],
     organizationUnitId:
       typeof user.organizationUnitId === 'string' ? user.organizationUnitId : null,
     organizationUnit: isOrganizationUnit(user.organizationUnit) ? user.organizationUnit : null,
@@ -103,41 +101,31 @@ export function serializeSession(session: Session): string {
 
 export function getSessionScope(session: Session | null): string {
   if (!session) return '';
-  return [
-    session.user.id,
-    session.accessToken,
-    [...session.user.staffPermissions].sort().join(','),
-  ].join(':');
+  return [session.user.id, session.accessToken, accessOf(session.user).scopeKey].join(':');
 }
 
 export function hasStaffPermission(
-  user: Pick<SessionUser, 'role' | 'staffPermissions'> | null | undefined,
+  user: Pick<SessionUser, 'kind' | 'roles' | 'staffPermissions'> | null | undefined,
   permission: StaffPermission,
 ): boolean {
-  if (!user || user.role === USER_ROLE.REGISTRANT) return false;
-  return (
-    user.staffPermissions.includes(permission) ||
-    (permission === STAFF_PERMISSION.VIEW &&
-      user.staffPermissions.includes(STAFF_PERMISSION.MANAGE))
-  );
+  return satisfiesAccess(user, { allPermissions: [permission] });
 }
 
-export function hasRoleAccess(
-  user: Pick<SessionUser, 'role' | 'roles' | 'staffPermissions'> | null | undefined,
-  role: Role,
+export function hasAnyStaffPermission(
+  user: Pick<SessionUser, 'kind' | 'roles' | 'staffPermissions'> | null | undefined,
+  permissions: readonly StaffPermission[],
 ): boolean {
-  if (!user) return false;
-  if (role === USER_ROLE.REGISTRANT) {
-    if (user.role === USER_ROLE.JUDGE || hasStaffPermission(user, STAFF_PERMISSION.SCORE)) {
-      return false;
-    }
-    return (
-      user.role === USER_ROLE.REGISTRANT || Boolean(user.roles?.includes(USER_ROLE.REGISTRANT))
-    );
-  }
-  if (user.role === role || user.roles?.includes(role)) return true;
-  if (role === USER_ROLE.ADMIN && hasStaffPermission(user, STAFF_PERMISSION.MANAGE)) return true;
-  if (role === USER_ROLE.VIEWER && hasStaffPermission(user, STAFF_PERMISSION.VIEW)) return true;
-  if (role === USER_ROLE.JUDGE && hasStaffPermission(user, STAFF_PERMISSION.SCORE)) return true;
-  return false;
+  return satisfiesAccess(user, { anyPermission: permissions });
+}
+
+export function isRegistrantUser(
+  user: Pick<SessionUser, 'kind' | 'roles' | 'staffPermissions'> | null | undefined,
+): boolean {
+  return satisfiesAccess(user, { kind: USER_KIND.REGISTRANT });
+}
+
+export function isStaffUser(
+  user: Pick<SessionUser, 'kind' | 'roles' | 'staffPermissions'> | null | undefined,
+): boolean {
+  return satisfiesAccess(user, { kind: USER_KIND.STAFF });
 }

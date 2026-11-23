@@ -1,4 +1,4 @@
-import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION } from '@ocop/shared';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { ADMIN_CATALOG_TAB } from '../constants/consts';
 import { parseAdminCatalogSearch, toAdminLocalityApiQuery } from '../lib/admin-search';
@@ -7,7 +7,7 @@ import { AdminProductGroupsPage } from '../pages/admin/AdminProductGroupsPage';
 
 export const Route = createFileRoute('/_app/admin/product-groups')({
   beforeLoad: (args) => {
-    requirePermission(STAFF_PERMISSION.VIEW)(args);
+    requirePermission(STAFF_PERMISSION.ADMIN_VIEW)(args);
     if (args.search.tab === ADMIN_CATALOG_TAB.LOCALITIES) {
       throw redirect({
         to: '/admin/localities',

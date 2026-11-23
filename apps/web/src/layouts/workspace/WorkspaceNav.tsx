@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import type { ReactElement } from 'react';
-import { USER_ROLE, type Role } from '@ocop/shared';
+import { STAFF_PERMISSION, type AccessProfile } from '@ocop/shared';
 import { Link, useLocation } from '@tanstack/react-router';
 import {
   BarChart3,
@@ -41,29 +41,31 @@ export function NavItemTooltip({
 }
 
 export interface WorkspaceNavProps {
-  role?: Role;
-  canView: boolean;
-  canManage: boolean;
-  canScore: boolean;
+  access: AccessProfile;
   tooltipEnabled: boolean;
   onNavigate?: () => void;
   onLogout: () => void;
 }
 
 export const WorkspaceNav = memo(function WorkspaceNav({
-  role,
-  canView,
-  canManage,
-  canScore,
+  access,
   tooltipEnabled,
   onNavigate,
   onLogout,
 }: WorkspaceNavProps) {
   const pathname = useLocation({ select: (location) => location.pathname });
+  const canView = access.can(STAFF_PERMISSION.ADMIN_VIEW);
+  const canScore = access.can(STAFF_PERMISSION.PRODUCT_SCORE);
+  const canManageUsers = access.can(STAFF_PERMISSION.USER_MANAGE);
+  const canSeeProductsNav = access.canAny([
+    STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+    STAFF_PERMISSION.USER_MANAGE,
+    STAFF_PERMISSION.CATALOG_MANAGE,
+  ]);
 
   return (
     <div className='admin-nav-groups'>
-      {role === USER_ROLE.REGISTRANT && (
+      {access.isRegistrant && (
         <div className='admin-nav-group'>
           <span className='admin-nav-group-label'>Người đăng ký</span>
           <NavItemTooltip label='Hồ sơ của tôi' enabled={tooltipEnabled}>
@@ -111,7 +113,7 @@ export const WorkspaceNav = memo(function WorkspaceNav({
               <span>Danh mục sản phẩm</span>
             </Link>
           </NavItemTooltip>
-          {canManage && (
+          {canSeeProductsNav && (
             <NavItemTooltip label='Sản phẩm' enabled={tooltipEnabled}>
               <Link to='/admin/products' title='Sản phẩm' onClick={onNavigate}>
                 <Package className='size-4' aria-hidden='true' />
@@ -154,14 +156,14 @@ export const WorkspaceNav = memo(function WorkspaceNav({
           )}
         </div>
       )}
-      {canManage && (
+      {canManageUsers && (
         <div className='admin-nav-group'>
           <span className='admin-nav-group-label'>Quản trị</span>
           <NavItemTooltip label='Người dùng' enabled={tooltipEnabled}>
             <Link
               to='/admin/users'
               title='Người dùng'
-              search={{ permission: undefined }}
+              search={{ permission: undefined, roleId: undefined }}
               activeOptions={{ includeSearch: false }}
               onClick={onNavigate}
             >

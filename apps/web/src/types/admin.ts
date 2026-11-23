@@ -4,7 +4,8 @@ import type {
   AdminProductDetail as SharedAdminProductDetail,
   AdminProductQuery as SharedAdminProductQuery,
   Criterion as SharedCriterion,
-  LegacyStaffPermission as StaffPermission,
+  UpdateAdminUserStaffAccessInput as SharedUpdateAdminUserStaffAccessInput,
+  StaffPermission,
 } from '@ocop/shared';
 import type { Category as ProductCategoryView } from './product';
 
@@ -78,9 +79,5 @@ export interface ProductResults {
   }[];
 }
 
-export interface UpdateAdminUserStaffAccessInput {
-  staffPermissions: StaffPermission[];
-  roles?: import('@ocop/shared').Role[];
-  organizationUnitId: string | null;
-  reason: string;
-}
+export type UpdateAdminUserStaffAccessInput = SharedUpdateAdminUserStaffAccessInput;
+export type { StaffPermission };

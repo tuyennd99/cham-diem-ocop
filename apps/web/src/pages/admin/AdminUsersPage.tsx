@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import type {
-  AdminUserRecord,
-  OrganizationUnitQuery,
-  LegacyStaffPermission as StaffPermission,
+import {
+  accessOf,
+  enumValues,
+  STAFF_PERMISSION,
+  type AdminUserRecord,
+  type OrganizationUnitQuery,
+  type StaffPermission,
+  type StaffRoleQuery,
 } from '@ocop/shared';
 import { Filter, RotateCcw } from 'lucide-react';
+import { STAFF_PERMISSION_LABELS } from '@/constants/permissions';
 import AlertError from '@/components/alert-error';
 import { FormField } from '@/components/form-field';
 import PageSpin from '@/components/page-spin';
@@ -23,17 +28,11 @@ import {
 import { DataTable, type DataTableColumnDef } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  ADMIN_USERS_TAB,
-  ALL,
-  DEFAULT_PAGE_SIZE,
-  STAFF_PERMISSION,
-  USER_KIND,
-  USER_ROLE,
-} from '../../constants/consts';
+import { ADMIN_USERS_TAB, ALL, DEFAULT_PAGE_SIZE, USER_KIND } from '../../constants/consts';
 import { usePaginatedList } from '../../hooks/use-paginated-list';
 import {
   parseAdminUsersSearch,
+  toAdminRolesApiQuery,
   toAdminUnitsApiQuery,
   toAdminUsersApiQuery,
   type AdminUsersSearch,
@@ -41,18 +40,16 @@ import {
 } from '../../lib/admin-search';
 import { errorText } from '../../lib/api-error';
 import {
+  useAdminRoles,
   useAdminUserMutations,
   useAdminUsers,
   useOrganizationUnits,
 } from '../../queries/admin-users';
 import { OrganizationUnitsPanel } from './OrganizationUnitsPanel';
-import { STAFF_PERMISSION_LABELS, UserEditorDialog } from './UserEditorDialog';
+import { StaffRolesPanel } from './StaffRolesPanel';
+import { UserEditorDialog } from './UserEditorDialog';
 
-const permissions: StaffPermission[] = [
-  STAFF_PERMISSION.MANAGE,
-  STAFF_PERMISSION.VIEW,
-  STAFF_PERMISSION.SCORE,
-];
+const permissions: readonly StaffPermission[] = enumValues(STAFF_PERMISSION);
 
 interface AdminUsersPageProps {
   search?: AdminUsersSearch;
@@ -84,6 +81,7 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
   const [showAdvanced, setShowAdvanced] = useState(
     Boolean(
       appliedSearch.permission ||
+      appliedSearch.roleId ||
       appliedSearch.organizationUnitId ||
       appliedSearch.verified !== undefined,
     ),
@@ -97,14 +95,17 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
 
   const usersApiQuery = toAdminUsersApiQuery(appliedSearch);
   const unitsApiQuery = toAdminUnitsApiQuery(appliedSearch);
+  const rolesApiQuery = toAdminRolesApiQuery(appliedSearch);
 
   const mutations = useAdminUserMutations();
   const usersQuery = useAdminUsers(usersApiQuery);
   const unitsQuery = useOrganizationUnits({ page: 1, limit: 100 });
+  const rolesQuery = useAdminRoles({ page: 1, limit: 100 });
 
   const users = usersQuery.data?.data ?? [];
   const usersMeta = usersQuery.data?.meta;
   const units = unitsQuery.data?.data ?? [];
+  const roles = rolesQuery.data?.data ?? [];
   const userError = errorText(usersQuery.error);
   const unitError = errorText(unitsQuery.error);
 
@@ -141,22 +142,26 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
         enableSorting: false,
         cell: ({ row }) => {
           const user = row.original;
-          const badges: Array<{ key: string; label: string; variant: 'secondary' | 'outline' }> =
-            [];
-          if (user.role === USER_ROLE.REGISTRANT || user.roles?.includes(USER_ROLE.REGISTRANT)) {
-            badges.push({
-              key: USER_ROLE.REGISTRANT,
-              label: 'Người dùng (Người đăng ký)',
-              variant: 'secondary',
-            });
+          if (user.kind === USER_KIND.REGISTRANT) {
+            return (
+              <div className='flex flex-wrap gap-1'>
+                <Badge variant='secondary'>Người đăng ký</Badge>
+              </div>
+            );
           }
-          for (const permission of user.staffPermissions) {
-            badges.push({
-              key: permission,
-              label: (STAFF_PERMISSION_LABELS as Record<string, string>)[permission] ?? permission,
-              variant: 'outline',
-            });
-          }
+          const effectivePerms = accessOf(user).permissions;
+          const badges: Array<{ key: string; label: string; variant: 'secondary' | 'outline' }> = [
+            ...user.roles.map((role) => ({
+              key: `role:${role.id}`,
+              label: role.isActive ? role.name : `${role.name} (tạm khóa)`,
+              variant: 'secondary' as const,
+            })),
+            ...effectivePerms.map((permission) => ({
+              key: `perm:${permission}`,
+              label: STAFF_PERMISSION_LABELS[permission] ?? permission,
+              variant: 'outline' as const,
+            })),
+          ];
           if (badges.length > 0) {
             return (
               <div className='flex flex-wrap gap-1'>
@@ -168,7 +173,7 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
               </div>
             );
           }
-          return <span className='text-muted text-xs'>Chưa cấp quyền</span>;
+          return <span className='text-muted text-xs'>Chưa cấp vai trò</span>;
         },
       },
       {
@@ -221,7 +226,11 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
 
   function changeTab(value: string) {
     const nextTab: AdminUsersTab =
-      value === ADMIN_USERS_TAB.UNITS ? ADMIN_USERS_TAB.UNITS : ADMIN_USERS_TAB.USERS;
+      value === ADMIN_USERS_TAB.UNITS
+        ? ADMIN_USERS_TAB.UNITS
+        : value === ADMIN_USERS_TAB.ROLES
+          ? ADMIN_USERS_TAB.ROLES
+          : ADMIN_USERS_TAB.USERS;
     applySearch({
       page: 1,
       limit: appliedSearch.limit ?? DEFAULT_PAGE_SIZE,
@@ -242,11 +251,24 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
     });
   }
 
+  function handleRolesQueryChange(nextRolesQuery: StaffRoleQuery) {
+    applySearch({
+      tab: ADMIN_USERS_TAB.ROLES,
+      page: nextRolesQuery.page ?? 1,
+      limit: nextRolesQuery.limit ?? DEFAULT_PAGE_SIZE,
+      q: nextRolesQuery.q,
+      isActive: nextRolesQuery.isActive,
+      sortBy: nextRolesQuery.sortBy,
+      sortDirection: nextRolesQuery.sortDirection,
+    });
+  }
+
   const activeFiltersCount = [
     appliedSearch.q,
     appliedSearch.kind,
     appliedSearch.isActive,
     appliedSearch.permission,
+    appliedSearch.roleId,
     appliedSearch.organizationUnitId,
     appliedSearch.verified,
   ].filter((val) => val !== undefined).length;
@@ -259,9 +281,10 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
     <section className='admin-page'>
       <div className='admin-page-heading'>
         <div>
-          <h1>Người dùng &amp; đơn vị</h1>
+          <h1>Người dùng, vai trò &amp; đơn vị</h1>
           <p className='route-intro'>
-            Quản lý tài khoản nội bộ, tài khoản người đăng ký và đơn vị công tác.
+            Quản lý tài khoản nội bộ, tài khoản người đăng ký, vai trò phân quyền và đơn vị công
+            tác.
           </p>
         </div>
         {selectedTab === ADMIN_USERS_TAB.USERS && (
@@ -280,8 +303,9 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
       </div>
 
       <Tabs value={selectedTab} onValueChange={changeTab}>
-        <TabsList aria-label='Phân hệ quản lý người dùng và đơn vị'>
+        <TabsList aria-label='Phân hệ quản lý người dùng, vai trò và đơn vị'>
           <TabsTrigger value={ADMIN_USERS_TAB.USERS}>Người dùng</TabsTrigger>
+          <TabsTrigger value={ADMIN_USERS_TAB.ROLES}>Vai trò</TabsTrigger>
           <TabsTrigger value={ADMIN_USERS_TAB.UNITS}>Đơn vị</TabsTrigger>
         </TabsList>
 
@@ -429,6 +453,32 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
                 hidden={!showAdvanced}
                 className='advanced-filter-grid'
               >
+                <FormField label='Vai trò nội bộ' htmlFor='admin-users-role'>
+                  <Combobox
+                    value={draftFilters.roleId ?? ALL}
+                    onValueChange={(value) =>
+                      setDraftFilters((old) => ({
+                        ...old,
+                        roleId: value === ALL ? undefined : value,
+                      }))
+                    }
+                  >
+                    <ComboboxAnchor>
+                      <ComboboxInput id='admin-users-role' placeholder='Tất cả vai trò' />
+                      <ComboboxTrigger aria-label='Mở danh sách vai trò nội bộ' />
+                    </ComboboxAnchor>
+                    <ComboboxContent>
+                      <ComboboxEmpty>Không tìm thấy vai trò phù hợp.</ComboboxEmpty>
+                      <ComboboxItem value={ALL}>Tất cả vai trò</ComboboxItem>
+                      {roles.map((role) => (
+                        <ComboboxItem key={role.id} value={role.id}>
+                          {role.name} ({role.code})
+                        </ComboboxItem>
+                      ))}
+                    </ComboboxContent>
+                  </Combobox>
+                </FormField>
+
                 <FormField label='Quyền nội bộ' htmlFor='admin-users-permission'>
                   <Combobox
                     value={draftFilters.permission ?? ALL}
@@ -566,6 +616,16 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
           </div>
         </TabsContent>
 
+        <TabsContent value={ADMIN_USERS_TAB.ROLES}>
+          <StaffRolesPanel
+            query={rolesApiQuery}
+            onQueryChange={handleRolesQueryChange}
+            onCreate={mutations.createRole}
+            onUpdate={mutations.updateRole}
+            onDelete={mutations.deleteRole}
+          />
+        </TabsContent>
+
         <TabsContent value={ADMIN_USERS_TAB.UNITS}>
           <OrganizationUnitsPanel
             query={unitsApiQuery}
@@ -581,12 +641,14 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
         open={createOpen || selectedUser !== null}
         user={selectedUser}
         units={units}
+        roles={roles}
         onOpenChange={(open) => {
           if (open) return;
           setCreateOpen(false);
           setSelectedUser(null);
         }}
         onManageUnits={() => changeTab(ADMIN_USERS_TAB.UNITS)}
+        onManageRoles={() => changeTab(ADMIN_USERS_TAB.ROLES)}
         onCreate={mutations.createUser}
         onUpdateProfile={mutations.updateProfile}
         onUpdateAccess={mutations.updateAccess}
