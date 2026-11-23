@@ -1,5 +1,18 @@
 # Progress
 
+## 2026-11-23 — Đặc tả 1: Tách tài khoản Người dùng/Nội bộ & RBAC theo bảng `Role` và 8 quyền chi tiết (#68: #70–#74)
+
+Nhánh tích hợp: `feat/specs-68-69`, đặc tả [2026-11-23-roles-single-source-of-truth-spec.md](docs/superpowers/specs/2026-11-23-roles-single-source-of-truth-spec.md). Đã hoàn tất chuỗi Expand–Contract qua 5 ticket `#70`–`#74` (`#70` `61366c8`, `#71` `8623a53`, `#72` `0409b30`, `#73` `81d4684`, `#74` contract migration `0025_contract_drop_legacy_user_rbac`), xóa mã phân quyền di sản (`staff-permissions.ts`, `roles.decorator.ts`, `USER_ROLE`, `LEGACY_STAFF_PERMISSION`), cập nhật `AGENTS.md` và ghi bằng chứng kiểm chứng lên `#7`.
+
+Đã xác minh sau chỉnh sửa cuối trên PostgreSQL cục bộ cô lập (`127.0.0.1:5432/ocop_local_test`):
+- `prisma migrate deploy` (lên tới `0025_contract_drop_legacy_user_rbac`): PASS (xóa các cột `users.role`, `users.roles`, `users.staffPermissions`, thu gọn enum `StaffPermission` còn đúng 8 quyền, xóa enum `Role`).
+- `pnpm typecheck`: PASS (`@ocop/web` + `@ocop/api`).
+- `pnpm --filter @ocop/api lint:check` & `pnpm --filter @ocop/web format:check`: PASS.
+- `pnpm build` (API + Web client & SSR): PASS.
+- Unit tests: BE (`pnpm --filter @ocop/api test -- --runInBand`) 35 suites, 267/267 tests PASS; Web (`node --experimental-transform-types --import ./apps/web/test/register-typescript.mjs --test apps/web/test/*.test.ts scripts/dev-cloud.test.mjs`) 15 suites, 92/92 tests PASS; 9/9 `apps/web/test/*.check.mjs` PASS.
+- PostgreSQL DB specs (`pnpm --filter @ocop/api test:db`, schema `ocop_test_*` / `ocop_migration_test_*`): toàn bộ 19/19 suites (181/181 tests) PASS, gồm `admin-foundation-migration.db-spec.ts`, `seed.db-spec.ts`, `admin-roles.db-spec.ts`, `staff-access.db-spec.ts`, `workflow-issues-6-to-13.db-spec.ts`, `admin-users.db-spec.ts`, `auth.db-spec.ts`, `admin-products.db-spec.ts`, `admin-catalogs.db-spec.ts`, `admin-product-files.db-spec.ts`, `admin-reports-dashboard.db-spec.ts`, `admin-scoring-print.db-spec.ts`, `assignment.db-spec.ts`, `evaluation.db-spec.ts`, `e2e-honey-flow.db-spec.ts`, `openapi.db-spec.ts`, `product-code.db-spec.ts`, `registration-units.db-spec.ts`, `backend.db-spec.ts`.
+- Kiểm tra trình duyệt trực tiếp cho `#73` tại `http://localhost:5173`: xác nhận Chủ trì đăng nhập hạ cánh `/admin/registrations`, Quản trị hạ cánh `/admin/products`, tab **Vai trò** ở `/admin/users` tạo/cập nhật vai trò và khóa đúng quyền `ADMIN`, `UserEditorDialog` chọn 1+ `Role` kèm danh sách quyền hiệu lực chỉ đọc, và tài khoản `REGISTRANT` tách biệt hoàn toàn.
+
 ## 2026-11-23 — Đặc tả 2: Khóa hợp đồng `AdminProductDetail` (`statusEvents`) & hợp nhất bảng hằng `@ocop/shared` (#69: #75, #76)
 
 Nhánh tích hợp: `feat/specs-68-69` (từ `main`), đặc tả [2026-11-23-admin-product-contract-and-shared-enums-spec.md](docs/superpowers/specs/2026-11-23-admin-product-contract-and-shared-enums-spec.md). Đã đóng `#75` (`6d7e5c0`), `#76` (`4203e19`) và issue cha `#69`; đã ghi bằng chứng lên `#8`.

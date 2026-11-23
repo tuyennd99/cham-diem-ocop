@@ -1,11 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  OtpPurpose,
-  PendingAuthKind,
-  Prisma,
-  Role,
-  UserKind,
-} from '@prisma/client';
+import { OtpPurpose, PendingAuthKind, Prisma, UserKind } from '@prisma/client';
 import type { PendingAuth } from '@prisma/client';
 import {
   accessOf,
@@ -414,8 +408,6 @@ export class AuthRepository {
               ? pending.googleSub
               : null,
           kind: UserKind.REGISTRANT,
-          role: Role.REGISTRANT,
-          roles: [Role.REGISTRANT],
           verified: true,
         },
       });

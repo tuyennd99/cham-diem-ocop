@@ -2,13 +2,7 @@ import 'dotenv/config';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  Prisma,
-  PrismaClient,
-  Role,
-  StaffPermission,
-  UserKind,
-} from '@prisma/client';
+import { Prisma, PrismaClient, StaffPermission, UserKind } from '@prisma/client';
 import { databaseObject } from '../../src/prisma/sql';
 import bcrypt from 'bcryptjs';
 import { createPrismaAdapter } from '../../src/prisma/client';
@@ -330,12 +324,8 @@ async function seedBootstrapAdmin() {
   }
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
-    if (existing.role !== Role.ADMIN)
-      throw new Error('Bootstrap email already belongs to a non-admin account');
-    await prisma.user.update({
-      where: { id: existing.id },
-      data: { kind: UserKind.STAFF },
-    });
+    if (existing.kind !== UserKind.STAFF)
+      throw new Error('Bootstrap email already belongs to a non-staff account');
     const adminRole = await prisma.staffRole.findUniqueOrThrow({
       where: { code: 'ADMIN' },
       select: { id: true },
@@ -343,15 +333,20 @@ async function seedBootstrapAdmin() {
     await syncUserRoles(prisma, existing.id, [adminRole.id]);
     return;
   }
-  if (await prisma.user.count({ where: { role: Role.ADMIN } })) return;
+  if (
+    await prisma.user.count({
+      where: {
+        kind: UserKind.STAFF,
+        userRoles: { some: { role: { is: { code: 'ADMIN' } } } },
+      },
+    })
+  )
+    return;
   const created = await prisma.user.create({
     data: {
       email,
       password: await bcrypt.hash(password, PASSWORD_ROUNDS),
       fullName: 'Quản trị viên',
-      role: Role.ADMIN,
-      roles: [Role.ADMIN, Role.VIEWER],
-      staffPermissions: [StaffPermission.MANAGE, StaffPermission.VIEW],
       kind: UserKind.STAFF,
       verified: true,
       isActive: true,
@@ -405,9 +400,6 @@ async function seedTestAccounts() {
     email: string;
     fullName: string;
     phone: string;
-    role: Role;
-    roles: Role[];
-    staffPermissions: StaffPermission[];
     kind: UserKind;
     roleCodes: string[];
   }> = [
@@ -415,9 +407,6 @@ async function seedTestAccounts() {
       email: 'admin@ocop.test',
       fullName: 'Quản trị hệ thống (Quản trị)',
       phone: '0900000001',
-      role: Role.ADMIN,
-      roles: [Role.ADMIN, Role.VIEWER],
-      staffPermissions: [StaffPermission.MANAGE, StaffPermission.VIEW],
       kind: UserKind.STAFF,
       roleCodes: ['ADMIN', 'VIEWER'],
     },
@@ -425,13 +414,6 @@ async function seedTestAccounts() {
       email: 'admin.score@ocop.test',
       fullName: 'Quản trị kiêm Giám khảo (Quản trị + Giám khảo)',
       phone: '0900000002',
-      role: Role.ADMIN,
-      roles: [Role.ADMIN, Role.VIEWER, Role.JUDGE],
-      staffPermissions: [
-        StaffPermission.MANAGE,
-        StaffPermission.VIEW,
-        StaffPermission.SCORE,
-      ],
       kind: UserKind.STAFF,
       roleCodes: ['ADMIN', 'VIEWER', 'JUDGE'],
     },
@@ -439,9 +421,6 @@ async function seedTestAccounts() {
       email: 'viewer@ocop.test',
       fullName: 'Cán bộ Chủ trì (Chủ trì)',
       phone: '0900000003',
-      role: Role.VIEWER,
-      roles: [Role.VIEWER],
-      staffPermissions: [StaffPermission.VIEW],
       kind: UserKind.STAFF,
       roleCodes: ['VIEWER'],
     },
@@ -449,9 +428,6 @@ async function seedTestAccounts() {
       email: 'viewer.score@ocop.test',
       fullName: 'Chủ trì kiêm Giám khảo (Chủ trì + Giám khảo)',
       phone: '0900000004',
-      role: Role.JUDGE,
-      roles: [Role.VIEWER, Role.JUDGE],
-      staffPermissions: [StaffPermission.VIEW, StaffPermission.SCORE],
       kind: UserKind.STAFF,
       roleCodes: ['VIEWER', 'JUDGE'],
     },
@@ -459,9 +435,6 @@ async function seedTestAccounts() {
       email: 'judge@ocop.test',
       fullName: 'Giám khảo Hội đồng (Giám khảo)',
       phone: '0900000005',
-      role: Role.JUDGE,
-      roles: [Role.JUDGE],
-      staffPermissions: [StaffPermission.SCORE],
       kind: UserKind.STAFF,
       roleCodes: ['JUDGE'],
     },
@@ -469,9 +442,6 @@ async function seedTestAccounts() {
       email: 'registrant@ocop.test',
       fullName: 'Chủ thể OCOP Mẫu (Người dùng)',
       phone: '0900000006',
-      role: Role.REGISTRANT,
-      roles: [Role.REGISTRANT],
-      staffPermissions: [],
       kind: UserKind.REGISTRANT,
       roleCodes: [],
     },
@@ -483,9 +453,6 @@ async function seedTestAccounts() {
       update: {
         fullName: account.fullName,
         phone: account.phone,
-        role: account.role,
-        roles: account.roles,
-        staffPermissions: account.staffPermissions,
         kind: account.kind,
         verified: true,
         isActive: true,
@@ -495,9 +462,6 @@ async function seedTestAccounts() {
         password: passwordHash,
         fullName: account.fullName,
         phone: account.phone,
-        role: account.role,
-        roles: account.roles,
-        staffPermissions: account.staffPermissions,
         kind: account.kind,
         verified: true,
         isActive: true,

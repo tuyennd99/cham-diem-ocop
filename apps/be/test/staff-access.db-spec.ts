@@ -1,5 +1,5 @@
 import { JwtService } from '@nestjs/jwt';
-import { Prisma, Role, UserKind } from '@prisma/client';
+import { Prisma, UserKind } from '@prisma/client';
 import { STAFF_PERMISSION, USER_KIND } from '@ocop/shared';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
@@ -24,13 +24,6 @@ async function staff(
   } = {},
 ) {
   const kind = overrides.kind ?? UserKind.STAFF;
-  const legacyRole = roleIds.includes('role-admin')
-    ? Role.ADMIN
-    : roleIds.includes('role-judge')
-      ? Role.JUDGE
-      : kind === UserKind.REGISTRANT
-        ? Role.REGISTRANT
-        : Role.VIEWER;
   return prisma.user.create({
     data: {
       email: `${randomUUID()}@example.invalid`,
@@ -39,7 +32,6 @@ async function staff(
       verified: overrides.verified ?? true,
       isActive: overrides.isActive ?? true,
       kind,
-      role: legacyRole,
       organizationUnitId: overrides.organizationUnitId ?? null,
       ...(roleIds.length > 0
         ? { userRoles: { create: roleIds.map((roleId) => ({ roleId })) } }

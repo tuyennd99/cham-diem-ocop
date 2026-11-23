@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { EvaluationStatus, ProductStatus, Role } from '@prisma/client';
+import { EvaluationStatus, ProductStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { EvaluationsRepository } from '../src/repositories/evaluations.repository';
@@ -40,7 +40,6 @@ async function createFixture(prisma: PrismaService) {
       password: 'unused',
       fullName: 'Test Registrant',
       kind: 'REGISTRANT',
-      role: Role.REGISTRANT,
     },
   });
   const locality = await prisma.locality.create({
@@ -58,8 +57,6 @@ async function createFixture(prisma: PrismaService) {
           password: 'unused',
           fullName: `Test Judge ${n}`,
           kind: 'STAFF',
-          role: Role.JUDGE,
-          staffPermissions: ['SCORE'],
           verified: true,
           isActive: true,
           userRoles: { create: [{ roleId: 'role-judge' }] },

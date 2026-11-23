@@ -1,4 +1,4 @@
-import { EvaluationStatus, ProductStatus, Role } from '@prisma/client';
+import { EvaluationStatus, ProductStatus } from '@prisma/client';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
@@ -152,7 +152,6 @@ async function createEvaluation(prisma: PrismaService, categoryId: string) {
         password: 'unused',
         fullName: 'Seed test registrant',
         kind: 'REGISTRANT',
-        role: Role.REGISTRANT,
       },
     }),
     prisma.user.create({
@@ -161,7 +160,6 @@ async function createEvaluation(prisma: PrismaService, categoryId: string) {
         password: 'unused',
         fullName: 'Seed test judge',
         kind: 'STAFF',
-        role: Role.JUDGE,
         userRoles: { create: [{ roleId: 'role-judge' }] },
       },
     }),

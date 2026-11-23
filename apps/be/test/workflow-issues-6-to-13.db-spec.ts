@@ -3,7 +3,6 @@ import {
   EvaluationStatus,
   ProductPublicationState,
   ProductStatus,
-  Role,
 } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
@@ -470,9 +469,6 @@ describe('Issue #6 & Tickets #7–#13 workflow specification', () => {
             password: passwordHash,
             fullName: `Giám khảo ${label}`,
             kind: 'STAFF',
-            role: Role.JUDGE,
-            roles: [Role.JUDGE],
-            staffPermissions: ['SCORE'],
             organizationUnitId: unitId,
             verified: true,
             isActive: true,

@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import { EvaluationStatus, ProductStatus, Role } from '@prisma/client';
+import { EvaluationStatus, ProductStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { AdminRepository } from '../src/repositories/admin.repository';
@@ -41,8 +41,6 @@ async function createFixture(prisma: PrismaService) {
         password: 'unused',
         fullName: 'Test Admin',
         kind: 'STAFF',
-        role: Role.ADMIN,
-        staffPermissions: ['MANAGE', 'VIEW'],
         verified: true,
         userRoles: { create: [{ roleId: 'role-admin' }] },
       },
@@ -53,7 +51,6 @@ async function createFixture(prisma: PrismaService) {
         password: 'unused',
         fullName: 'Test Registrant',
         kind: 'REGISTRANT',
-        role: Role.REGISTRANT,
       },
     }),
     ...[1, 2].map((n) =>
@@ -63,8 +60,6 @@ async function createFixture(prisma: PrismaService) {
           password: 'unused',
           fullName: `Test Judge ${n}`,
           kind: 'STAFF',
-          role: Role.JUDGE,
-          staffPermissions: ['SCORE'],
           verified: true,
           userRoles: { create: [{ roleId: 'role-judge' }] },
         },

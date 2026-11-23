@@ -520,8 +520,6 @@ describe('H4 users', () => {
           password: 'unused',
           fullName: 'Manager only',
           kind: 'STAFF',
-          role: 'ADMIN',
-          staffPermissions: ['MANAGE'],
           verified: true,
           organizationUnitId: f.unit.id,
           userRoles: { create: [{ roleId: 'role-admin' }] },
@@ -533,8 +531,6 @@ describe('H4 users', () => {
           password: 'unused',
           fullName: 'Stale permission registrant',
           kind: 'REGISTRANT',
-          role: 'REGISTRANT',
-          staffPermissions: ['VIEW', 'MANAGE'],
           verified: true,
           organizationUnitId: f.unit.id,
         },
@@ -639,8 +635,15 @@ describe('H4 users', () => {
         verified: true,
         isActive: true,
       });
-      const user = await prisma.user.findUniqueOrThrow({ where: { id: created.body.data.id } });
-      expect(user).toMatchObject({ role: 'JUDGE', staffPermissions: ['SCORE'], organizationUnitId: f.unit.id });
+      const user = await prisma.user.findUniqueOrThrow({
+        where: { id: created.body.data.id },
+        include: { userRoles: { select: { roleId: true } } },
+      });
+      expect(user).toMatchObject({
+        kind: 'STAFF',
+        organizationUnitId: f.unit.id,
+        userRoles: [{ roleId: 'role-judge' }],
+      });
       expect(await prisma.auditLog.findFirstOrThrow({ where: { entityId: user.id } })).toMatchObject({
         action: 'judge.create',
         actorId: f.manager.id,
@@ -780,8 +783,6 @@ describe('H4 users', () => {
           password: 'unused',
           fullName: 'Manager only',
           kind: 'STAFF',
-          role: 'ADMIN',
-          staffPermissions: ['MANAGE'],
           verified: true,
           organizationUnitId: f.unit.id,
           userRoles: { create: [{ roleId: 'role-admin' }] },
@@ -1215,8 +1216,6 @@ describe('H4 users', () => {
             password: 'unused',
             fullName: 'Tie Name',
             kind: 'STAFF',
-            role: 'VIEWER',
-            staffPermissions: ['VIEW'],
             verified: true,
             organizationUnitId: f.unit.id,
           },
@@ -1226,8 +1225,6 @@ describe('H4 users', () => {
             password: 'unused',
             fullName: 'Tie Name',
             kind: 'STAFF',
-            role: 'VIEWER',
-            staffPermissions: ['VIEW'],
             verified: true,
             organizationUnitId: f.unit.id,
           },

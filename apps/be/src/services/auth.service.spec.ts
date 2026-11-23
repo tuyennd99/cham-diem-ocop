@@ -3,7 +3,7 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import { OtpPurpose, Role } from '@prisma/client';
+import { OtpPurpose, UserKind } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { createHash, createHmac } from 'node:crypto';
 import { AuthRepository } from '../repositories/auth.repository';
@@ -408,11 +408,10 @@ describe('AuthService', () => {
       email: 'person@example.com',
       fullName: 'Old Name',
       phone: null,
-      role: Role.REGISTRANT,
+      kind: UserKind.REGISTRANT,
       verified: true,
       isActive: true,
       tokenVersion: 1,
-      staffPermissions: [],
       organizationUnitId: null,
       organizationUnit: null,
     });
@@ -421,11 +420,10 @@ describe('AuthService', () => {
       email: 'person@example.com',
       fullName: 'New Name',
       phone: '0901234567',
-      role: Role.REGISTRANT,
+      kind: UserKind.REGISTRANT,
       verified: true,
       isActive: true,
       tokenVersion: 1,
-      staffPermissions: [],
       organizationUnitId: null,
       organizationUnit: null,
     });
@@ -452,11 +450,10 @@ describe('AuthService', () => {
       email: 'person@example.com',
       fullName: 'Old Name',
       phone: '0909999999',
-      role: Role.REGISTRANT,
+      kind: UserKind.REGISTRANT,
       verified: true,
       isActive: true,
       tokenVersion: 1,
-      staffPermissions: [],
       organizationUnitId: null,
       organizationUnit: null,
     });
@@ -465,11 +462,10 @@ describe('AuthService', () => {
       email: 'person@example.com',
       fullName: 'Updated Name',
       phone: '0909999999',
-      role: Role.REGISTRANT,
+      kind: UserKind.REGISTRANT,
       verified: true,
       isActive: true,
       tokenVersion: 1,
-      staffPermissions: [],
       organizationUnitId: null,
       organizationUnit: null,
     });

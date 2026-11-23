@@ -6,22 +6,12 @@ datasource db {
   provider = "postgresql"
 }
 
-enum Role {
-  REGISTRANT
-  JUDGE
-  ADMIN
-  VIEWER
-}
-
 enum UserKind {
   STAFF
   REGISTRANT
 }
 
 enum StaffPermission {
-  MANAGE
-  VIEW
-  SCORE
   ADMIN_VIEW
   PRODUCT_REVIEW
   JUDGE_ASSIGN
@@ -78,9 +68,6 @@ model User {
   googleSub              String?                   @unique @db.VarChar(255)
   fullName               String                    @db.VarChar(255)
   phone                  String?                   @db.VarChar(30)
-  role                   Role                      @default(REGISTRANT)
-  roles                  Role[]                    @default([REGISTRANT])
-  staffPermissions       StaffPermission[]         @default([])
   kind                   UserKind                  @default(REGISTRANT)
   userRoles              UserRole[]
   organizationUnitId     String?
@@ -107,7 +94,6 @@ model User {
   otpCodes               OtpCode[]
   auditLogs              AuditLog[]                @relation("AuditActor")
 
-  @@index([role])
   @@index([kind])
   @@map("users")
 }

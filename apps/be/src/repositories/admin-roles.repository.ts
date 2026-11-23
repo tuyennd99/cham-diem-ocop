@@ -18,7 +18,6 @@ import {
   STAFF_ROLE_SORT_BY,
   toWireContract,
   USER_KIND,
-  type StaffPermission,
   type StaffRoleRecord,
   type StaffRoleSortBy,
   type StaffRoleSummary,
@@ -91,7 +90,7 @@ function toStaffRoleRecord(row: RoleRow): StaffRoleRecord {
     code: row.code,
     name: row.name,
     description: row.description,
-    permissions: row.permissions as StaffPermission[],
+    permissions: row.permissions,
     isSystem: row.isSystem,
     isActive: row.isActive,
     order: row.order,
@@ -115,7 +114,7 @@ function toRoleSummary(role: {
     name: role.name,
     isSystem: role.isSystem,
     isActive: role.isActive,
-    permissions: role.permissions as StaffPermission[],
+    permissions: role.permissions,
   };
 }
 
@@ -326,8 +325,7 @@ export class AdminRolesRepository {
         );
       }
 
-      const nextPermissionsInput =
-        input.permissions ?? (before.permissions as StaffPermission[]);
+      const nextPermissionsInput = input.permissions ?? before.permissions;
       const plan = planStaffRolePermissions({
         roleCode: nextCode,
         isSystem: before.isSystem,

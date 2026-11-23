@@ -6,7 +6,6 @@ import {
 import {
   accessOf,
   STAFF_PERMISSION,
-  type StaffPermission,
   type StaffRoleSummary,
 } from '@ocop/shared';
 import { databaseObject } from './sql';
@@ -81,7 +80,7 @@ export function toStaffRoleSummaries(
     name: link.role.name,
     isSystem: link.role.isSystem,
     isActive: link.role.isActive,
-    permissions: link.role.permissions as StaffPermission[],
+    permissions: link.role.permissions,
   }));
 }
 

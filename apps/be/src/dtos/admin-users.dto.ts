@@ -7,7 +7,6 @@ import {
   IsArray,
   IsBoolean,
   IsEmail,
-  IsEnum,
   IsIn,
   IsInt,
   IsOptional,
@@ -39,7 +38,6 @@ import {
   type UpdateOrganizationUnitInput,
   type UserKind,
 } from '@ocop/shared';
-import { Role } from '@prisma/client';
 
 import {
   normalizedEmail,
@@ -223,11 +221,6 @@ export class AdminUsersQueryDto implements AdminUserQuery {
   @IsOptional()
   @IsIn(enumValues(STAFF_PERMISSION))
   permission?: StaffPermission;
-
-  @ApiPropertyOptional({ enum: Role })
-  @IsOptional()
-  @IsEnum(Role)
-  role?: Role;
 
   @ApiPropertyOptional({ maxLength: 100 })
   @IsOptional()

@@ -210,7 +210,7 @@ describe('admin product mutations and registration snapshots', () => {
           email: 'unverified-' + f.owner.id + '@example.invalid',
           password: 'not-used',
           fullName: 'Unverified registrant',
-          role: 'REGISTRANT',
+          kind: 'REGISTRANT',
           verified: false,
         },
       });
@@ -219,7 +219,7 @@ describe('admin product mutations and registration snapshots', () => {
           email: 'inactive-' + f.owner.id + '@example.invalid',
           password: 'not-used',
           fullName: 'Inactive registrant',
-          role: 'REGISTRANT',
+          kind: 'REGISTRANT',
           verified: true,
           isActive: false,
         },
@@ -594,9 +594,7 @@ describe('admin product mutations and registration snapshots', () => {
           password: 'test-only',
           fullName: 'Second judge',
           kind: 'STAFF',
-          role: 'JUDGE',
           verified: true,
-          staffPermissions: ['SCORE'],
           userRoles: { create: [{ roleId: 'role-judge' }] },
         },
       });

@@ -1,6 +1,6 @@
 import { Client } from 'pg';
 import { JwtService } from '@nestjs/jwt';
-import { OtpPurpose, Role } from '@prisma/client';
+import { OtpPurpose, UserKind } from '@prisma/client';
 import { existsSync } from 'node:fs';
 import { createHmac, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
@@ -141,7 +141,7 @@ it('migrates and serves the isolated database with seed data', async () => {
         email: 'schema-test-registrant@example.invalid',
         password: 'unused-test-hash',
         fullName: 'Schema Test Registrant',
-        role: Role.REGISTRANT,
+        kind: UserKind.REGISTRANT,
         verified: false,
       },
     });
@@ -160,7 +160,7 @@ it('migrates and serves the isolated database with seed data', async () => {
 
     const jwt = app.get(JwtService);
     const registrantToken = await jwt.signAsync(
-      { sub: registrant.id, email: registrant.email, role: registrant.role, tokenVersion: 0 },
+      { sub: registrant.id, email: registrant.email, kind: registrant.kind, tokenVersion: 0 },
       { algorithm: 'HS256', issuer: 'ocop-api', audience: 'ocop-web', expiresIn: '5m' },
     );
     const category = await prisma.productCategory.findFirstOrThrow({ select: { id: true } });
@@ -214,13 +214,13 @@ it('migrates and serves the isolated database with seed data', async () => {
         email: 'schema-test-admin@example.invalid',
         password: 'unused-test-hash',
         fullName: 'Schema Test Admin',
-        role: Role.ADMIN,
-        staffPermissions: ['MANAGE', 'VIEW'],
+        kind: UserKind.STAFF,
         verified: true,
+        userRoles: { create: [{ roleId: 'role-admin' }] },
       },
     });
     const adminToken = await jwt.signAsync(
-      { sub: admin.id, email: admin.email, role: admin.role, tokenVersion: 0 },
+      { sub: admin.id, email: admin.email, kind: admin.kind, tokenVersion: 0 },
       { algorithm: 'HS256', issuer: 'ocop-api', audience: 'ocop-web', expiresIn: '5m' },
     );
     const dashboard = await apiRequest<{ data: { judges: unknown[] } }>(
@@ -307,9 +307,9 @@ describe('HTTP production journey', () => {
           email: `journey-admin-${suffix}@example.invalid`,
           password: await bcrypt.hash('AdminPassword1!', 4),
           fullName: 'Journey Admin',
-          role: Role.ADMIN,
-          staffPermissions: ['MANAGE', 'VIEW'],
+          kind: UserKind.STAFF,
           verified: true,
+          userRoles: { create: [{ roleId: 'role-admin' }] },
         },
       });
       const adminToken = await tokenFor(baseUrl, admin.email, 'AdminPassword1!');
@@ -600,7 +600,7 @@ describe('HTTP production journey', () => {
           email: otherEmail,
           password: await bcrypt.hash(otherPassword, 4),
           fullName: 'Other Registrant',
-          role: Role.REGISTRANT,
+          kind: UserKind.REGISTRANT,
           verified: true,
         },
       });
@@ -693,7 +693,7 @@ describe('HTTP production journey', () => {
           email,
           password: await bcrypt.hash(password, 4),
           fullName: 'OTP Test',
-          role: Role.REGISTRANT,
+          kind: UserKind.REGISTRANT,
           verified: true,
         },
       });
@@ -737,7 +737,7 @@ describe('HTTP production journey', () => {
           email,
           password: await bcrypt.hash('OtpPassword1!', 4),
           fullName: 'OTP Test',
-          role: Role.REGISTRANT,
+          kind: UserKind.REGISTRANT,
           verified: true,
         },
       });
@@ -787,7 +787,7 @@ describe('HTTP production journey', () => {
           email: concurrentEmail,
           password: oldHash,
           fullName: 'Concurrent OTP',
-          role: Role.REGISTRANT,
+          kind: UserKind.REGISTRANT,
           verified: false,
         },
       });

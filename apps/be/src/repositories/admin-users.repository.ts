@@ -4,13 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  Prisma,
-  ProductStatus,
-  Role,
-  StaffPermission as PrismaStaffPermission,
-  UserKind,
-} from '@prisma/client';
+import { Prisma, ProductStatus, UserKind } from '@prisma/client';
 import {
   ADMIN_USER_SORT_BY,
   ORGANIZATION_UNIT_SORT_BY,
@@ -128,7 +122,6 @@ const adminUserSelect = {
   fullName: true,
   phone: true,
   kind: true,
-  role: true,
   organizationUnitId: true,
   organizationUnit: { select: ORG_UNIT_SUMMARY_SELECT },
   verified: true,
@@ -160,7 +153,6 @@ export class AdminUsersRepository {
       limit,
       q,
       permission,
-      role,
       roleId,
       organizationUnitId,
       isActive,
@@ -188,7 +180,7 @@ export class AdminUsersRepository {
             role: {
               is: {
                 isActive: true,
-                permissions: { has: permission as PrismaStaffPermission },
+                permissions: { has: permission },
               },
             },
           },
@@ -200,16 +192,6 @@ export class AdminUsersRepository {
         kind: UserKind.STAFF,
         userRoles: { some: { roleId } },
       });
-    }
-    if (role) {
-      conditions.push(
-        role === Role.REGISTRANT
-          ? { kind: UserKind.REGISTRANT }
-          : {
-              kind: UserKind.STAFF,
-              userRoles: { some: { role: { is: { code: role } } } },
-            },
-      );
     }
     const where: Prisma.UserWhereInput = {
       ...(kind ? { kind } : {}),
@@ -309,7 +291,6 @@ export class AdminUsersRepository {
           select: {
             id: true,
             kind: true,
-            role: true,
             organizationUnitId: true,
             isActive: true,
             verified: true,
@@ -325,7 +306,6 @@ export class AdminUsersRepository {
             select: {
               id: true,
               kind: true,
-              role: true,
               isActive: true,
               verified: true,
             },
@@ -378,7 +358,6 @@ export class AdminUsersRepository {
           select: {
             id: true,
             kind: true,
-            role: true,
             organizationUnitId: true,
             isActive: true,
             verified: true,

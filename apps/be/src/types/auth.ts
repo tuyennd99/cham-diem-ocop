@@ -1,4 +1,3 @@
-import type { Role } from '@prisma/client';
 import type {
   OrganizationUnitSummary,
   StaffPermission,
@@ -15,9 +14,7 @@ export interface RequestMeta {
 export interface AccessTokenPayload {
   sub: string;
   email: string;
-  kind?: UserKind;
-  // shortcut: keep optional role during #72-#73 for legacy signed test tokens until #74
-  role?: Role;
+  kind: UserKind;
   tokenVersion: number;
   iat?: number;
   exp?: number;

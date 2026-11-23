@@ -106,14 +106,6 @@ export function toWireContract<TContract>(
   return serializeWireValue(input, new Set<object>()) as TContract;
 }
 
-export const USER_ROLE = {
-  REGISTRANT: "REGISTRANT",
-  JUDGE: "JUDGE",
-  ADMIN: "ADMIN",
-  VIEWER: "VIEWER",
-} as const;
-export type Role = (typeof USER_ROLE)[keyof typeof USER_ROLE];
-
 export const STAFF_PERMISSION = {
   ADMIN_VIEW: "ADMIN_VIEW",
   PRODUCT_REVIEW: "PRODUCT_REVIEW",
@@ -126,15 +118,6 @@ export const STAFF_PERMISSION = {
 } as const;
 export type StaffPermission =
   (typeof STAFF_PERMISSION)[keyof typeof STAFF_PERMISSION];
-
-// shortcut: temporary legacy permission bridge during Expand (#70-#73); remove in #74
-export const LEGACY_STAFF_PERMISSION = {
-  MANAGE: "MANAGE",
-  VIEW: "VIEW",
-  SCORE: "SCORE",
-} as const;
-export type LegacyStaffPermission =
-  (typeof LEGACY_STAFF_PERMISSION)[keyof typeof LEGACY_STAFF_PERMISSION];
 
 export const USER_KIND = {
   STAFF: "STAFF",
@@ -492,8 +475,6 @@ export interface AdminUserRecord {
   fullName: string;
   phone: string | null;
   kind: UserKind;
-  // shortcut: remove legacy optional role in #74 Contract
-  role?: Role;
   roles: StaffRoleSummary[];
   staffPermissions: StaffPermission[];
   organizationUnitId: string | null;

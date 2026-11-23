@@ -6,7 +6,6 @@ import {
 import {
   Prisma,
   ProductStatus,
-  Role,
   StaffPermission as PrismaStaffPermission,
   UserKind,
 } from '@prisma/client';
@@ -35,7 +34,6 @@ export interface StaffAccessRecord {
   fullName: string;
   phone: string | null;
   kind: UserKind;
-  role: Role;
   roles: StaffRoleSummary[];
   staffPermissions: StaffPermission[];
   organizationUnitId: string | null;
@@ -51,7 +49,6 @@ const staffAccessUserSelect = {
   fullName: true,
   phone: true,
   kind: true,
-  role: true,
   organizationUnitId: true,
   organizationUnit: { select: ORG_UNIT_SUMMARY_SELECT },
   isActive: true,
@@ -78,7 +75,6 @@ export function toStaffAccessRecord(
     fullName: row.fullName,
     phone: row.phone,
     kind: row.kind,
-    role: row.role,
     roles: access.roles as StaffRoleSummary[],
     staffPermissions: access.permissions as StaffPermission[],
     organizationUnitId: row.organizationUnitId,
@@ -86,55 +82,6 @@ export function toStaffAccessRecord(
     verified: row.verified,
     isActive: row.isActive,
     createdAt: row.createdAt,
-  };
-}
-
-// shortcut: remove legacy column sync in #74 Contract migration
-function deriveLegacyColumns(
-  permissions: readonly StaffPermission[],
-  roleSummaries: readonly StaffRoleSummary[],
-): {
-  role: Role;
-  roles: Role[];
-  staffPermissions: PrismaStaffPermission[];
-} {
-  const hasUserManage = permissions.includes(STAFF_PERMISSION.USER_MANAGE);
-  const hasScore = permissions.includes(STAFF_PERMISSION.PRODUCT_SCORE);
-  const hasView =
-    permissions.includes(STAFF_PERMISSION.ADMIN_VIEW) ||
-    permissions.includes(STAFF_PERMISSION.PRODUCT_REVIEW) ||
-    permissions.includes(STAFF_PERMISSION.JUDGE_ASSIGN) ||
-    permissions.includes(STAFF_PERMISSION.RESULT_PUBLISH);
-
-  const legacyRoles: Role[] = [];
-  if (hasUserManage || roleSummaries.some((r) => r.code === 'ADMIN')) {
-    legacyRoles.push(Role.ADMIN);
-  }
-  if (hasView || roleSummaries.some((r) => r.code === 'VIEWER')) {
-    legacyRoles.push(Role.VIEWER);
-  }
-  if (hasScore || roleSummaries.some((r) => r.code === 'JUDGE')) {
-    legacyRoles.push(Role.JUDGE);
-  }
-  if (legacyRoles.length === 0) {
-    legacyRoles.push(Role.VIEWER);
-  }
-
-  const legacyPerms: PrismaStaffPermission[] = [];
-  if (hasUserManage) legacyPerms.push(PrismaStaffPermission.MANAGE);
-  if (hasView || hasUserManage) legacyPerms.push(PrismaStaffPermission.VIEW);
-  if (hasScore) legacyPerms.push(PrismaStaffPermission.SCORE);
-
-  const primaryRole = legacyRoles.includes(Role.ADMIN)
-    ? Role.ADMIN
-    : legacyRoles.includes(Role.JUDGE)
-      ? Role.JUDGE
-      : Role.VIEWER;
-
-  return {
-    role: primaryRole,
-    roles: legacyRoles,
-    staffPermissions: legacyPerms,
   };
 }
 
@@ -211,7 +158,7 @@ async function resolveAssignedStaffRoles(
     name: row.name,
     isSystem: row.isSystem,
     isActive: row.isActive,
-    permissions: row.permissions as StaffPermission[],
+    permissions: row.permissions,
   }));
 }
 
@@ -251,7 +198,6 @@ export async function createStaff(
     throw new ConflictException('Email is already registered');
   }
 
-  const legacy = deriveLegacyColumns(access.permissions, selectedRoles);
   const created = await tx.user.create({
     data: {
       email: input.email,
@@ -259,9 +205,6 @@ export async function createStaff(
       phone: input.phone,
       password: input.password,
       kind: UserKind.STAFF,
-      role: legacy.role,
-      roles: legacy.roles,
-      staffPermissions: legacy.staffPermissions,
       organizationUnitId: input.organizationUnitId,
       verified: true,
       isActive: true,
@@ -435,13 +378,9 @@ export async function applyStaffAccess(
     data: nextRoles.map((role) => ({ userId: id, roleId: role.id })),
   });
 
-  const legacy = deriveLegacyColumns(afterAccess.permissions, nextRoles);
   const updated = await tx.user.update({
     where: { id },
     data: {
-      role: legacy.role,
-      roles: legacy.roles,
-      staffPermissions: legacy.staffPermissions,
       organizationUnitId: input.organizationUnitId,
       isActive,
       tokenVersion: { increment: 1 },

@@ -59,22 +59,19 @@ Luồng trạng thái `ProductStatus`: `DRAFT → SUBMITTED → (RETURNED → SU
 
 ### Quản trị
 
-Khu vực `/admin` gồm tổng quan, sản phẩm, phiếu đăng ký, phân công, phiếu chấm, báo cáo, danh mục sản phẩm, người dùng và đơn vị. Quản trị (`MANAGE`) có thể tạo và sửa phiếu đăng ký thay người dùng; Chủ trì thì không. Quyền truy cập phải được kiểm tra tại backend, kể cả với tệp và dữ liệu tải xuống.
+Khu vực `/admin` gồm tổng quan, sản phẩm, phiếu đăng ký, phân công, phiếu chấm, báo cáo, danh mục sản phẩm, người dùng, vai trò và đơn vị. Quyền `PRODUCT_WRITE_ON_BEHALF` cho phép tạo và sửa phiếu đăng ký thay người dùng; Chủ trì (`ADMIN_VIEW`, `PRODUCT_REVIEW`, `JUDGE_ASSIGN`, `RESULT_PUBLISH`) thì không. Quyền truy cập phải được kiểm tra tại backend, kể cả với tệp và dữ liệu tải xuống.
 
 ## 4. Trạng thái hiện tại và phần còn dở
 
 Không nhầm thiết kế dự kiến với chức năng đã triển khai. Kiểm tra lại mã vì mô tả dưới đây có thể đã cũ.
 
-**Vai trò trong mã** (enum `Role`, `StaffPermission`):
+**Mô hình phân quyền trong mã** (`UserKind`, bảng `roles` / `user_roles`, và 8 `StaffPermission`):
 
-| Nghiệp vụ  | Role         | Quyền nhân viên       |
-| ---------- | ------------ | --------------------- |
-| Người dùng | `REGISTRANT` | —                     |
-| Chủ trì    | `VIEWER`     | `VIEW`                |
-| Giám khảo  | `JUDGE`      | `SCORE`               |
-| Quản trị   | `ADMIN`      | `MANAGE` (kéo `VIEW`) |
-
-`User` có `role` (vai trò chính), `roles[]` (kiêm nhiệm) và `staffPermissions[]`. Luôn dùng `effectiveStaffPermissions`, `effectiveUserRoles`, `resolveRolesAndPermissions` trong `apps/be/src/utils/staff-permissions.ts`; không tự suy quyền từ `role`. Một tài khoản không được đồng thời là `REGISTRANT` và `JUDGE`.
+- `User.kind` (`REGISTRANT` hoặc `STAFF`) tách bạch hoàn toàn tài khoản Người dùng và Nhân sự nội bộ; không được gán vai trò nội bộ cho `REGISTRANT` và ngược lại.
+- Nhân sự `STAFF` nhận một hoặc nhiều vai trò trong bảng `roles` (`StaffRole` qua `user_roles`), gồm 3 vai trò hệ thống mặc định (`ADMIN`, `VIEWER`, `JUDGE`) và các vai trò tùy biến do `USER_MANAGE` cấu hình.
+- 8 quyền chi tiết (`STAFF_PERMISSION` trong `@ocop/shared` và `StaffPermission` trong Prisma): `ADMIN_VIEW`, `PRODUCT_REVIEW`, `JUDGE_ASSIGN`, `RESULT_PUBLISH`, `PRODUCT_WRITE_ON_BEHALF`, `CATALOG_MANAGE`, `USER_MANAGE`, `PRODUCT_SCORE`.
+- Luôn phân giải và kiểm tra quyền qua `accessOf`, `satisfiesAccess`, `planStaffRolePermissions` trong `@ocop/shared` (kèm decorator `@UserKind`, `@Permissions`, `@PermissionsAny` và `JwtAuthGuard`/`AccountGuard`/`RoleGuard` ở backend); không tự suy quyền từ tên hay mã vai trò.
+- Trang đích mặc định sau đăng nhập (`accessOf(user).homePath`): nhân sự có `PRODUCT_WRITE_ON_BEHALF`/`CATALOG_MANAGE`/`USER_MANAGE` → `/admin/products`; `PRODUCT_SCORE` → `/judge`; nhóm Chủ trì (`ADMIN_VIEW`/`PRODUCT_REVIEW`/`JUDGE_ASSIGN`/`RESULT_PUBLISH`) → `/admin/registrations`; `REGISTRANT` → `/my/products`.
 
 **Đặc tả** [#6](https://github.com/tuyennd99/cham-diem-ocop/issues/6) (bốn vai trò, duyệt rồi tự phân công theo cơ quan, bỏ sự kiện và nhóm giám khảo) đã được triển khai phần lớn (migration `0019_roles_approval_agencies_workflow`, test `apps/be/test/workflow-issues-6-to-13.db-spec.ts`). Phần còn lại và dữ liệu cũ:
 
@@ -86,7 +83,7 @@ Ticket quản lý tại GitHub `tuyennd99/cham-diem-ocop` (xem `docs/agents/issu
 
 ## 5. Quy ước frontend
 
-- Route theo cấu trúc tệp TanStack Router trong `apps/web/src/routes`; chặn quyền bằng `requirePermission`/`requireRole` trong `src/lib/route-guards`.
+- Route theo cấu trúc tệp TanStack Router trong `apps/web/src/routes`; chặn quyền bằng `requireUserKind` / `requirePermission` / `requireAnyPermission` trong `src/lib/route-guards`.
 - Không sửa trực tiếp `routeTree.gen.ts` (tệp sinh tự động).
 - Gọi API qua hàm nghiệp vụ trong `apps/web/src/api` và hook trong `apps/web/src/queries`; endpoint và hằng số trong `apps/web/src/constants`; vai trò và quyền lấy từ `@ocop/shared`. Không gọi HTTP trực tiếp từ trang. Xem `apps/web/README.md`.
 - Form dùng các thành phần form dùng chung (`useAppForm` và controller sẵn có); menu trong `src/config/menu-nav.tsx`.

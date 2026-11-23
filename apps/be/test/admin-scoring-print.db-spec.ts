@@ -126,8 +126,6 @@ describe('H5 scoring forms and print-data endpoints', () => {
           password: f.scorer.password,
           fullName: 'Giám khảo Hai',
           kind: 'STAFF',
-          role: 'JUDGE',
-          staffPermissions: ['SCORE'],
           organizationUnitId: f.unit.id,
           verified: true,
           isActive: true,

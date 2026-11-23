@@ -1,4 +1,4 @@
-import { OtpPurpose, Prisma, Role } from '@prisma/client';
+import { OtpPurpose, Prisma, UserKind } from '@prisma/client';
 import { JwtService } from '@nestjs/jwt';
 import { UnauthorizedException } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
@@ -32,13 +32,17 @@ function expectPublicAuth(body: unknown, secrets: string[] = [], parentKey = '')
   for (const secret of secrets) expect(serialized).not.toContain(secret);
 }
 
-async function createUser(prisma: PrismaService, email: string, role: Role = Role.REGISTRANT) {
+async function createUser(
+  prisma: PrismaService,
+  email: string,
+  roleCode: 'ADMIN' | 'JUDGE' | 'VIEWER' | 'REGISTRANT' = 'REGISTRANT',
+) {
   const roleId =
-    role === Role.ADMIN
+    roleCode === 'ADMIN'
       ? 'role-admin'
-      : role === Role.JUDGE
+      : roleCode === 'JUDGE'
         ? 'role-judge'
-        : role === Role.VIEWER
+        : roleCode === 'VIEWER'
           ? 'role-viewer'
           : null;
   return prisma.user.create({
@@ -46,9 +50,7 @@ async function createUser(prisma: PrismaService, email: string, role: Role = Rol
       email,
       password: await bcrypt.hash(currentPassword, 4),
       fullName: 'Auth test user',
-      kind: role === Role.REGISTRANT ? 'REGISTRANT' : 'STAFF',
-      role,
-      staffPermissions: role === Role.ADMIN ? ['MANAGE', 'VIEW'] : role === Role.JUDGE ? ['SCORE'] : [],
+      kind: roleCode === 'REGISTRANT' ? UserKind.REGISTRANT : UserKind.STAFF,
       verified: true,
       ...(roleId ? { userRoles: { create: [{ roleId }] } } : {}),
     },
@@ -110,7 +112,7 @@ describe('Google identity login', () => {
 
   it('links an authoritative identity once and preserves the existing account and permissions', async () => {
     await withTestApp(async ({ app, prisma, baseUrl }) => {
-      const user = await createUser(prisma, identity.email, Role.ADMIN);
+      const user = await createUser(prisma, identity.email, 'ADMIN');
       app.get(GoogleIdentityService).verify = jest.fn().mockResolvedValue(identity);
       const issued = await challenge(baseUrl);
       const pending = await prisma.pendingAuth.findUniqueOrThrow({ where: { tokenHash: tokenHash(issued.challengeToken) } });
@@ -124,7 +126,7 @@ describe('Google identity login', () => {
       expect((await me(baseUrl, response.body.data.accessToken)).status).toBe(200);
       expect(await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({
         id: user.id, email: user.email, password: user.password, fullName: user.fullName, phone: user.phone,
-        role: user.role, staffPermissions: user.staffPermissions, organizationUnitId: user.organizationUnitId,
+        kind: user.kind, organizationUnitId: user.organizationUnitId,
         verified: user.verified, isActive: user.isActive, tokenVersion: user.tokenVersion, googleSub: identity.sub,
       });
       expect(await prisma.user.count()).toBe(1);
@@ -374,7 +376,7 @@ describe('registration creates an account only after OTP', () => {
           email,
           password: originalHash,
           fullName: 'Legacy User',
-          role: Role.REGISTRANT,
+          kind: UserKind.REGISTRANT,
           verified: false,
           isActive: true,
         },
@@ -578,7 +580,7 @@ describe('password changes revoke all earlier access tokens', () => {
       try {
         const token = await login(baseUrl, email, currentPassword);
         const legacyToken = await app.get(JwtService).signAsync(
-          { sub: user.id, email, role: user.role },
+          { sub: user.id, email, kind: user.kind },
           { secret: process.env.JWT_SECRET, algorithm: 'HS256', issuer: 'ocop-api', audience: 'ocop-web' },
         );
         expect((await me(baseUrl, legacyToken)).status).toBe(401);
@@ -649,8 +651,8 @@ describe('password changes revoke all earlier access tokens', () => {
   it('revokes a judge token after an administrator resets the judge password', async () => {
     await withTestApp(async ({ prisma, baseUrl }) => {
       const suffix = randomUUID();
-      const admin = await createUser(prisma, `auth-admin-${suffix}@example.invalid`, Role.ADMIN);
-      const judge = await createUser(prisma, `auth-judge-${suffix}@example.invalid`, Role.JUDGE);
+      const admin = await createUser(prisma, `auth-admin-${suffix}@example.invalid`, 'ADMIN');
+      const judge = await createUser(prisma, `auth-judge-${suffix}@example.invalid`, 'JUDGE');
       try {
         const adminToken = await login(baseUrl, admin.email, currentPassword);
         const judgeToken = await login(baseUrl, judge.email, currentPassword);
@@ -700,7 +702,7 @@ describe('OCOP AUTH-01..04 scenarios (unverified login, OTP format/expiry, resen
           email,
           password: await bcrypt.hash(currentPassword, 4),
           fullName: 'Pending user AUTH-03',
-          role: Role.REGISTRANT,
+          kind: UserKind.REGISTRANT,
           verified: false,
         },
       });
@@ -778,7 +780,7 @@ describe('Google registration and OTP linking', () => {
   const identity = { sub: 'task-3-subject', email: 'task3@example.invalid', suggestedName: 'Suggested name', authoritative: false };
   async function start(context: Parameters<Parameters<typeof withTestApp>[0]>[0], link = false, claims = identity) {
     const { app, prisma, baseUrl } = context;
-    const user = link ? await createUser(prisma, claims.email, Role.ADMIN) : null;
+    const user = link ? await createUser(prisma, claims.email, 'ADMIN') : null;
     app.get(GoogleIdentityService).verify = jest.fn().mockResolvedValue(claims);
     const deliveries: { email: string; code: string; purpose: string }[] = [];
     app.get(MailService).sendOtp = jest.fn(async (email, code, purpose) => { deliveries.push({ email, code, purpose }); });
@@ -859,7 +861,7 @@ describe('Google registration and OTP linking', () => {
       const request = { registrationToken: session.registrationToken, code: session.deliveries[0].code };
       expect((await post(baseUrl, '/auth/verify-otp', request)).status).toBe(200);
       expect(await prisma.user.findUniqueOrThrow({ where: { email: identity.email } })).toMatchObject({
-        googleSub: identity.sub, fullName: 'Confirmed OCOP unit', phone: '0123456789', password: null, verified: true, role: Role.REGISTRANT,
+        googleSub: identity.sub, fullName: 'Confirmed OCOP unit', phone: '0123456789', password: null, verified: true, kind: UserKind.REGISTRANT,
       });
       expect((await post(baseUrl, '/auth/verify-otp', request)).status).toBe(401);
       expect(await prisma.pendingAuth.count()).toBe(0);

@@ -1,4 +1,4 @@
-import { EvaluationStatus, ProductStatus, Role } from '@prisma/client';
+import { EvaluationStatus, ProductStatus } from '@prisma/client';
 import { adminFixture } from './support/admin-fixture';
 import { withTestApp } from './support/db-app';
 
@@ -674,9 +674,6 @@ describe('H6 statistical reports and analytics dashboard endpoints', () => {
           email: `other-judge-${Date.now()}@example.invalid`,
           fullName: 'Other Judge',
           kind: 'STAFF',
-          role: Role.JUDGE,
-          roles: [Role.JUDGE],
-          staffPermissions: ['SCORE'],
           verified: true,
           isActive: true,
           organizationUnitId: f.unit.id,

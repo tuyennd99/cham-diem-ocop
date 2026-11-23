@@ -1,4 +1,4 @@
-import { ProductStatus, Role } from '@prisma/client';
+import { ProductStatus } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { MailService } from '../src/services/mail.service';
@@ -62,8 +62,6 @@ describe('OCOP E2E honey flow, judge scoring, and public privacy (E2E-01..06, JD
           password: await bcrypt.hash(adminPassword, 4),
           fullName: 'Quản trị hệ thống',
           kind: 'STAFF',
-          role: Role.ADMIN,
-          staffPermissions: ['MANAGE', 'VIEW'],
           verified: true,
           isActive: true,
           userRoles: { create: [{ roleId: 'role-admin' }] },

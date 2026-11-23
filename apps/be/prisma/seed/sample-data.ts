@@ -4,7 +4,6 @@ import {
   PrismaClient,
   ProductPublicationState,
   ProductStatus,
-  Role,
   UserKind,
 } from '@prisma/client';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -259,9 +258,6 @@ export async function seedSampleOcopData(
       update: {
         fullName: reg.fullName,
         phone: reg.phone,
-        role: Role.REGISTRANT,
-        roles: [Role.REGISTRANT],
-        staffPermissions: [],
         kind: UserKind.REGISTRANT,
         verified: true,
         isActive: true,
@@ -271,9 +267,6 @@ export async function seedSampleOcopData(
         password: passwordHash,
         fullName: reg.fullName,
         phone: reg.phone,
-        role: Role.REGISTRANT,
-        roles: [Role.REGISTRANT],
-        staffPermissions: [],
         kind: UserKind.REGISTRANT,
         verified: true,
         isActive: true,
