@@ -1,3 +1,4 @@
+import { AdminRolesService } from './admin-roles.service';
 import { AdminUsersService } from './admin-users.service';
 import { AdminCatalogsService } from './admin-catalogs.service';
 import { AdminService } from './admin.service';
@@ -12,6 +13,7 @@ import { ProductsService } from './products.service';
 export { RedisService } from './redis.service';
 
 export const appServices = [
+  AdminRolesService,
   AdminUsersService,
   AdminCatalogsService,
   AdminService,

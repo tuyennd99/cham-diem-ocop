@@ -159,6 +159,54 @@ export interface StaffRoleSummary {
   readonly permissions: readonly StaffPermission[];
 }
 
+export const STAFF_ROLE_SORT_BY = {
+  ORDER: "order",
+  CODE: "code",
+  NAME: "name",
+  IS_ACTIVE: "isActive",
+  USER_COUNT: "userCount",
+  CREATED_AT: "createdAt",
+} as const;
+export type StaffRoleSortBy =
+  (typeof STAFF_ROLE_SORT_BY)[keyof typeof STAFF_ROLE_SORT_BY];
+
+export interface StaffRoleRecord extends StaffRoleSummary {
+  readonly description: string | null;
+  readonly order: number;
+  readonly userCount: number;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface StaffRoleQuery {
+  page?: number;
+  limit?: number;
+  q?: string;
+  isActive?: boolean;
+  sortBy?: StaffRoleSortBy;
+  sortDirection?: SortDirection;
+}
+
+export interface CreateStaffRoleInput {
+  code: string;
+  name: string;
+  description?: string | null;
+  permissions: StaffPermission[];
+  isActive?: boolean;
+  order?: number;
+  reason: string;
+}
+
+export interface UpdateStaffRoleInput {
+  code?: string;
+  name?: string;
+  description?: string | null;
+  permissions?: StaffPermission[];
+  isActive?: boolean;
+  order?: number;
+  reason: string;
+}
+
 export interface AccessSubject {
   readonly kind?: UserKind;
   readonly roles?: readonly StaffRoleSummary[] | null;

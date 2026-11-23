@@ -137,7 +137,10 @@ describe('@ocop/shared contract utilities (#75)', () => {
       name: 'Chủ trì',
       isSystem: true,
       isActive: true,
-      permissions: [STAFF_PERMISSION.ADMIN_VIEW, STAFF_PERMISSION.PRODUCT_REVIEW],
+      permissions: [
+        STAFF_PERMISSION.ADMIN_VIEW,
+        STAFF_PERMISSION.PRODUCT_REVIEW,
+      ],
     };
     const disabledJudge = {
       id: 'r-judge',

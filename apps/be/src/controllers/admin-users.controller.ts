@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -14,6 +15,12 @@ import type { Request } from 'express';
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { Permissions } from '../decorators/permissions.decorator';
 import {
+  AdminRolesQueryDto,
+  CreateStaffRoleDto,
+  DeleteStaffRoleDto,
+  UpdateStaffRoleDto,
+} from '../dtos/admin-roles.dto';
+import {
   CreateOrganizationUnitDto,
   AdminUsersQueryDto,
   CreateAdminUserDto,
@@ -23,6 +30,7 @@ import {
   UpdateAdminUserStatusDto,
   UpdateOrganizationUnitDto,
 } from '../dtos/admin-users.dto';
+import { AdminRolesService } from '../services/admin-roles.service';
 import { AdminUsersService } from '../services/admin-users.service';
 import type { AccessTokenPayload } from '../types/auth';
 import { requestMeta } from '../utils/request-meta';
@@ -33,7 +41,10 @@ import { requestMeta } from '../utils/request-meta';
 @Permissions(StaffPermission.MANAGE)
 @Controller('admin')
 export class AdminUsersController {
-  constructor(private readonly adminUsers: AdminUsersService) {}
+  constructor(
+    private readonly adminUsers: AdminUsersService,
+    private readonly adminRoles: AdminRolesService,
+  ) {}
 
   @Get('users')
   listUsers(@Query() query: AdminUsersQueryDto) {
@@ -131,6 +142,59 @@ export class AdminUsersController {
     return this.adminUsers.updateOrganizationUnit(
       id,
       body,
+      principal.sub,
+      requestMeta(request),
+    );
+  }
+
+  @Get('roles')
+  listRoles(@Query() query: AdminRolesQueryDto) {
+    return this.adminRoles.listRoles(query);
+  }
+
+  @Get('roles/:id')
+  getRole(@Param('id') id: string) {
+    return this.adminRoles.getRole(id);
+  }
+
+  @Post('roles')
+  createRole(
+    @Body() body: CreateStaffRoleDto,
+    @CurrentUser() principal: AccessTokenPayload,
+    @Req() request: Request,
+  ) {
+    return this.adminRoles.createRole(
+      body,
+      principal.sub,
+      requestMeta(request),
+    );
+  }
+
+  @Put('roles/:id')
+  updateRole(
+    @Param('id') id: string,
+    @Body() body: UpdateStaffRoleDto,
+    @CurrentUser() principal: AccessTokenPayload,
+    @Req() request: Request,
+  ) {
+    return this.adminRoles.updateRole(
+      id,
+      body,
+      principal.sub,
+      requestMeta(request),
+    );
+  }
+
+  @Delete('roles/:id')
+  deleteRole(
+    @Param('id') id: string,
+    @Body() body: DeleteStaffRoleDto | undefined,
+    @CurrentUser() principal: AccessTokenPayload,
+    @Req() request: Request,
+  ) {
+    return this.adminRoles.deleteRole(
+      id,
+      body?.reason,
       principal.sub,
       requestMeta(request),
     );

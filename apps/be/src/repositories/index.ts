@@ -1,3 +1,4 @@
+import { AdminRolesRepository } from './admin-roles.repository';
 import { AdminUsersRepository } from './admin-users.repository';
 import { AdminCatalogsRepository } from './admin-catalogs.repository';
 import { AdminRepository } from './admin.repository';
@@ -10,6 +11,7 @@ import { EvaluationsRepository } from './evaluations.repository';
 import { ProductsRepository } from './products.repository';
 
 export const appRepositories = [
+  AdminRolesRepository,
   AdminUsersRepository,
   AdminCatalogsRepository,
   AdminAnalyticsRepository,
