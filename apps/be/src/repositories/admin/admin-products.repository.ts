@@ -11,11 +11,14 @@ import {
   Role,
   StaffPermission,
 } from '@prisma/client';
-import type {
-  ManagingAgencySummary,
-  ProductAgencyCoverageItem,
-  ProductJudgeAssignmentRecord,
-  ProductSortBy,
+import {
+  toWireContract,
+  type AdminProductDetail,
+  type ManagingAgencySummary,
+  type ProductAgencyCoverageItem,
+  type ProductJudgeAssignmentRecord,
+  type ProductSortBy,
+  type RegistrationSnapshot,
 } from '@ocop/shared';
 import {
   PRODUCT_RESULT_HISTORY_ACTION,
@@ -184,27 +187,35 @@ export class AdminProductsRepository {
       judgeAssignments: _pa,
       evaluations: _ev,
       resultHistory,
+      statusEvents,
       requiredAgencySnapshot: _snap,
+      registrationSnapshot,
       category,
       ...rest
     } = product;
 
-    return withProductCode({
-      ...rest,
-      category: {
-        id: category.id,
-        name: category.name,
-        managingAgencies: categoryAgencies,
-      },
-      formData: extractSafeApplicationForm(product.formData),
-      judgeAssignments,
-      agencyCoverage,
-      missingAgencyNames,
-      resultHistory: resultHistory.map((h) => ({
-        ...h,
-        createdAt: h.createdAt.toISOString(),
-      })),
-    });
+    return toWireContract<AdminProductDetail>(
+      withProductCode({
+        ...rest,
+        registrationSnapshot:
+          registrationSnapshot &&
+          typeof registrationSnapshot === 'object' &&
+          !Array.isArray(registrationSnapshot)
+            ? (registrationSnapshot as unknown as RegistrationSnapshot)
+            : null,
+        category: {
+          id: category.id,
+          name: category.name,
+          managingAgencies: categoryAgencies,
+        },
+        formData: extractSafeApplicationForm(product.formData),
+        judgeAssignments,
+        agencyCoverage,
+        missingAgencyNames,
+        resultHistory,
+        statusEvents,
+      }),
+    );
   }
 
   async findAdminAttachments(productId: string, canManage = true) {

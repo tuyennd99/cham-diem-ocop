@@ -181,6 +181,18 @@ export const adminProductDetailSelect = {
       createdAt: true,
     },
   },
+  statusEvents: {
+    orderBy: [{ sequence: 'asc' as const }],
+    select: {
+      fromStatus: true,
+      toStatus: true,
+      sequence: true,
+      actorId: true,
+      actor: { select: { id: true, fullName: true } },
+      reason: true,
+      createdAt: true,
+    },
+  },
 } satisfies Prisma.ProductSelect;
 
 export function parseSnapshotAgencies(

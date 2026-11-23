@@ -1,3 +1,111 @@
+export type EnumValue<T extends Record<string, string>> = T[keyof T];
+
+interface EnumCacheEntry {
+  readonly values: readonly string[];
+  readonly set: ReadonlySet<string>;
+}
+
+const enumCache = new WeakMap<Record<string, string>, EnumCacheEntry>();
+
+function getEnumCacheEntry<const T extends Record<string, string>>(
+  map: T,
+): EnumCacheEntry {
+  let entry = enumCache.get(map);
+  if (!entry) {
+    const values = Object.freeze(Object.values(map));
+    entry = {
+      values,
+      set: new Set(values),
+    };
+    enumCache.set(map, entry);
+  }
+  return entry;
+}
+
+export function enumValues<const T extends Record<string, string>>(
+  map: T,
+): readonly EnumValue<T>[] {
+  return getEnumCacheEntry(map).values as readonly EnumValue<T>[];
+}
+
+export function isEnumValue<const T extends Record<string, string>>(
+  map: T,
+  value: unknown,
+): value is EnumValue<T> {
+  return typeof value === "string" && getEnumCacheEntry(map).set.has(value);
+}
+
+export function parseEnum<const T extends Record<string, string>>(
+  map: T,
+  value: unknown,
+): EnumValue<T> | undefined;
+export function parseEnum<const T extends Record<string, string>>(
+  map: T,
+  value: unknown,
+  fallback: EnumValue<T>,
+): EnumValue<T>;
+export function parseEnum<const T extends Record<string, string>>(
+  map: T,
+  value: unknown,
+  fallback?: EnumValue<T>,
+): EnumValue<T> | undefined {
+  return isEnumValue(map, value) ? value : fallback;
+}
+
+export type WireInput<T> = [T] extends [never]
+  ? never
+  : T extends string
+    ? string extends T
+      ? string | Date
+      : T
+    : T extends number | boolean | bigint | symbol | null | undefined
+      ? T
+      : T extends ReadonlyArray<infer U>
+        ? ReadonlyArray<WireInput<U>>
+        : T extends object
+          ? { [K in keyof T]: WireInput<T[K]> }
+          : T;
+
+function serializeWireValue(value: unknown, active: Set<object>): unknown {
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (
+    value instanceof Date ||
+    Object.prototype.toString.call(value) === "[object Date]"
+  ) {
+    const ms = (value as Date).getTime();
+    if (!Number.isFinite(ms)) {
+      throw new RangeError("Invalid Date cannot be serialized to wire contract");
+    }
+    return (value as Date).toISOString();
+  }
+  if (active.has(value)) {
+    throw new RangeError(
+      "Circular reference cannot be serialized to wire contract",
+    );
+  }
+  active.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) => serializeWireValue(item, active));
+    }
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      out[key] = serializeWireValue(entry, active);
+    }
+    return out;
+  } finally {
+    active.delete(value);
+  }
+}
+
+export function toWireContract<TContract>(
+  input: WireInput<TContract>,
+): TContract {
+  return serializeWireValue(input, new Set<object>()) as TContract;
+}
+
 export const USER_ROLE = {
   REGISTRANT: "REGISTRANT",
   JUDGE: "JUDGE",
