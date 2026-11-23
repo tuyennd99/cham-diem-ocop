@@ -5,6 +5,7 @@ import {
   ProductPublicationState,
   ProductStatus,
   Role,
+  UserKind,
 } from '@prisma/client';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -253,7 +254,7 @@ export async function seedSampleOcopData(
     },
   ];
   for (const reg of extraRegistrants) {
-    await prisma.user.upsert({
+    const regUser = await prisma.user.upsert({
       where: { email: reg.email },
       update: {
         fullName: reg.fullName,
@@ -261,6 +262,7 @@ export async function seedSampleOcopData(
         role: Role.REGISTRANT,
         roles: [Role.REGISTRANT],
         staffPermissions: [],
+        kind: UserKind.REGISTRANT,
         verified: true,
         isActive: true,
       },
@@ -272,10 +274,13 @@ export async function seedSampleOcopData(
         role: Role.REGISTRANT,
         roles: [Role.REGISTRANT],
         staffPermissions: [],
+        kind: UserKind.REGISTRANT,
         verified: true,
         isActive: true,
       },
+      select: { id: true },
     });
+    await prisma.userRole.deleteMany({ where: { userId: regUser.id } });
   }
 
   const usersByEmail = new Map(

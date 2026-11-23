@@ -14,7 +14,7 @@ import {
   PRODUCT_STATUS,
   REPORT_GROUP_BY,
   SORT_DIRECTION,
-  STAFF_PERMISSION,
+  LEGACY_STAFF_PERMISSION as STAFF_PERMISSION,
   USER_KIND,
   type AdminCategoryQuery,
   type AdminCategorySortBy,

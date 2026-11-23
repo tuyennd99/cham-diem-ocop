@@ -3,7 +3,7 @@ import type {
   AdminUserRecord,
   CreateAdminUserInput,
   OrganizationUnitRecord,
-  StaffPermission,
+  LegacyStaffPermission as StaffPermission,
   UpdateAdminUserProfileInput,
   UpdateAdminUserStatusInput,
 } from '@ocop/shared';
@@ -100,12 +100,12 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
   const [profileNotice, setProfileNotice] = useState('');
 
   const [accessBaseline, setAccessBaseline] = useState(() => ({
-    permissions: staffPermissionsForForm(user?.staffPermissions ?? []),
+    permissions: staffPermissionsForForm((user?.staffPermissions ?? []) as StaffPermission[]),
     hasRegistrantRole: Boolean(user?.roles?.includes(USER_ROLE.REGISTRANT)),
     organizationUnitId: user?.organizationUnitId ?? '',
   }));
   const [permissions, setPermissions] = useState<StaffPermission[]>(
-    staffPermissionsForForm(user?.staffPermissions ?? []),
+    staffPermissionsForForm((user?.staffPermissions ?? []) as StaffPermission[]),
   );
   const [hasRegistrantRole, setHasRegistrantRole] = useState<boolean>(
     Boolean(user?.roles?.includes(USER_ROLE.REGISTRANT)),

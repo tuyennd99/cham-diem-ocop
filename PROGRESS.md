@@ -1,5 +1,19 @@
 # Progress
 
+## 2026-11-23 — Đặc tả 2: Khóa hợp đồng `AdminProductDetail` (`statusEvents`) & hợp nhất bảng hằng `@ocop/shared` (#69: #75, #76)
+
+Nhánh tích hợp: `feat/specs-68-69` (từ `main`), đặc tả [2026-11-23-admin-product-contract-and-shared-enums-spec.md](docs/superpowers/specs/2026-11-23-admin-product-contract-and-shared-enums-spec.md). Đã đóng `#75` (`6d7e5c0`), `#76` (`4203e19`) và issue cha `#69`; đã ghi bằng chứng lên `#8`.
+
+Đã xác minh sau chỉnh sửa cuối:
+- `pnpm --filter @ocop/web format:check`: PASS.
+- `pnpm typecheck`: PASS (`@ocop/web` + `@ocop/api`, gồm kiểm tra `@ts-expect-error` thiếu `statusEvents`).
+- `pnpm --filter @ocop/api lint:check`: PASS.
+- `pnpm build`: PASS (API + Web client/SSR).
+- `pnpm --filter @ocop/api test -- --runInBand`: 35 suites, 266/266 tests PASS (bao gồm `shared-contract.spec.ts`).
+- `node --experimental-transform-types --import ./apps/web/test/register-typescript.mjs --test apps/web/test/*.test.ts scripts/dev-cloud.test.mjs`: 14 suites, 90/90 tests PASS (bao gồm `shared-contract.test.ts`); 9/9 `apps/web/test/*.check.mjs` PASS.
+- DB specs trên PostgreSQL cục bộ cô lập (`127.0.0.1:5432/ocop_local_test`, schema tạm): `test/admin-products.db-spec.ts` (11/11 PASS, gồm kiểm tra 5 `statusEvents`), `test/e2e-honey-flow.db-spec.ts` (PASS), `test/admin-catalogs.db-spec.ts` (11/11 PASS), `test/openapi.db-spec.ts` & `test/admin-scoring-print.db-spec.ts` (4/4 PASS).
+- Kiểm tra trình duyệt trực tiếp (`/admin/products/seed-product-01?tab=progress`) cho **Chủ trì** (`viewer@ocop.test`) và **Quản trị** (`admin@ocop.test`): hiển thị đủ 5 sự kiện chuyển trạng thái và người thực hiện.
+
 ## 2026-11-22 — Hạ tầng DevOps Podman, Redis, Ops, Backup & Bảo mật (#61–#67)
 
 Nhánh tích hợp: `feat/devops-podman-system` (từ `main`), đặc tả [2026-11-22-devops-podman-system-design.md](docs/superpowers/specs/2026-11-22-devops-podman-system-design.md). Toàn bộ 7 ticket (#61–#67) đã triển khai và đóng trên GitHub kèm bằng chứng.

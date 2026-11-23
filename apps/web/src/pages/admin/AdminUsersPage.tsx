@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { AdminUserRecord, OrganizationUnitQuery, StaffPermission } from '@ocop/shared';
+import type {
+  AdminUserRecord,
+  OrganizationUnitQuery,
+  LegacyStaffPermission as StaffPermission,
+} from '@ocop/shared';
 import { Filter, RotateCcw } from 'lucide-react';
 import AlertError from '@/components/alert-error';
 import { FormField } from '@/components/form-field';
@@ -149,7 +153,7 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
           for (const permission of user.staffPermissions) {
             badges.push({
               key: permission,
-              label: STAFF_PERMISSION_LABELS[permission],
+              label: (STAFF_PERMISSION_LABELS as Record<string, string>)[permission] ?? permission,
               variant: 'outline',
             });
           }

@@ -1,4 +1,4 @@
-import { STAFF_PERMISSION } from '@ocop/shared';
+import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION } from '@ocop/shared';
 import { createFileRoute } from '@tanstack/react-router';
 import AdminFilterError from '@/components/admin-filter-error';
 import { PRODUCT_WORKSPACE_MODE } from '../constants/consts';

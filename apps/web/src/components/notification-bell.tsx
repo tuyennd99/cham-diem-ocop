@@ -1,5 +1,5 @@
 import { useAdminDashboard } from '@/queries/admin';
-import { STAFF_PERMISSION } from '@ocop/shared';
+import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION } from '@ocop/shared';
 import { Bell } from 'lucide-react';
 import { useSession } from '@/lib/auth';
 import { hasStaffPermission } from '@/lib/session-contract';

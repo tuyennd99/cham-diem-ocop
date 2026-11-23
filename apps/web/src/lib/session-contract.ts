@@ -1,9 +1,9 @@
 import {
-  STAFF_PERMISSION,
+  LEGACY_STAFF_PERMISSION as STAFF_PERMISSION,
   USER_ROLE,
   type OrganizationUnitSummary,
   type Role,
-  type StaffPermission,
+  type LegacyStaffPermission as StaffPermission,
 } from '@ocop/shared';
 import type { Session, SessionUser } from '../types/auth';
 

@@ -13,10 +13,23 @@ enum Role {
   VIEWER
 }
 
+enum UserKind {
+  STAFF
+  REGISTRANT
+}
+
 enum StaffPermission {
   MANAGE
   VIEW
   SCORE
+  ADMIN_VIEW
+  PRODUCT_REVIEW
+  JUDGE_ASSIGN
+  RESULT_PUBLISH
+  PRODUCT_WRITE_ON_BEHALF
+  CATALOG_MANAGE
+  USER_MANAGE
+  PRODUCT_SCORE
 }
 
 enum OtpPurpose {
@@ -68,6 +81,8 @@ model User {
   role                   Role                      @default(REGISTRANT)
   roles                  Role[]                    @default([REGISTRANT])
   staffPermissions       StaffPermission[]         @default([])
+  kind                   UserKind                  @default(REGISTRANT)
+  userRoles              UserRole[]
   organizationUnitId     String?
   organizationUnit       OrganizationUnit?         @relation(fields: [organizationUnitId], references: [id], onDelete: Restrict)
   createdProducts        Product[]                 @relation("ProductCreator")
@@ -93,7 +108,36 @@ model User {
   auditLogs              AuditLog[]                @relation("AuditActor")
 
   @@index([role])
+  @@index([kind])
   @@map("users")
+}
+
+model StaffRole {
+  id          String            @id @default(cuid())
+  code        String            @unique @db.VarChar(50)
+  name        String            @db.VarChar(255)
+  description String?
+  permissions StaffPermission[]
+  isSystem    Boolean           @default(false)
+  isActive    Boolean           @default(true)
+  order       Int               @default(0)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
+  userRoles   UserRole[]
+
+  @@map("roles")
+}
+
+model UserRole {
+  userId     String
+  roleId     String
+  assignedAt DateTime  @default(now()) @db.Timestamptz(3)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       StaffRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
 }
 
 model AuditLog {

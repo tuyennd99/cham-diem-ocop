@@ -1,4 +1,4 @@
-import { STAFF_PERMISSION } from '@ocop/shared';
+import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION } from '@ocop/shared';
 import AlertError from '@/components/alert-error';
 import PageSpin from '@/components/page-spin';
 import { Button } from '@/components/ui/button';

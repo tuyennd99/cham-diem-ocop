@@ -1,4 +1,4 @@
-import { STAFF_PERMISSION } from '@ocop/shared';
+import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION } from '@ocop/shared';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { requirePermission } from '../lib/route-guards';
 

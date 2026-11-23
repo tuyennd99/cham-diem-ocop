@@ -4,7 +4,7 @@ import type {
   AdminProductDetail as SharedAdminProductDetail,
   AdminProductQuery as SharedAdminProductQuery,
   Criterion as SharedCriterion,
-  StaffPermission,
+  LegacyStaffPermission as StaffPermission,
 } from '@ocop/shared';
 import type { Category as ProductCategoryView } from './product';
 

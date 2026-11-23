@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { PageContainer, PageHeader, PageSection } from '@/layouts/PageLayout';
-import { USER_ROLE, type Role, type StaffPermission } from '@ocop/shared';
+import { USER_ROLE, type Role, type LegacyStaffPermission as StaffPermission } from '@ocop/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Check, KeyRound, Pencil, RotateCcw, X } from 'lucide-react';

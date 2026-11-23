@@ -1,4 +1,4 @@
-import { STAFF_PERMISSION } from '@ocop/shared';
+import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION } from '@ocop/shared';
 import { create } from 'zustand';
 import type { SessionUser } from '@/types/auth';
 import { ADMIN_SIDEBAR_COLLAPSED_STORAGE_KEY } from '@/constants/auth';

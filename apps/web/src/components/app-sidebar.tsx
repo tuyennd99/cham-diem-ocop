@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { STAFF_PERMISSION, USER_ROLE } from '@ocop/shared';
+import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION, USER_ROLE } from '@ocop/shared';
 import { Plus } from 'lucide-react';
 import {
   accountNavItems,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { STAFF_PERMISSION } from '@ocop/shared';
+import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION } from '@ocop/shared';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { Tooltip } from 'radix-ui';
 import { ADMIN_SIDEBAR_COLLAPSED_STORAGE_KEY } from '../constants/auth';

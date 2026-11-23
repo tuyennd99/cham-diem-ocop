@@ -115,18 +115,262 @@ export const USER_ROLE = {
 export type Role = (typeof USER_ROLE)[keyof typeof USER_ROLE];
 
 export const STAFF_PERMISSION = {
+  ADMIN_VIEW: "ADMIN_VIEW",
+  PRODUCT_REVIEW: "PRODUCT_REVIEW",
+  JUDGE_ASSIGN: "JUDGE_ASSIGN",
+  RESULT_PUBLISH: "RESULT_PUBLISH",
+  PRODUCT_WRITE_ON_BEHALF: "PRODUCT_WRITE_ON_BEHALF",
+  CATALOG_MANAGE: "CATALOG_MANAGE",
+  USER_MANAGE: "USER_MANAGE",
+  PRODUCT_SCORE: "PRODUCT_SCORE",
+} as const;
+export type StaffPermission =
+  (typeof STAFF_PERMISSION)[keyof typeof STAFF_PERMISSION];
+
+// shortcut: temporary legacy permission bridge during Expand (#70-#73); remove in #74
+export const LEGACY_STAFF_PERMISSION = {
   MANAGE: "MANAGE",
   VIEW: "VIEW",
   SCORE: "SCORE",
 } as const;
-export type StaffPermission =
-  (typeof STAFF_PERMISSION)[keyof typeof STAFF_PERMISSION];
+export type LegacyStaffPermission =
+  (typeof LEGACY_STAFF_PERMISSION)[keyof typeof LEGACY_STAFF_PERMISSION];
 
 export const USER_KIND = {
   STAFF: "STAFF",
   REGISTRANT: "REGISTRANT",
 } as const;
 export type UserKind = (typeof USER_KIND)[keyof typeof USER_KIND];
+
+export type WorkspaceHomePath =
+  | "/admin/products"
+  | "/admin/registrations"
+  | "/judge"
+  | "/my/products"
+  | "/my/products/new"
+  | "/";
+
+export interface StaffRoleSummary {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly isSystem: boolean;
+  readonly isActive: boolean;
+  readonly permissions: readonly StaffPermission[];
+}
+
+export interface AccessSubject {
+  readonly kind?: UserKind;
+  readonly roles?: readonly StaffRoleSummary[] | null;
+  readonly staffPermissions?: readonly StaffPermission[] | null;
+}
+
+export interface AccessProfile {
+  readonly authenticated: boolean;
+  readonly kind: UserKind | null;
+  readonly isRegistrant: boolean;
+  readonly isStaff: boolean;
+  readonly roles: readonly StaffRoleSummary[];
+  readonly permissions: readonly StaffPermission[];
+  readonly can: (permission: StaffPermission) => boolean;
+  readonly canAny: (permissions: readonly StaffPermission[]) => boolean;
+  readonly canAll: (permissions: readonly StaffPermission[]) => boolean;
+  readonly homePath: WorkspaceHomePath;
+  readonly scopeKey: string;
+}
+
+const ADMIN_WORKSPACE_PERMISSIONS: readonly StaffPermission[] = [
+  STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+  STAFF_PERMISSION.CATALOG_MANAGE,
+  STAFF_PERMISSION.USER_MANAGE,
+];
+
+const CHAIR_WORKSPACE_PERMISSIONS: readonly StaffPermission[] = [
+  STAFF_PERMISSION.ADMIN_VIEW,
+  STAFF_PERMISSION.PRODUCT_REVIEW,
+  STAFF_PERMISSION.JUDGE_ASSIGN,
+  STAFF_PERMISSION.RESULT_PUBLISH,
+];
+
+function normalizeStaffPermissions(
+  permissions: readonly unknown[] | null | undefined,
+): StaffPermission[] {
+  if (!Array.isArray(permissions) || permissions.length === 0) return [];
+  const present = new Set<StaffPermission>();
+  for (const permission of permissions) {
+    if (isEnumValue(STAFF_PERMISSION, permission)) {
+      present.add(permission);
+    }
+  }
+  return enumValues(STAFF_PERMISSION).filter((permission) =>
+    present.has(permission),
+  );
+}
+
+export function accessOf(
+  subject: AccessSubject | null | undefined,
+  options?: { readonly registrantHome?: "/my/products" | "/my/products/new" },
+): AccessProfile {
+  const hasIdentity =
+    subject !== null &&
+    subject !== undefined &&
+    (subject.kind !== undefined ||
+      subject.roles !== undefined && subject.roles !== null ||
+      subject.staffPermissions !== undefined &&
+        subject.staffPermissions !== null);
+
+  if (!hasIdentity) {
+    return {
+      authenticated: false,
+      kind: null,
+      isRegistrant: false,
+      isStaff: false,
+      roles: Object.freeze([]),
+      permissions: Object.freeze([]),
+      can: () => false,
+      canAny: () => false,
+      canAll: () => false,
+      homePath: "/",
+      scopeKey: "anon",
+    };
+  }
+
+  const kind: UserKind = subject.kind ?? USER_KIND.STAFF;
+  if (kind === USER_KIND.REGISTRANT) {
+    return {
+      authenticated: true,
+      kind: USER_KIND.REGISTRANT,
+      isRegistrant: true,
+      isStaff: false,
+      roles: Object.freeze([]),
+      permissions: Object.freeze([]),
+      can: () => false,
+      canAny: () => false,
+      canAll: () => false,
+      homePath: options?.registrantHome ?? "/my/products",
+      scopeKey: USER_KIND.REGISTRANT,
+    };
+  }
+
+  const activeRoles = Array.isArray(subject.roles)
+    ? subject.roles
+        .filter((role) => role.isActive)
+        .map((role) => ({
+          ...role,
+          permissions: Object.freeze(
+            normalizeStaffPermissions(role.permissions),
+          ),
+        }))
+    : [];
+
+  const permissions = Object.freeze(
+    Array.isArray(subject.roles)
+      ? normalizeStaffPermissions(activeRoles.flatMap((role) => role.permissions))
+      : normalizeStaffPermissions(subject.staffPermissions),
+  );
+  const permissionSet = new Set<StaffPermission>(permissions);
+
+  const can = (permission: StaffPermission): boolean =>
+    permissionSet.has(permission);
+  const canAny = (required: readonly StaffPermission[]): boolean =>
+    required.some((permission) => permissionSet.has(permission));
+  const canAll = (required: readonly StaffPermission[]): boolean =>
+    required.every((permission) => permissionSet.has(permission));
+
+  let homePath: WorkspaceHomePath = "/";
+  if (canAny(ADMIN_WORKSPACE_PERMISSIONS)) {
+    homePath = "/admin/products";
+  } else if (can(STAFF_PERMISSION.PRODUCT_SCORE)) {
+    homePath = "/judge";
+  } else if (canAny(CHAIR_WORKSPACE_PERMISSIONS)) {
+    homePath = "/admin/registrations";
+  }
+
+  const roleKey = activeRoles
+    .map((role) => role.id)
+    .sort()
+    .join(",");
+  const scopeKey = `${USER_KIND.STAFF}|roles:${roleKey}|perms:${permissions.join(",")}`;
+
+  return {
+    authenticated: true,
+    kind: USER_KIND.STAFF,
+    isRegistrant: false,
+    isStaff: true,
+    roles: Object.freeze(activeRoles),
+    permissions,
+    can,
+    canAny,
+    canAll,
+    homePath,
+    scopeKey,
+  };
+}
+
+export function satisfiesAccess(
+  subject: AccessSubject | null | undefined,
+  requirement: {
+    readonly kind?: UserKind;
+    readonly allPermissions?: readonly StaffPermission[];
+    readonly anyPermission?: readonly StaffPermission[];
+  },
+): boolean {
+  const profile = accessOf(subject);
+  if (!profile.authenticated) return false;
+  if (requirement.kind !== undefined && profile.kind !== requirement.kind) {
+    return false;
+  }
+  if (
+    requirement.allPermissions &&
+    requirement.allPermissions.length > 0 &&
+    !profile.canAll(requirement.allPermissions)
+  ) {
+    return false;
+  }
+  if (
+    requirement.anyPermission &&
+    requirement.anyPermission.length > 0 &&
+    !profile.canAny(requirement.anyPermission)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function planStaffRolePermissions(input: {
+  readonly roleCode?: string;
+  readonly isSystem?: boolean;
+  readonly permissions: readonly StaffPermission[];
+}):
+  | { readonly ok: true; readonly permissions: StaffPermission[] }
+  | {
+      readonly ok: false;
+      readonly code: "EMPTY_PERMISSIONS" | "ADMIN_REQUIRED_PERMISSIONS";
+      readonly message: string;
+    } {
+  const permissions = normalizeStaffPermissions(input.permissions);
+  if (permissions.length === 0) {
+    return {
+      ok: false,
+      code: "EMPTY_PERMISSIONS",
+      message: "Vai trò nội bộ phải có ít nhất một quyền.",
+    };
+  }
+  if (input.roleCode?.trim().toUpperCase() === "ADMIN") {
+    if (
+      !permissions.includes(STAFF_PERMISSION.USER_MANAGE) ||
+      !permissions.includes(STAFF_PERMISSION.ADMIN_VIEW)
+    ) {
+      return {
+        ok: false,
+        code: "ADMIN_REQUIRED_PERMISSIONS",
+        message:
+          "Vai trò Quản trị (ADMIN) luôn phải giữ tối thiểu quyền USER_MANAGE và ADMIN_VIEW.",
+      };
+    }
+  }
+  return { ok: true, permissions };
+}
 
 export interface ManagingAgencySummary {
   id: string;
@@ -201,7 +445,8 @@ export interface AdminUserRecord {
   phone: string | null;
   role: Role;
   roles?: Role[];
-  staffPermissions: StaffPermission[];
+  // shortcut: temporary union during Expand (#70-#73); narrow to StaffPermission in #74
+  staffPermissions: Array<StaffPermission | LegacyStaffPermission>;
   organizationUnitId: string | null;
   organizationUnit: OrganizationUnitSummary | null;
   verified: boolean;
@@ -224,7 +469,7 @@ export interface AdminUserQuery {
   page?: number;
   limit?: number;
   q?: string;
-  permission?: StaffPermission;
+  permission?: StaffPermission | LegacyStaffPermission;
   role?: Role;
   organizationUnitId?: string;
   isActive?: boolean;
@@ -240,7 +485,7 @@ export interface CreateAdminUserInput {
   phone?: string | null;
   password: string;
   organizationUnitId?: string | null;
-  staffPermissions?: StaffPermission[];
+  staffPermissions?: Array<StaffPermission | LegacyStaffPermission>;
   roles?: Role[];
   reason: string;
 }

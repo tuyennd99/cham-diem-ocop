@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { STAFF_PERMISSION, USER_ROLE } from '@ocop/shared';
+import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION, USER_ROLE } from '@ocop/shared';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import {
   FileSpreadsheet,

@@ -1,9 +1,14 @@
 import {
+  accessOf,
   enumValues,
   isEnumValue,
   parseEnum,
+  planStaffRolePermissions,
   PRODUCT_STATUS,
+  satisfiesAccess,
+  STAFF_PERMISSION,
   toWireContract,
+  USER_KIND,
   type AdminProductDetail,
 } from '@ocop/shared';
 
@@ -123,5 +128,46 @@ describe('@ocop/shared contract utilities (#75)', () => {
         createdBy: null,
       });
     expect(typeof checkMissingStatusEvents).toBe('function');
+  });
+
+  it('evaluates RBAC accessOf, satisfiesAccess, and planStaffRolePermissions (#70)', () => {
+    const chair = {
+      id: 'r-viewer',
+      code: 'VIEWER',
+      name: 'Chủ trì',
+      isSystem: true,
+      isActive: true,
+      permissions: [STAFF_PERMISSION.ADMIN_VIEW, STAFF_PERMISSION.PRODUCT_REVIEW],
+    };
+    const disabledJudge = {
+      id: 'r-judge',
+      code: 'JUDGE',
+      name: 'Giám khảo',
+      isSystem: true,
+      isActive: false,
+      permissions: [STAFF_PERMISSION.PRODUCT_SCORE],
+    };
+    const profile = accessOf({
+      kind: USER_KIND.STAFF,
+      roles: [chair, disabledJudge],
+    });
+    expect(profile.permissions).toEqual([
+      STAFF_PERMISSION.ADMIN_VIEW,
+      STAFF_PERMISSION.PRODUCT_REVIEW,
+    ]);
+    expect(profile.homePath).toBe('/admin/registrations');
+    expect(
+      satisfiesAccess(
+        { kind: USER_KIND.REGISTRANT, roles: [chair] },
+        { anyPermission: [STAFF_PERMISSION.ADMIN_VIEW] },
+      ),
+    ).toBe(false);
+    expect(
+      planStaffRolePermissions({
+        roleCode: 'ADMIN',
+        isSystem: true,
+        permissions: [STAFF_PERMISSION.ADMIN_VIEW],
+      }),
+    ).toMatchObject({ ok: false, code: 'ADMIN_REQUIRED_PERMISSIONS' });
   });
 });

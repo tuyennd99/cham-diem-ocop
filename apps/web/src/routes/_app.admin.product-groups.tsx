@@ -1,4 +1,4 @@
-import { STAFF_PERMISSION } from '@ocop/shared';
+import { LEGACY_STAFF_PERMISSION as STAFF_PERMISSION } from '@ocop/shared';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { ADMIN_CATALOG_TAB } from '../constants/consts';
 import { parseAdminCatalogSearch, toAdminLocalityApiQuery } from '../lib/admin-search';

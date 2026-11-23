@@ -1,4 +1,8 @@
-import type { OrganizationUnitSummary, Role, StaffPermission } from '@ocop/shared';
+import type {
+  OrganizationUnitSummary,
+  Role,
+  LegacyStaffPermission as StaffPermission,
+} from '@ocop/shared';
 
 export type AppRole = Role;
 

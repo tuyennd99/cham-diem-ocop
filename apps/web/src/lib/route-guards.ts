@@ -1,4 +1,4 @@
-import type { Role, StaffPermission } from '@ocop/shared';
+import type { Role, LegacyStaffPermission as StaffPermission } from '@ocop/shared';
 import { redirect } from '@tanstack/react-router';
 import type { RouterContext } from '../types/router-context';
 import { hasRoleAccess, hasStaffPermission } from './session-contract';

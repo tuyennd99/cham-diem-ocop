@@ -1,4 +1,8 @@
-import { STAFF_PERMISSION, type Role, type StaffPermission } from '@ocop/shared';
+import {
+  LEGACY_STAFF_PERMISSION as STAFF_PERMISSION,
+  type Role,
+  type LegacyStaffPermission as StaffPermission,
+} from '@ocop/shared';
 import type { UpdateAdminUserStaffAccessInput } from '../types/admin';
 import { hasStaffPermission } from './session-contract';
 

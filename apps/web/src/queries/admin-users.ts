@@ -148,7 +148,16 @@ export function useAdminUserMutations() {
             queryClient.setQueryData(queryKeys.me, user);
           } catch {
             const session = getSession();
-            if (session?.user.id === id) setSession({ ...session, user: result.data });
+            if (session?.user.id === id) {
+              setSession({
+                ...session,
+                user: {
+                  ...session.user,
+                  fullName: result.data.fullName,
+                  phone: result.data.phone,
+                },
+              });
+            }
           }
         })();
       }
