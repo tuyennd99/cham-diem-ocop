@@ -13,11 +13,19 @@ import { apiRequest, withTestApp } from './support/db-app';
 const currentPassword = 'CurrentPassword1!';
 const nextPassword = 'NewPassword2!';
 
-function expectPublicAuth(body: unknown, secrets: string[] = []) {
+function expectPublicAuth(body: unknown, secrets: string[] = [], parentKey = '') {
   if (body && typeof body === 'object') {
     for (const [key, value] of Object.entries(body)) {
-      expect(key).not.toMatch(/password|hash|credential|^(otp|code)$/i);
-      expectPublicAuth(value);
+      if (
+        !(
+          key === 'code' &&
+          (parentKey === 'roles' || parentKey === 'organizationUnit')
+        )
+      ) {
+        expect(key).not.toMatch(/password|hash|credential|^(otp|code)$/i);
+      }
+      const nextParent = Array.isArray(body) ? parentKey : key;
+      expectPublicAuth(value, [], nextParent);
     }
   }
   const serialized = JSON.stringify(body);
@@ -25,14 +33,24 @@ function expectPublicAuth(body: unknown, secrets: string[] = []) {
 }
 
 async function createUser(prisma: PrismaService, email: string, role: Role = Role.REGISTRANT) {
+  const roleId =
+    role === Role.ADMIN
+      ? 'role-admin'
+      : role === Role.JUDGE
+        ? 'role-judge'
+        : role === Role.VIEWER
+          ? 'role-viewer'
+          : null;
   return prisma.user.create({
     data: {
       email,
       password: await bcrypt.hash(currentPassword, 4),
       fullName: 'Auth test user',
+      kind: role === Role.REGISTRANT ? 'REGISTRANT' : 'STAFF',
       role,
       staffPermissions: role === Role.ADMIN ? ['MANAGE', 'VIEW'] : role === Role.JUDGE ? ['SCORE'] : [],
       verified: true,
+      ...(roleId ? { userRoles: { create: [{ roleId }] } } : {}),
     },
   });
 }
@@ -102,7 +120,7 @@ describe('Google identity login', () => {
       const request = { challengeToken: issued.challengeToken, credential: 'verified-credential', intent: 'login' };
       const response = await googlePost(baseUrl, '/auth/google', request);
       expect(response.status).toBe(200);
-      expect(response.body.data).toMatchObject({ kind: 'session', user: { id: user.id, role: Role.ADMIN, staffPermissions: user.staffPermissions } });
+      expect(response.body.data).toMatchObject({ kind: 'session', user: { id: user.id, kind: 'STAFF' } });
       expect((await me(baseUrl, response.body.data.accessToken)).status).toBe(200);
       expect(await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({
         id: user.id, email: user.email, password: user.password, fullName: user.fullName, phone: user.phone,
@@ -947,7 +965,8 @@ describe('Google registration and OTP linking', () => {
       expect(responses.map((response) => response.status).sort()).toEqual([200, 401]);
       const success = responses.find((response) => response.status === 200)!;
       expectPublicAuth(success.body, [code, currentPassword, session.user!.password!]);
-      expect(success.body.data).toMatchObject({ kind: 'session', user: { id: session.user!.id, role: Role.ADMIN, staffPermissions: ['MANAGE', 'VIEW'] } });
+      expect(success.body.data).toMatchObject({ kind: 'session', user: { id: session.user!.id, kind: 'STAFF' } });
+      expect(success.body.data.user.staffPermissions).toEqual(expect.arrayContaining(['ADMIN_VIEW', 'USER_MANAGE']));
       expect((await me(baseUrl, success.body.data.accessToken)).status).toBe(200);
       expect(await prisma.user.findUniqueOrThrow({ where: { id: session.user!.id } })).toMatchObject({
         googleSub: identity.sub, password: session.user!.password, fullName: session.user!.fullName, tokenVersion: session.user!.tokenVersion,

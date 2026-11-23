@@ -9,7 +9,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { StaffPermission } from '@prisma/client';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { ApiBearerAuth, ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { CurrentUser } from '../decorators/current-user.decorator';
@@ -38,7 +38,7 @@ import { requestMeta } from '../utils/request-meta';
 @ApiTags('Admin')
 @ApiBearerAuth()
 @ApiExtraModels(AdminUsersQueryDto)
-@Permissions(StaffPermission.MANAGE)
+@Permissions(STAFF_PERMISSION.USER_MANAGE)
 @Controller('admin')
 export class AdminUsersController {
   constructor(

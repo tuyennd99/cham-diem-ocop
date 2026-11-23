@@ -10,12 +10,8 @@ import {
 } from '@nestjs/common';
 import { unlink } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
-import {
-  AttachmentType,
-  Prisma,
-  ProductStatus,
-  StaffPermission,
-} from '@prisma/client';
+import { AttachmentType, Prisma, ProductStatus } from '@prisma/client';
+import { accessOf, STAFF_PERMISSION } from '@ocop/shared';
 import { PRODUCT_MUTATION_ACTOR_KIND } from '../constants/products';
 import { computePaginationSkip } from '../dtos/common.dto';
 import {
@@ -55,7 +51,6 @@ import {
   invalidatePublicCachePrefixes,
   readThroughPublicCache,
 } from '../utils/public-cache';
-import { effectiveStaffPermissions } from '../utils/staff-permissions';
 import { RedisService } from './redis.service';
 
 const publicStatuses = new Set<ProductStatus>([
@@ -407,8 +402,8 @@ export class ProductsService {
     attachmentId: string,
     principal: AuthenticatedPrincipal,
   ) {
-    const canManage = effectiveStaffPermissions(principal).includes(
-      StaffPermission.MANAGE,
+    const canManage = accessOf(principal).can(
+      STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
     );
     const file = await this.repository.findAdminAttachment(
       id,

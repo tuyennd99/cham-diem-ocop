@@ -593,9 +593,11 @@ describe('admin product mutations and registration snapshots', () => {
           email: `${draft.id}@example.invalid`,
           password: 'test-only',
           fullName: 'Second judge',
+          kind: 'STAFF',
           role: 'JUDGE',
           verified: true,
           staffPermissions: ['SCORE'],
+          userRoles: { create: [{ roleId: 'role-judge' }] },
         },
       });
       await prisma.evaluation.createMany({

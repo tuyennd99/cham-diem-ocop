@@ -45,9 +45,34 @@ describe('Public Redis caching & mutation invalidation (#63)', () => {
   const adminPrincipal: AuthenticatedPrincipal = {
     sub: 'admin-1',
     email: 'admin@example.com',
-    role: 'ADMIN',
-    roles: ['ADMIN'],
-    staffPermissions: ['VIEW', 'MANAGE'],
+    kind: 'STAFF',
+    roles: [
+      {
+        id: 'role-admin',
+        code: 'ADMIN',
+        name: 'Quản trị',
+        isSystem: true,
+        isActive: true,
+        permissions: [
+          'ADMIN_VIEW',
+          'PRODUCT_REVIEW',
+          'JUDGE_ASSIGN',
+          'RESULT_PUBLISH',
+          'PRODUCT_WRITE_ON_BEHALF',
+          'CATALOG_MANAGE',
+          'USER_MANAGE',
+        ],
+      },
+    ],
+    staffPermissions: [
+      'ADMIN_VIEW',
+      'PRODUCT_REVIEW',
+      'JUDGE_ASSIGN',
+      'RESULT_PUBLISH',
+      'PRODUCT_WRITE_ON_BEHALF',
+      'CATALOG_MANAGE',
+      'USER_MANAGE',
+    ],
     organizationUnitId: null,
     organizationUnit: null,
     tokenVersion: 0,
@@ -56,8 +81,7 @@ describe('Public Redis caching & mutation invalidation (#63)', () => {
   const ownerPrincipal: AccessTokenPayload = {
     sub: 'user-1',
     email: 'owner@example.com',
-    role: 'REGISTRANT',
-    roles: ['REGISTRANT'],
+    kind: 'REGISTRANT',
     tokenVersion: 0,
   };
 

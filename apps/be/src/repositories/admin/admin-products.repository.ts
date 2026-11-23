@@ -8,8 +8,6 @@ import {
   Prisma,
   ProductPublicationState,
   ProductStatus,
-  Role,
-  StaffPermission,
 } from '@prisma/client';
 import {
   PRODUCT_SORT_BY,
@@ -22,6 +20,7 @@ import {
   type ProductSortBy,
   type RegistrationSnapshot,
 } from '@ocop/shared';
+import { ACTIVE_JUDGE_WHERE } from '../../prisma/selects';
 import { PRODUCT_RESULT_HISTORY_ACTION } from '../../constants/products';
 import type { AdminProductQueryDto } from '../../dtos/admin-products.dto';
 import { type OrderByBuilder, resolveOrderBy } from '../../prisma/order-by';
@@ -303,10 +302,7 @@ export class AdminProductsRepository {
         const eligibleJudges = agencyIds.length
           ? await tx.user.findMany({
               where: {
-                role: { not: Role.REGISTRANT },
-                staffPermissions: { has: StaffPermission.SCORE },
-                isActive: true,
-                verified: true,
+                ...ACTIVE_JUDGE_WHERE,
                 organizationUnit: {
                   is: {
                     isActive: true,

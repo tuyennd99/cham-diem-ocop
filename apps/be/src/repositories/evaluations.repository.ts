@@ -10,9 +10,13 @@ import {
   EvaluationStatus,
   Prisma,
   ProductStatus,
-  Role,
-  StaffPermission,
 } from '@prisma/client';
+import {
+  ACTIVE_JUDGE_WHERE,
+  activeJudgeUserSql,
+  isActiveJudgeUser,
+  USER_ROLE_LINK_SELECT,
+} from '../prisma/selects';
 import {
   JUDGE_QUEUE_SORT_BY,
   SORT_DIRECTION,
@@ -145,12 +149,7 @@ export class EvaluationsRepository {
               judgeId,
               isActive: true,
               judge: {
-                is: {
-                  role: { not: Role.REGISTRANT },
-                  staffPermissions: { has: StaffPermission.SCORE },
-                  isActive: true,
-                  verified: true,
-                },
+                is: ACTIVE_JUDGE_WHERE,
               },
             },
           },
@@ -184,12 +183,7 @@ export class EvaluationsRepository {
               some: {
                 judgeId,
                 judge: {
-                  is: {
-                    role: { not: Role.REGISTRANT },
-                    staffPermissions: { has: StaffPermission.SCORE },
-                    isActive: true,
-                    verified: true,
-                  },
+                  is: ACTIVE_JUDGE_WHERE,
                 },
               },
             },
@@ -353,10 +347,7 @@ export class EvaluationsRepository {
                   WHERE pja."productId" = p."id"
                     AND pja."judgeId" = ${judgeId}
                     AND pja."isActive" = true
-                    AND ju."role" <> ${Role.REGISTRANT}::${databaseObject('Role')}
-                    AND ${StaffPermission.SCORE}::${databaseObject('StaffPermission')} = ANY(ju."staffPermissions")
-                    AND ju."isActive" = true
-                    AND ju."verified" = true
+                    AND ${activeJudgeUserSql('ju')}
                 )
               )
               OR (
@@ -379,10 +370,7 @@ export class EvaluationsRepository {
                   JOIN ${databaseObject('users')} ju ON ju."id" = ja."judgeId"
                   WHERE ja."categoryId" = p."categoryId"
                     AND ja."judgeId" = ${judgeId}
-                    AND ju."role" <> ${Role.REGISTRANT}::${databaseObject('Role')}
-                    AND ${StaffPermission.SCORE}::${databaseObject('StaffPermission')} = ANY(ju."staffPermissions")
-                    AND ju."isActive" = true
-                    AND ju."verified" = true
+                    AND ${activeJudgeUserSql('ju')}
                 )
               )
             )`,
@@ -642,10 +630,10 @@ export class EvaluationsRepository {
             isActive: true,
             judge: {
               select: {
-                role: true,
-                staffPermissions: true,
+                kind: true,
                 isActive: true,
                 verified: true,
+                userRoles: USER_ROLE_LINK_SELECT,
               },
             },
           },
@@ -667,11 +655,7 @@ export class EvaluationsRepository {
     const existingEval = product.evaluations[0];
     const totalPerProductCount = product._count.judgeAssignments;
     const perProductJudgeValid = Boolean(
-      perProduct?.isActive &&
-      perProduct.judge.role !== Role.REGISTRANT &&
-      perProduct.judge.staffPermissions.includes(StaffPermission.SCORE) &&
-      perProduct.judge.isActive &&
-      perProduct.judge.verified,
+      perProduct?.isActive && isActiveJudgeUser(perProduct.judge),
     );
     const hasExcludedEval = existingEval?.status === EvaluationStatus.EXCLUDED;
     const hasLegacyAssignment =
@@ -680,12 +664,7 @@ export class EvaluationsRepository {
             where: {
               judgeId_categoryId: { judgeId, categoryId: product.categoryId },
               judge: {
-                is: {
-                  role: { not: Role.REGISTRANT },
-                  staffPermissions: { has: StaffPermission.SCORE },
-                  isActive: true,
-                  verified: true,
-                },
+                is: ACTIVE_JUDGE_WHERE,
               },
             },
             select: { judgeId: true },
@@ -1129,10 +1108,10 @@ export class EvaluationsRepository {
           select: {
             id: true,
             fullName: true,
-            role: true,
-            staffPermissions: true,
+            kind: true,
             isActive: true,
             verified: true,
+            userRoles: USER_ROLE_LINK_SELECT,
             organizationUnit: {
               select: { id: true, code: true, name: true },
             },
@@ -1142,13 +1121,7 @@ export class EvaluationsRepository {
     });
 
     if (perProductAssignment) {
-      const judgeOk =
-        perProductAssignment.judge.role !== Role.REGISTRANT &&
-        perProductAssignment.judge.staffPermissions.includes(
-          StaffPermission.SCORE,
-        ) &&
-        perProductAssignment.judge.isActive &&
-        perProductAssignment.judge.verified;
+      const judgeOk = isActiveJudgeUser(perProductAssignment.judge);
 
       if (!perProductAssignment.isActive) {
         if (!allowReadCompletedOrExcluded) {
@@ -1200,12 +1173,7 @@ export class EvaluationsRepository {
       where: {
         judgeId_categoryId: { judgeId, categoryId: product.categoryId },
         judge: {
-          is: {
-            role: { not: Role.REGISTRANT },
-            staffPermissions: { has: StaffPermission.SCORE },
-            isActive: true,
-            verified: true,
-          },
+          is: ACTIVE_JUDGE_WHERE,
         },
       },
       include: {

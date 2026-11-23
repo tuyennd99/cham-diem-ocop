@@ -1,5 +1,5 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { StaffPermission } from '@prisma/client';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { ApiBearerAuth, ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import { Permissions } from '../decorators/permissions.decorator';
 import {
@@ -11,7 +11,7 @@ import { AdminService } from '../services/admin.service';
 @ApiTags('Admin reports')
 @ApiBearerAuth()
 @ApiExtraModels(AdminDashboardQueryDto, AdminReportQueryDto)
-@Permissions(StaffPermission.VIEW)
+@Permissions(STAFF_PERMISSION.ADMIN_VIEW)
 @Controller('admin/reports')
 export class AdminReportsController {
   constructor(private readonly admin: AdminService) {}

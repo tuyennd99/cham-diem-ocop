@@ -408,7 +408,7 @@ describe('H4 users', () => {
         phone: ' 0900000000 ',
         password: 'StaffPassword1!',
         organizationUnitId: f.unit.id,
-        staffPermissions: ['VIEW', 'SCORE'],
+        roleIds: ['role-viewer', 'role-judge'],
         reason: ' Staff onboarding ',
       };
       expect((await f.call('viewer', usersPath, 'POST', input)).status).toBe(
@@ -420,10 +420,9 @@ describe('H4 users', () => {
         email: 'newstaff@example.invalid',
         fullName: 'New staff',
         phone: '0900000000',
-        role: 'JUDGE',
+        kind: 'STAFF',
         verified: true,
         isActive: true,
-        staffPermissions: ['VIEW', 'SCORE'],
         organizationUnitId: f.unit.id,
         organizationUnit: {
           id: f.unit.id,
@@ -431,12 +430,16 @@ describe('H4 users', () => {
           name: f.unit.name,
         },
       });
+      expect(created.body.data.staffPermissions).toEqual(
+        expect.arrayContaining(['ADMIN_VIEW', 'PRODUCT_REVIEW', 'PRODUCT_SCORE']),
+      );
       expectNoSecrets(created.body);
       const user = await prisma.user.findUniqueOrThrow({
         where: { id: created.body.data.id },
       });
       expect(user.verified).toBe(true);
       expect(user.isActive).toBe(true);
+      expect(user.kind).toBe('STAFF');
       expect(await bcryptCompare(input.password, user.password ?? '')).toBe(true);
       const audit = await prisma.auditLog.findFirstOrThrow({
         where: { entityId: user.id },
@@ -452,14 +455,16 @@ describe('H4 users', () => {
       const managerOnly = await f.call('manager', usersPath, 'POST', {
         ...input,
         email: 'manager-only@example.invalid',
-        staffPermissions: ['MANAGE'],
+        roleIds: ['role-admin'],
       });
       expect(managerOnly.status).toBe(201);
-      expect(managerOnly.body.data).toMatchObject({
-        role: 'ADMIN',
-        staffPermissions: ['MANAGE', 'VIEW'],
-      });
-      expect(managerOnly.body.data.staffPermissions).not.toContain('SCORE');
+      expect(managerOnly.body.data.kind).toBe('STAFF');
+      expect(managerOnly.body.data.staffPermissions).toEqual(
+        expect.arrayContaining(['USER_MANAGE', 'ADMIN_VIEW']),
+      );
+      expect(managerOnly.body.data.staffPermissions).not.toContain(
+        'PRODUCT_SCORE',
+      );
 
       const inactiveUnit = await prisma.organizationUnit.create({
         data: {
@@ -469,8 +474,8 @@ describe('H4 users', () => {
         },
       });
       for (const invalid of [
-        { staffPermissions: [] },
-        { staffPermissions: ['UNKNOWN'] },
+        { roleIds: [] },
+        { roleIds: ['UNKNOWN'] },
         { organizationUnitId: null },
         { organizationUnitId: inactiveUnit.id },
         { organizationUnitId: 'missing-unit' },
@@ -514,10 +519,12 @@ describe('H4 users', () => {
           email: 'manager-only@example.invalid',
           password: 'unused',
           fullName: 'Manager only',
+          kind: 'STAFF',
           role: 'ADMIN',
           staffPermissions: ['MANAGE'],
           verified: true,
           organizationUnitId: f.unit.id,
+          userRoles: { create: [{ roleId: 'role-admin' }] },
         },
       });
       const staleRegistrant = await prisma.user.create({
@@ -525,6 +532,7 @@ describe('H4 users', () => {
           email: 'stale-permissions@example.invalid',
           password: 'unused',
           fullName: 'Stale permission registrant',
+          kind: 'REGISTRANT',
           role: 'REGISTRANT',
           staffPermissions: ['VIEW', 'MANAGE'],
           verified: true,
@@ -533,11 +541,11 @@ describe('H4 users', () => {
       });
       const view = await f.call(
         'manager',
-        usersPath + '?permission=VIEW&kind=STAFF&limit=2&page=1',
+        usersPath + '?permission=ADMIN_VIEW&kind=STAFF&limit=2&page=1',
       );
       const viewSecondPage = await f.call(
         'manager',
-        usersPath + '?permission=VIEW&kind=STAFF&limit=2&page=2',
+        usersPath + '?permission=ADMIN_VIEW&kind=STAFF&limit=2&page=2',
       );
       expect(view.status).toBe(200);
       expect(viewSecondPage.status).toBe(200);
@@ -551,7 +559,7 @@ describe('H4 users', () => {
       expect(viewIds).not.toContain(f.scorer.id);
       expect(view.body.meta).toMatchObject({ page: 1, limit: 2, total: 3 });
 
-      for (const permission of ['VIEW', 'MANAGE']) {
+      for (const permission of ['ADMIN_VIEW', 'USER_MANAGE']) {
         const filtered = await f.call(
           'manager',
           usersPath + `?permission=${permission}&limit=100`,
@@ -562,12 +570,19 @@ describe('H4 users', () => {
         ).not.toContain(staleRegistrant.id);
       }
 
+      const byRoleId = await f.call(
+        'manager',
+        usersPath + '?roleId=role-judge&limit=100',
+      );
+      expect(byRoleId.status).toBe(200);
+      expect(byRoleId.body.data.map((u: any) => u.id)).toEqual([f.scorer.id]);
+
       const registrants = await f.call(
         'manager',
         usersPath + '?kind=REGISTRANT&isActive=true&verified=true&q=Test%20user',
       );
       expect(registrants.status).toBe(200);
-      expect(registrants.body.data.map((user: any) => user.role)).toEqual([
+      expect(registrants.body.data.map((user: any) => user.kind)).toEqual([
         'REGISTRANT',
         'REGISTRANT',
       ]);
@@ -579,8 +594,8 @@ describe('H4 users', () => {
       expect(detail.status).toBe(200);
       expect(detail.body.data).toMatchObject({
         id: f.scorer.id,
-        role: 'JUDGE',
-        staffPermissions: ['SCORE'],
+        kind: 'STAFF',
+        staffPermissions: ['PRODUCT_SCORE'],
       });
       expectNoSecrets(detail.body);
       expect((await f.call('manager', usersPath + '/missing')).status).toBe(
@@ -720,9 +735,9 @@ describe('H4 users', () => {
       expect(status.status).toBe(200);
       expect(status.body.data).toMatchObject({
         isActive: false,
-        role: 'VIEWER',
-        staffPermissions: ['VIEW'],
+        kind: 'STAFF',
       });
+      expect(status.body.data.staffPermissions).toContain('ADMIN_VIEW');
       expect(
         await prisma.user.findUniqueOrThrow({ where: { id: f.viewer.id } }),
       ).toMatchObject({ tokenVersion: 1 });
@@ -740,8 +755,8 @@ describe('H4 users', () => {
       ).toMatchObject({
         actorId: f.manager.id,
         reason: 'Account closed',
-        beforeData: { isActive: true, staffPermissions: ['VIEW'] },
-        afterData: { isActive: false, staffPermissions: ['VIEW'] },
+        beforeData: { isActive: true },
+        afterData: { isActive: false },
       });
       const noOp = await f.call(
         'manager',
@@ -764,10 +779,12 @@ describe('H4 users', () => {
           email: 'manager-only@example.invalid',
           password: 'unused',
           fullName: 'Manager only',
+          kind: 'STAFF',
           role: 'ADMIN',
           staffPermissions: ['MANAGE'],
           verified: true,
           organizationUnitId: f.unit.id,
+          userRoles: { create: [{ roleId: 'role-admin' }] },
         },
       });
       const result = await f.call(
@@ -775,7 +792,7 @@ describe('H4 users', () => {
         usersPath + '/' + managerOnly.id + '/staff-access',
         'PUT',
         {
-          staffPermissions: ['MANAGE'],
+          roleIds: ['role-admin'],
           organizationUnitId: f.unit.id,
           isActive: true,
           reason: 'No access change',
@@ -784,7 +801,7 @@ describe('H4 users', () => {
       expect(result.status).toBe(200);
       expect(
         await prisma.user.findUniqueOrThrow({ where: { id: managerOnly.id } }),
-      ).toMatchObject({ tokenVersion: 0, staffPermissions: ['MANAGE'] });
+      ).toMatchObject({ tokenVersion: 0 });
       expect(await prisma.auditLog.count({ where: { entityId: managerOnly.id } })).toBe(0);
     });
   });
@@ -801,18 +818,20 @@ describe('H4 users', () => {
       expect(locked.status).toBe(200);
 
       const inactiveAccess = await f.call('manager', accessPath, 'PUT', {
-        staffPermissions: ['VIEW', 'SCORE'],
+        roleIds: ['role-viewer', 'role-judge'],
         organizationUnitId: f.unit.id,
         reason: 'Change access while locked',
       });
       expect(inactiveAccess.status).toBe(200);
       expect(inactiveAccess.body.data).toMatchObject({
         isActive: false,
-        staffPermissions: ['VIEW', 'SCORE'],
       });
+      expect(inactiveAccess.body.data.staffPermissions).toEqual(
+        expect.arrayContaining(['ADMIN_VIEW', 'PRODUCT_SCORE']),
+      );
       expect(
         await prisma.user.findUniqueOrThrow({ where: { id: f.viewer.id } }),
-      ).toMatchObject({ isActive: false, staffPermissions: ['VIEW', 'SCORE'] });
+      ).toMatchObject({ isActive: false });
 
       const active = await f.call('manager', statusPath, 'PUT', {
         isActive: true,
@@ -820,18 +839,20 @@ describe('H4 users', () => {
       });
       expect(active.status).toBe(200);
       const activeAccess = await f.call('manager', accessPath, 'PUT', {
-        staffPermissions: ['VIEW'],
+        roleIds: ['role-viewer'],
         organizationUnitId: f.unit.id,
         reason: 'Change access while active',
       });
       expect(activeAccess.status).toBe(200);
       expect(activeAccess.body.data).toMatchObject({
         isActive: true,
-        staffPermissions: ['VIEW'],
       });
+      expect(activeAccess.body.data.staffPermissions).not.toContain(
+        'PRODUCT_SCORE',
+      );
       expect(
         await prisma.user.findUniqueOrThrow({ where: { id: f.viewer.id } }),
-      ).toMatchObject({ isActive: true, staffPermissions: ['VIEW'] });
+      ).toMatchObject({ isActive: true });
     });
   });
 
@@ -848,7 +869,7 @@ describe('H4 users', () => {
           usersPath + '/' + f.viewer.id + '/staff-access',
           'PUT',
           {
-            staffPermissions: ['VIEW', 'SCORE'],
+            roleIds: ['role-viewer', 'role-judge'],
             organizationUnitId: f.unit.id,
             isActive: true,
             reason: 'Add scoring access',
@@ -856,13 +877,14 @@ describe('H4 users', () => {
         ),
       ]);
       expect([status.status, access.status]).toEqual([200, 200]);
-      expect(
-        await prisma.user.findUniqueOrThrow({ where: { id: f.viewer.id } }),
-      ).toMatchObject({
-        staffPermissions: ['VIEW', 'SCORE'],
-        role: 'JUDGE',
-        tokenVersion: 2,
+      const updatedUser = await prisma.user.findUniqueOrThrow({
+        where: { id: f.viewer.id },
+        include: { userRoles: true },
       });
+      expect(updatedUser.tokenVersion).toBe(2);
+      expect(updatedUser.userRoles.map((ur) => ur.roleId)).toEqual(
+        expect.arrayContaining(['role-viewer', 'role-judge']),
+      );
       expect(
         await prisma.auditLog.count({ where: { entityId: f.viewer.id } }),
       ).toBe(2);
@@ -898,7 +920,7 @@ describe('H4 users', () => {
             usersPath + '/' + f.viewer.id + '/staff-access',
             'PUT',
             {
-              staffPermissions: ['VIEW'],
+              roleIds: ['role-viewer'],
               organizationUnitId: f.unit.id,
               isActive: true,
               reason: '   ',
@@ -930,7 +952,7 @@ describe('H4 users', () => {
         usersPath + '/' + f.manager.id + '/staff-access',
         'PUT',
         {
-          staffPermissions: ['VIEW'],
+          roleIds: ['role-viewer'],
           organizationUnitId: f.unit.id,
           isActive: true,
           reason: 'Remove MANAGE from final manager',
@@ -971,7 +993,7 @@ describe('H4 users', () => {
         usersPath + '/' + f.scorer.id + '/staff-access',
         'PUT',
         {
-          staffPermissions: ['VIEW'],
+          roleIds: ['role-viewer'],
           organizationUnitId: f.unit.id,
           isActive: true,
           reason: 'Remove SCORE while open product exists',
@@ -985,7 +1007,6 @@ describe('H4 users', () => {
         await prisma.user.findUniqueOrThrow({ where: { id: f.scorer.id } }),
       ).toMatchObject({
         isActive: true,
-        staffPermissions: ['SCORE'],
         tokenVersion: 0,
       });
       expect(
@@ -1000,7 +1021,7 @@ describe('H4 users', () => {
       ).toBe(1);
       expect(await prisma.auditLog.count()).toBe(0);
 
-      // USR-04: Once open products are completed, changing permissions to VIEW revokes old token and removes SCORE assignments
+      // USR-04: Once open products are completed, changing roles to VIEWER revokes old token and removes SCORE assignments
       await prisma.product.update({
         where: { id: openProduct.id },
         data: { status: 'COMPLETED' },
@@ -1010,18 +1031,22 @@ describe('H4 users', () => {
         usersPath + '/' + f.scorer.id + '/staff-access',
         'PUT',
         {
-          staffPermissions: ['VIEW'],
+          roleIds: ['role-viewer'],
           organizationUnitId: f.unit.id,
           isActive: true,
           reason: 'Chuyển sang cán bộ chỉ xem sau khi hoàn tất chấm',
         },
       );
       expect(validAccessChange.status).toBe(200);
+      expect(validAccessChange.body.data.staffPermissions).toEqual(
+        expect.arrayContaining(['ADMIN_VIEW', 'PRODUCT_REVIEW']),
+      );
+      expect(validAccessChange.body.data.staffPermissions).not.toContain(
+        'PRODUCT_SCORE',
+      );
       expect(
         await prisma.user.findUniqueOrThrow({ where: { id: f.scorer.id } }),
       ).toMatchObject({
-        role: 'VIEWER',
-        staffPermissions: ['VIEW'],
         tokenVersion: 1,
       });
       expect(
@@ -1189,6 +1214,7 @@ describe('H4 users', () => {
             email: 'sort-user-b@example.invalid',
             password: 'unused',
             fullName: 'Tie Name',
+            kind: 'STAFF',
             role: 'VIEWER',
             staffPermissions: ['VIEW'],
             verified: true,
@@ -1199,6 +1225,7 @@ describe('H4 users', () => {
             email: 'sort-user-a@example.invalid',
             password: 'unused',
             fullName: 'Tie Name',
+            kind: 'STAFF',
             role: 'VIEWER',
             staffPermissions: ['VIEW'],
             verified: true,

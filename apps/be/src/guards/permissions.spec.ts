@@ -1,6 +1,10 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Role } from '@prisma/client';
+import {
+  STAFF_PERMISSION,
+  USER_KIND,
+  type StaffRoleSummary,
+} from '@ocop/shared';
 import { AuthRepository } from '../repositories/auth.repository';
 import { AccountGuard } from './account.guard';
 import { RoleGuard } from './role.guard';
@@ -11,120 +15,184 @@ const context = (user: object) => ({
   switchToHttp: () => ({ getRequest: () => ({ user }) }),
 });
 
-describe('database staff permissions', () => {
-  const reflector = (permission: string) =>
+const role = (
+  code: string,
+  permissions: StaffRoleSummary['permissions'],
+  isActive = true,
+): StaffRoleSummary => ({
+  id: `role-${code.toLowerCase()}`,
+  code,
+  name: code,
+  isSystem: code === 'ADMIN' || code === 'VIEWER' || code === 'JUDGE',
+  isActive,
+  permissions,
+});
+
+describe('database staff permissions & RBAC guards (#72)', () => {
+  const reflectorFor = (opts: {
+    userKinds?: string[];
+    permissions?: string[];
+    permissionsAny?: string[];
+  }) =>
     ({
-      getAllAndOverride: (key: string) =>
-        key === 'permissions' ? [permission] : undefined,
+      getAllAndOverride: (key: string) => {
+        if (key === 'userKinds') return opts.userKinds;
+        if (key === 'permissions') return opts.permissions;
+        if (key === 'permissionsAny') return opts.permissionsAny;
+        return undefined;
+      },
     }) as unknown as Reflector;
 
-  it('allows MANAGE to VIEW but does not let MANAGE SCORE', () => {
-    const user = { role: Role.ADMIN, staffPermissions: ['MANAGE'] };
+  it('enforces granular StaffPermission from active roles and never grants PRODUCT_SCORE implicitly', () => {
+    const adminUser = {
+      kind: USER_KIND.STAFF,
+      roles: [
+        role('ADMIN', [
+          STAFF_PERMISSION.ADMIN_VIEW,
+          STAFF_PERMISSION.USER_MANAGE,
+          STAFF_PERMISSION.PRODUCT_REVIEW,
+        ]),
+        role('DISABLED_SCORER', [STAFF_PERMISSION.PRODUCT_SCORE], false),
+      ],
+    };
     expect(
-      new RoleGuard(reflector('VIEW')).canActivate(context(user) as never),
+      new RoleGuard(
+        reflectorFor({ permissions: [STAFF_PERMISSION.ADMIN_VIEW] }),
+      ).canActivate(context(adminUser) as never),
     ).toBe(true);
     expect(() =>
-      new RoleGuard(reflector('SCORE')).canActivate(context(user) as never),
+      new RoleGuard(
+        reflectorFor({ permissions: [STAFF_PERMISSION.PRODUCT_SCORE] }),
+      ).canActivate(context(adminUser) as never),
+    ).toThrow(ForbiddenException);
+    expect(() =>
+      new RoleGuard(
+        reflectorFor({ permissions: [STAFF_PERMISSION.RESULT_PUBLISH] }),
+      ).canActivate(context(adminUser) as never),
     ).toThrow(ForbiddenException);
   });
 
-  it('does not infer permissions from a legacy role or permit registrant staff privileges', () => {
-    for (const user of [
-      { role: Role.ADMIN, staffPermissions: [] },
-      { role: Role.REGISTRANT, staffPermissions: ['MANAGE', 'SCORE'] },
-    ]) {
+  it('strictly isolates REGISTRANT from staff permissions and blocks STAFF on REGISTRANT routes', () => {
+    const poisonedRegistrant = {
+      kind: USER_KIND.REGISTRANT,
+      roles: [
+        role('ADMIN', [
+          STAFF_PERMISSION.USER_MANAGE,
+          STAFF_PERMISSION.ADMIN_VIEW,
+        ]),
+      ],
+      staffPermissions: [
+        STAFF_PERMISSION.USER_MANAGE,
+        STAFF_PERMISSION.ADMIN_VIEW,
+      ],
+    };
+    expect(() =>
+      new RoleGuard(
+        reflectorFor({ permissions: [STAFF_PERMISSION.ADMIN_VIEW] }),
+      ).canActivate(context(poisonedRegistrant) as never),
+    ).toThrow(ForbiddenException);
+    expect(() =>
+      new RoleGuard(
+        reflectorFor({
+          permissionsAny: [
+            STAFF_PERMISSION.ADMIN_VIEW,
+            STAFF_PERMISSION.PRODUCT_SCORE,
+          ],
+        }),
+      ).canActivate(context(poisonedRegistrant) as never),
+    ).toThrow(ForbiddenException);
+    expect(
+      new RoleGuard(
+        reflectorFor({ userKinds: [USER_KIND.REGISTRANT] }),
+      ).canActivate(context(poisonedRegistrant) as never),
+    ).toBe(true);
+
+    const staffUsers = [
+      {
+        kind: USER_KIND.STAFF,
+        roles: [
+          role('ADMIN', [
+            STAFF_PERMISSION.USER_MANAGE,
+            STAFF_PERMISSION.ADMIN_VIEW,
+          ]),
+        ],
+      },
+      {
+        kind: USER_KIND.STAFF,
+        roles: [
+          role('VIEWER', [
+            STAFF_PERMISSION.ADMIN_VIEW,
+            STAFF_PERMISSION.PRODUCT_REVIEW,
+          ]),
+        ],
+      },
+      {
+        kind: USER_KIND.STAFF,
+        roles: [role('JUDGE', [STAFF_PERMISSION.PRODUCT_SCORE])],
+      },
+    ];
+    for (const staffUser of staffUsers) {
       expect(() =>
-        new RoleGuard(reflector('MANAGE')).canActivate(context(user) as never),
+        new RoleGuard(
+          reflectorFor({ userKinds: [USER_KIND.REGISTRANT] }),
+        ).canActivate(context(staffUser) as never),
       ).toThrow(ForbiddenException);
     }
   });
 
-  it('allows combined permissions and allows ADMIN or multi-role REGISTRANT+VIEWER on REGISTRANT routes while blocking JUDGE', () => {
-    for (const staffPermissions of [
-      ['MANAGE', 'SCORE'],
-      ['VIEW', 'SCORE'],
-    ]) {
-      const user = { role: Role.ADMIN, staffPermissions };
-      expect(
-        new RoleGuard(reflector('VIEW')).canActivate(context(user) as never),
-      ).toBe(true);
-      expect(
-        new RoleGuard(reflector('SCORE')).canActivate(context(user) as never),
-      ).toBe(true);
-    }
-    const registrantOnly = {
-      getAllAndOverride: (key: string) =>
-        key === 'roles' ? [Role.REGISTRANT] : undefined,
-    } as unknown as Reflector;
-    expect(() =>
-      new RoleGuard(registrantOnly).canActivate(
-        context({
-          role: Role.ADMIN,
-          staffPermissions: ['MANAGE', 'SCORE'],
-        }) as never,
-      ),
-    ).toThrow(ForbiddenException);
+  it('supports combined active roles and permissionsAny checks', () => {
+    const chairJudge = {
+      kind: USER_KIND.STAFF,
+      roles: [
+        role('VIEWER', [
+          STAFF_PERMISSION.ADMIN_VIEW,
+          STAFF_PERMISSION.PRODUCT_REVIEW,
+        ]),
+        role('CUSTOM_SCORER', [STAFF_PERMISSION.PRODUCT_SCORE]),
+      ],
+    };
     expect(
-      new RoleGuard(registrantOnly).canActivate(
-        context({
-          role: Role.ADMIN,
-          roles: [Role.REGISTRANT, Role.ADMIN],
-          staffPermissions: ['MANAGE'],
-        }) as never,
-      ),
+      new RoleGuard(
+        reflectorFor({ permissions: [STAFF_PERMISSION.PRODUCT_REVIEW] }),
+      ).canActivate(context(chairJudge) as never),
     ).toBe(true);
     expect(
-      new RoleGuard(registrantOnly).canActivate(
-        context({
-          role: Role.VIEWER,
-          roles: [Role.REGISTRANT, Role.VIEWER],
-          staffPermissions: ['VIEW'],
-        }) as never,
-      ),
+      new RoleGuard(
+        reflectorFor({ permissions: [STAFF_PERMISSION.PRODUCT_SCORE] }),
+      ).canActivate(context(chairJudge) as never),
     ).toBe(true);
-    expect(() =>
-      new RoleGuard(registrantOnly).canActivate(
-        context({
-          role: Role.VIEWER,
-          roles: [Role.VIEWER],
-          staffPermissions: ['VIEW'],
-        }) as never,
-      ),
-    ).toThrow(ForbiddenException);
-    expect(() =>
-      new RoleGuard(registrantOnly).canActivate(
-        context({
-          role: Role.JUDGE,
-          roles: [Role.JUDGE],
-          staffPermissions: ['SCORE'],
-        }) as never,
-      ),
-    ).toThrow(ForbiddenException);
     expect(
-      new RoleGuard(registrantOnly).canActivate(
-        context({ role: Role.REGISTRANT, staffPermissions: [] }) as never,
-      ),
+      new RoleGuard(
+        reflectorFor({
+          permissionsAny: [
+            STAFF_PERMISSION.ADMIN_VIEW,
+            STAFF_PERMISSION.PRODUCT_SCORE,
+          ],
+        }),
+      ).canActivate(context(chairJudge) as never),
     ).toBe(true);
   });
 
-  it('replaces token permissions and unit with current DB values', async () => {
+  it('replaces token roles/permissions and unit with current DB values in AccountGuard', async () => {
     const token = {
       sub: 'u',
-      role: Role.ADMIN,
+      kind: USER_KIND.STAFF,
       email: 'old',
       tokenVersion: 3,
-      staffPermissions: ['MANAGE'],
+      roles: [role('ADMIN', [STAFF_PERMISSION.USER_MANAGE])],
+      staffPermissions: [STAFF_PERMISSION.USER_MANAGE],
       organizationUnitId: 'old',
     };
+    const dbRoles = [role('CUSTOM_JUDGE', [STAFF_PERMISSION.PRODUCT_SCORE])];
     const repository = {
       findUserById: jest.fn().mockResolvedValue({
-        role: Role.JUDGE,
-        roles: [Role.JUDGE],
+        kind: USER_KIND.STAFF,
+        roles: dbRoles,
         email: 'current',
         verified: true,
         isActive: true,
         tokenVersion: 3,
-        staffPermissions: ['SCORE'],
+        staffPermissions: [STAFF_PERMISSION.PRODUCT_SCORE],
         organizationUnitId: 'unit',
         organizationUnit: { id: 'unit', code: 'U', name: 'Unit' },
       }),
@@ -133,9 +201,10 @@ describe('database staff permissions', () => {
       context(token) as never,
     );
     expect(token).toMatchObject({
-      role: Role.JUDGE,
+      kind: USER_KIND.STAFF,
       email: 'current',
-      staffPermissions: ['SCORE'],
+      roles: dbRoles,
+      staffPermissions: [STAFF_PERMISSION.PRODUCT_SCORE],
       organizationUnitId: 'unit',
     });
   });

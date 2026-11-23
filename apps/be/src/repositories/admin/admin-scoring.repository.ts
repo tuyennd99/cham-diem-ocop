@@ -4,8 +4,6 @@ import {
   Prisma,
   ProductPublicationState,
   ProductStatus,
-  Role,
-  StaffPermission,
 } from '@prisma/client';
 import {
   ADMIN_CRITERIA_SET_SORT_BY,
@@ -24,6 +22,7 @@ import type {
   AdminEvaluationsQueryDto,
 } from '../../dtos/admin-scoring.dto';
 import { type OrderByBuilder, resolveOrderBy } from '../../prisma/order-by';
+import { ACTIVE_JUDGE_WHERE } from '../../prisma/selects';
 import { PrismaService } from '../../prisma/prisma.service';
 import { databaseObject } from '../../prisma/sql';
 import {
@@ -137,12 +136,7 @@ export class AdminScoringRepository {
                       some: {
                         judgeId: access.scorerUserId,
                         judge: {
-                          is: {
-                            role: { not: Role.REGISTRANT },
-                            staffPermissions: { has: StaffPermission.SCORE },
-                            isActive: true,
-                            verified: true,
-                          },
+                          is: ACTIVE_JUDGE_WHERE,
                         },
                       },
                     },
@@ -285,12 +279,7 @@ export class AdminScoringRepository {
                         some: {
                           judgeId: access.scorerUserId,
                           judge: {
-                            is: {
-                              role: { not: Role.REGISTRANT },
-                              staffPermissions: { has: StaffPermission.SCORE },
-                              isActive: true,
-                              verified: true,
-                            },
+                            is: ACTIVE_JUDGE_WHERE,
                           },
                         },
                       },

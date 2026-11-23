@@ -92,7 +92,7 @@ describe('built API OpenAPI document', () => {
         properties: Record<string, unknown>;
         required?: string[];
       };
-      expect(usersCreate.properties).toHaveProperty('staffPermissions');
+      expect(usersCreate.properties).toHaveProperty('roleIds');
       expect(usersCreate.properties).toHaveProperty('organizationUnitId');
       expect(usersCreate.properties).toHaveProperty('reason');
       expect(usersCreate.properties).not.toHaveProperty('role');
@@ -102,7 +102,7 @@ describe('built API OpenAPI document', () => {
           'fullName',
           'password',
           'organizationUnitId',
-          'staffPermissions',
+          'roleIds',
           'reason',
         ]),
       );

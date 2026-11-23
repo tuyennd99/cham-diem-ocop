@@ -10,17 +10,17 @@ import {
   Put,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Role } from '@prisma/client';
+import { USER_KIND } from '@ocop/shared';
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { ResponseMessage } from '../decorators/response-message.decorator';
-import { Roles } from '../decorators/roles.decorator';
+import { UserKinds } from '../decorators/user-kind.decorator';
 import { RegistrationUnitWriteDto } from '../dtos/products.dto';
 import { ProductsService } from '../services/products.service';
 import type { AccessTokenPayload } from '../types/auth';
 
 @ApiTags('My registration units')
 @ApiBearerAuth()
-@Roles(Role.REGISTRANT)
+@UserKinds(USER_KIND.REGISTRANT)
 @Controller('my/registration-units')
 export class MyRegistrationUnitsController {
   constructor(private readonly service: ProductsService) {}

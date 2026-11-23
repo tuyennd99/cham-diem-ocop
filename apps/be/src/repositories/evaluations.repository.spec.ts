@@ -7,6 +7,7 @@ import { JudgeQueueQueryDto } from '../dtos/evaluations.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { openStoredFile } from '../utils/private-storage';
 import { EvaluationsRepository } from './evaluations.repository';
+import { ACTIVE_JUDGE_WHERE } from '../prisma/selects';
 import { recomputeProductResult } from '../utils/evaluation-result';
 
 describe('EvaluationsRepository.getEvaluation', () => {
@@ -435,12 +436,7 @@ describe('EvaluationsRepository.getEvaluation', () => {
       where: {
         categoryId: 'category-1',
         judge: {
-          is: {
-            role: { not: 'REGISTRANT' },
-            staffPermissions: { has: 'SCORE' },
-            isActive: true,
-            verified: true,
-          },
+          is: ACTIVE_JUDGE_WHERE,
         },
       },
       select: { judgeId: true, criterionIds: true },

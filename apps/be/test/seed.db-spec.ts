@@ -151,6 +151,7 @@ async function createEvaluation(prisma: PrismaService, categoryId: string) {
         email: `seed-registrant-${suffix}@example.invalid`,
         password: 'unused',
         fullName: 'Seed test registrant',
+        kind: 'REGISTRANT',
         role: Role.REGISTRANT,
       },
     }),
@@ -159,7 +160,9 @@ async function createEvaluation(prisma: PrismaService, categoryId: string) {
         email: `seed-judge-${suffix}@example.invalid`,
         password: 'unused',
         fullName: 'Seed test judge',
+        kind: 'STAFF',
         role: Role.JUDGE,
+        userRoles: { create: [{ roleId: 'role-judge' }] },
       },
     }),
   ]);

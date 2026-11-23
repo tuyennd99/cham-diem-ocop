@@ -6,11 +6,8 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import {
-  EvaluationStatus,
-  ProductStatus,
-  StaffPermission,
-} from '@prisma/client';
+import { EvaluationStatus, ProductStatus } from '@prisma/client';
+import { accessOf, STAFF_PERMISSION } from '@ocop/shared';
 import {
   CreateJudgeDto,
   ReplaceAssignmentsDto,
@@ -54,7 +51,6 @@ import {
   CACHE_PREFIXES,
   invalidatePublicCachePrefixes,
 } from '../utils/public-cache';
-import { effectiveStaffPermissions } from '../utils/staff-permissions';
 import { RedisService } from './redis.service';
 
 @Injectable()
@@ -408,8 +404,8 @@ export class AdminService {
     principal: AuthenticatedPrincipal,
     meta: AdminRequestMeta,
   ) {
-    const canManage = effectiveStaffPermissions(principal).includes(
-      StaffPermission.MANAGE,
+    const canManage = accessOf(principal).can(
+      STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
     );
     const product = await this.repository.approveProduct(
       id,
@@ -435,8 +431,8 @@ export class AdminService {
     if (!input.reason.trim()) {
       throw new BadRequestException('Vui lòng nhập lý do trả lại hồ sơ');
     }
-    const canManage = effectiveStaffPermissions(principal).includes(
-      StaffPermission.MANAGE,
+    const canManage = accessOf(principal).can(
+      STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
     );
     const product = await this.repository.returnProduct(
       id,
@@ -459,8 +455,8 @@ export class AdminService {
     principal: AuthenticatedPrincipal,
     meta: AdminRequestMeta,
   ) {
-    const canManage = effectiveStaffPermissions(principal).includes(
-      StaffPermission.MANAGE,
+    const canManage = accessOf(principal).can(
+      STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
     );
     const product = await this.repository.publishProductResults(
       id,
@@ -486,8 +482,8 @@ export class AdminService {
     if (!input.reason.trim()) {
       throw new BadRequestException('Vui lòng nhập lý do mở lại hồ sơ');
     }
-    const canManage = effectiveStaffPermissions(principal).includes(
-      StaffPermission.MANAGE,
+    const canManage = accessOf(principal).can(
+      STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
     );
     const product = await this.repository.reopenProduct(
       id,
@@ -510,8 +506,8 @@ export class AdminService {
     principal: AuthenticatedPrincipal,
     meta: AdminRequestMeta,
   ) {
-    const canManage = effectiveStaffPermissions(principal).includes(
-      StaffPermission.MANAGE,
+    const canManage = accessOf(principal).can(
+      STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
     );
     const result = await this.repository.addProductJudgeAssignment(
       id,
@@ -540,8 +536,8 @@ export class AdminService {
     principal: AuthenticatedPrincipal,
     meta: AdminRequestMeta,
   ) {
-    const canManage = effectiveStaffPermissions(principal).includes(
-      StaffPermission.MANAGE,
+    const canManage = accessOf(principal).can(
+      STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
     );
     const product = await this.repository.removeProductJudgeAssignment(
       id,
@@ -566,8 +562,8 @@ export class AdminService {
     principal: AuthenticatedPrincipal,
     meta: AdminRequestMeta,
   ) {
-    const canManage = effectiveStaffPermissions(principal).includes(
-      StaffPermission.MANAGE,
+    const canManage = accessOf(principal).can(
+      STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
     );
     const product = await this.repository.reopenEvaluation(
       id,
@@ -662,9 +658,9 @@ export class AdminService {
     productId: string,
     principal: AuthenticatedPrincipal,
   ) {
-    const perms = effectiveStaffPermissions(principal);
-    const canManage = perms.includes(StaffPermission.MANAGE);
-    const canView = perms.includes(StaffPermission.VIEW);
+    const access = accessOf(principal);
+    const canManage = access.can(STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
+    const canView = access.can(STAFF_PERMISSION.ADMIN_VIEW);
     if (!canManage && !canView) {
       throw new ForbiddenException('Insufficient role');
     }
@@ -680,9 +676,9 @@ export class AdminService {
     productId: string,
     principal: AuthenticatedPrincipal,
   ) {
-    const perms = effectiveStaffPermissions(principal);
-    const canManage = perms.includes(StaffPermission.MANAGE);
-    const canView = perms.includes(StaffPermission.VIEW);
+    const access = accessOf(principal);
+    const canManage = access.can(STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
+    const canView = access.can(STAFF_PERMISSION.ADMIN_VIEW);
     if (!canManage && !canView) {
       throw new ForbiddenException('Insufficient role');
     }
@@ -717,10 +713,10 @@ export class AdminService {
   }
 
   private resolveStaffAccess(principal: AuthenticatedPrincipal) {
-    const perms = effectiveStaffPermissions(principal);
-    const canManage = perms.includes(StaffPermission.MANAGE);
-    const canView = perms.includes(StaffPermission.VIEW);
-    const canScore = perms.includes(StaffPermission.SCORE);
+    const access = accessOf(principal);
+    const canManage = access.can(STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
+    const canView = access.can(STAFF_PERMISSION.ADMIN_VIEW);
+    const canScore = access.can(STAFF_PERMISSION.PRODUCT_SCORE);
     if (!canManage && !canView && !canScore) {
       throw new ForbiddenException('Insufficient role');
     }

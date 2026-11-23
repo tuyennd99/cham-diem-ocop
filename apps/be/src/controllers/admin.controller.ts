@@ -9,7 +9,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { StaffPermission } from '@prisma/client';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { CurrentUser } from '../decorators/current-user.decorator';
@@ -30,19 +30,21 @@ import { requestMeta } from '../utils/request-meta';
 
 @ApiTags('Admin')
 @ApiBearerAuth()
-@Permissions(StaffPermission.MANAGE)
+@Permissions(STAFF_PERMISSION.USER_MANAGE)
 @Controller('admin')
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
 
   @Get('dashboard')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   dashboard(
     @Query() query: AdminDashboardQueryDto,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
     return this.admin.dashboard(
-      principal.staffPermissions.includes(StaffPermission.MANAGE),
+      principal.staffPermissions.includes(
+        STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+      ),
       query,
     );
   }
@@ -111,7 +113,7 @@ export class AdminController {
   }
 
   @Get('assignments')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   assignments() {
     return this.admin.listAssignments();
   }

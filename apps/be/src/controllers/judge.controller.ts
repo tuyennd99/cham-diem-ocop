@@ -8,7 +8,7 @@ import {
   Query,
   StreamableFile,
 } from '@nestjs/common';
-import { StaffPermission } from '@prisma/client';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { ResponseMessage } from '../decorators/response-message.decorator';
@@ -24,7 +24,7 @@ import { asDownload } from '../utils/private-storage';
 
 @ApiTags('Judge')
 @ApiBearerAuth()
-@Permissions(StaffPermission.SCORE)
+@Permissions(STAFF_PERMISSION.PRODUCT_SCORE)
 @Controller('judge')
 export class JudgeController {
   constructor(private readonly evaluations: EvaluationsService) {}

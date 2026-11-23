@@ -23,11 +23,13 @@ import {
   enumValues,
   ORGANIZATION_UNIT_SORT_BY,
   SORT_DIRECTION,
+  STAFF_PERMISSION,
   USER_KIND,
   type AdminUserQuery,
   type AdminUserSortBy,
   type CreateAdminUserInput,
   type ResetAdminUserPasswordInput,
+  type StaffPermission,
   type UpdateAdminUserProfileInput,
   type UpdateAdminUserStatusInput,
   type CreateOrganizationUnitInput,
@@ -37,7 +39,7 @@ import {
   type UpdateOrganizationUnitInput,
   type UserKind,
 } from '@ocop/shared';
-import { Role, StaffPermission } from '@prisma/client';
+import { Role } from '@prisma/client';
 
 import {
   normalizedEmail,
@@ -217,15 +219,21 @@ export class AdminUsersQueryDto implements AdminUserQuery {
   @MaxLength(100)
   q?: string;
 
-  @ApiPropertyOptional({ enum: StaffPermission })
+  @ApiPropertyOptional({ enum: [...enumValues(STAFF_PERMISSION)] })
   @IsOptional()
-  @IsEnum(StaffPermission)
+  @IsIn(enumValues(STAFF_PERMISSION))
   permission?: StaffPermission;
 
   @ApiPropertyOptional({ enum: Role })
   @IsOptional()
   @IsEnum(Role)
   role?: Role;
+
+  @ApiPropertyOptional({ maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  roleId?: string;
 
   @ApiPropertyOptional({ maxLength: 100 })
   @IsOptional()
@@ -295,39 +303,19 @@ export class CreateAdminUserDto implements CreateAdminUserInput {
   organizationUnitId!: string;
 
   @ApiProperty({
-    enum: StaffPermission,
-    isArray: true,
+    type: [String],
     uniqueItems: true,
     minItems: 1,
-    maxItems: 3,
+    maxItems: 50,
   })
-  @ValidateIf(
-    (obj: CreateAdminUserDto) =>
-      !Array.isArray(obj.roles) ||
-      obj.roles.length === 0 ||
-      obj.staffPermissions !== undefined,
-  )
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(3)
+  @ArrayMaxSize(50)
   @ArrayUnique()
-  @IsEnum(StaffPermission, { each: true })
-  staffPermissions!: StaffPermission[];
-
-  @ApiPropertyOptional({
-    enum: Role,
-    isArray: true,
-    uniqueItems: true,
-    minItems: 1,
-    maxItems: 3,
-  })
-  @IsOptional()
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(3)
-  @ArrayUnique()
-  @IsEnum(Role, { each: true })
-  roles?: Role[];
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(100, { each: true })
+  roleIds!: string[];
 
   @ApiProperty({ minLength: 1, maxLength: 255 })
   @Transform(trimString)

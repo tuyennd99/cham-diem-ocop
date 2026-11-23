@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { StaffPermission } from '@prisma/client';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { ApiBearerAuth, ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { PermissionsAny } from '../decorators/permissions.decorator';
@@ -12,11 +12,7 @@ import type { AuthenticatedPrincipal } from '../types/auth';
 
 @ApiTags('Admin scoring & print')
 @ApiBearerAuth()
-@PermissionsAny(
-  StaffPermission.MANAGE,
-  StaffPermission.VIEW,
-  StaffPermission.SCORE,
-)
+@PermissionsAny(STAFF_PERMISSION.ADMIN_VIEW, STAFF_PERMISSION.PRODUCT_SCORE)
 @ApiExtraModels(AdminCriteriaSetsQueryDto, AdminEvaluationsQueryDto)
 @Controller('admin')
 export class AdminScoringController {

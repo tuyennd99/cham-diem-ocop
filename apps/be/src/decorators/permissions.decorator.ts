@@ -1,5 +1,5 @@
 import { SetMetadata } from '@nestjs/common';
-import type { StaffPermission } from '@prisma/client';
+import type { StaffPermission } from '@ocop/shared';
 
 export const PERMISSIONS_KEY = 'permissions';
 export const PERMISSIONS_ANY_KEY = 'permissionsAny';

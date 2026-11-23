@@ -55,7 +55,7 @@ describe('update DTO validation', () => {
     [
       UpdateStaffAccessDto,
       {
-        staffPermissions: ['VIEW'],
+        roleIds: ['role-viewer'],
         organizationUnitId: 'unit-1',
         isActive: null,
         reason: 'Access update',
@@ -78,7 +78,7 @@ describe('update DTO validation', () => {
     [
       UpdateStaffAccessDto,
       {
-        staffPermissions: ['VIEW'],
+        roleIds: ['role-viewer'],
         organizationUnitId: 'unit-1',
         reason: 'Access update',
       },

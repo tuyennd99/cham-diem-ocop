@@ -1,13 +1,11 @@
 import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Role, StaffPermission } from '@prisma/client';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsBoolean,
-  IsEnum,
   IsEmail,
   IsOptional,
   IsString,
@@ -24,35 +22,19 @@ const normalizedEmail = ({ value }: { value: unknown }) =>
 
 export class UpdateStaffAccessDto {
   @ApiProperty({
-    enum: StaffPermission,
-    isArray: true,
+    type: [String],
     uniqueItems: true,
     minItems: 1,
-    maxItems: 3,
+    maxItems: 50,
   })
-  @ValidateIf(
-    (obj: UpdateStaffAccessDto) =>
-      !Array.isArray(obj.roles) || obj.staffPermissions !== undefined,
-  )
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(3)
+  @ArrayMaxSize(50)
   @ArrayUnique()
-  @IsEnum(StaffPermission, { each: true })
-  staffPermissions!: StaffPermission[];
-
-  @ApiPropertyOptional({
-    enum: Role,
-    isArray: true,
-    uniqueItems: true,
-    maxItems: 3,
-  })
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(3)
-  @ArrayUnique()
-  @IsEnum(Role, { each: true })
-  roles?: Role[];
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(100, { each: true })
+  roleIds!: string[];
 
   @ApiProperty({ nullable: true, maxLength: 100 })
   @ValidateIf((_object, value) => value === undefined || value !== null)

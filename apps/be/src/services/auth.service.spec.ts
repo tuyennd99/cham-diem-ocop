@@ -86,11 +86,11 @@ describe('AuthService', () => {
       password: await bcrypt.hash('ValidPassword1!', 4),
       fullName: 'Person',
       phone: null,
-      role: Role.REGISTRANT,
+      kind: 'REGISTRANT',
       verified: true,
       isActive: true,
       tokenVersion: 2,
-      staffPermissions: [],
+      userRoles: [],
       organizationUnitId: null,
       organizationUnit: null,
     });
@@ -106,7 +106,7 @@ describe('AuthService', () => {
         {
           sub: 'user-1',
           email: 'person@example.com',
-          role: Role.REGISTRANT,
+          kind: 'REGISTRANT',
           tokenVersion: 2,
         },
         expect.any(Object),
@@ -122,7 +122,7 @@ describe('AuthService', () => {
   it('sends a registration code only to an active, unverified registrant', async () => {
     repository.findUserByEmail.mockResolvedValue({
       id: 'user-1',
-      role: Role.REGISTRANT,
+      kind: 'REGISTRANT',
       verified: false,
       isActive: true,
     });
@@ -179,7 +179,7 @@ describe('AuthService', () => {
   it('resends legacy OTP when unverified active registrant re-registers with the same email', async () => {
     repository.findUserByEmail.mockResolvedValue({
       id: 'legacy-unverified',
-      role: Role.REGISTRANT,
+      kind: 'REGISTRANT',
       verified: false,
       isActive: true,
     });
@@ -216,8 +216,8 @@ describe('AuthService', () => {
       email: 'person@example.com',
       fullName: 'Person',
       phone: '0909123456',
-      role: Role.REGISTRANT,
-      roles: [Role.REGISTRANT],
+      kind: 'REGISTRANT' as const,
+      roles: [],
       verified: true,
       isActive: true,
       tokenVersion: 1,
@@ -487,22 +487,39 @@ describe('AuthService', () => {
   });
 
   it('returns active seed accounts from DB in non-production and empty list in production', async () => {
+    const viewerRole = {
+      id: 'role-viewer',
+      code: 'VIEWER',
+      name: 'Chủ trì',
+      isSystem: true,
+      isActive: true,
+      permissions: [
+        'ADMIN_VIEW',
+        'PRODUCT_REVIEW',
+        'JUDGE_ASSIGN',
+        'RESULT_PUBLISH',
+      ],
+    };
     repository.findSeedAccounts.mockResolvedValue([
       {
         email: 'viewer@ocop.test',
         fullName: 'Cán bộ Chủ trì (Chủ trì)',
-        role: Role.VIEWER,
-        roles: [Role.VIEWER],
-        staffPermissions: ['VIEW'],
+        kind: 'STAFF',
+        userRoles: [{ role: viewerRole }],
       },
     ]);
     await expect(service.seedAccounts()).resolves.toEqual([
       {
         email: 'viewer@ocop.test',
         fullName: 'Cán bộ Chủ trì (Chủ trì)',
-        role: Role.VIEWER,
-        roles: [Role.VIEWER],
-        staffPermissions: ['VIEW'],
+        kind: 'STAFF',
+        roles: [viewerRole],
+        staffPermissions: [
+          'ADMIN_VIEW',
+          'PRODUCT_REVIEW',
+          'JUDGE_ASSIGN',
+          'RESULT_PUBLISH',
+        ],
       },
     ]);
     const prevNodeEnv = process.env.NODE_ENV;
@@ -807,6 +824,14 @@ describe('Google authentication contracts', () => {
   });
 
   it('issues the existing account token with tokenVersion and no credential fields', async () => {
+    const adminRole = {
+      id: 'role-admin',
+      code: 'ADMIN',
+      name: 'Quản trị',
+      isSystem: true,
+      isActive: true,
+      permissions: ['ADMIN_VIEW', 'USER_MANAGE'],
+    };
     repository.consumeGoogleChallenge.mockResolvedValue({
       status: 'session',
       user: {
@@ -814,10 +839,10 @@ describe('Google authentication contracts', () => {
         email: identity.email,
         fullName: 'Original name',
         phone: null,
-        role: Role.ADMIN,
+        kind: 'STAFF',
         verified: true,
         tokenVersion: 7,
-        staffPermissions: ['MANAGE', 'VIEW'],
+        userRoles: [{ role: adminRole }],
         organizationUnitId: null,
         organizationUnit: null,
       },
@@ -830,13 +855,19 @@ describe('Google authentication contracts', () => {
     expect(result).toMatchObject({
       kind: 'session',
       accessToken: 'jwt',
-      user: { id: 'user-1', fullName: 'Original name', role: Role.ADMIN },
+      user: {
+        id: 'user-1',
+        fullName: 'Original name',
+        kind: 'STAFF',
+        roles: [adminRole],
+        staffPermissions: ['ADMIN_VIEW', 'USER_MANAGE'],
+      },
     });
     expect(jwt.signAsync).toHaveBeenCalledWith(
       {
         sub: 'user-1',
         email: identity.email,
-        role: Role.ADMIN,
+        kind: 'STAFF',
         tokenVersion: 7,
       },
       expect.any(Object),

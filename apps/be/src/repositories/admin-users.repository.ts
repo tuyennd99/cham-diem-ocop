@@ -4,12 +4,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, ProductStatus, Role, StaffPermission } from '@prisma/client';
+import {
+  Prisma,
+  ProductStatus,
+  Role,
+  StaffPermission as PrismaStaffPermission,
+  UserKind,
+} from '@prisma/client';
 import {
   ADMIN_USER_SORT_BY,
   ORGANIZATION_UNIT_SORT_BY,
   SORT_DIRECTION,
-  USER_KIND,
   type AdminUserSortBy,
   type OrganizationUnitSortBy,
 } from '@ocop/shared';
@@ -29,6 +34,11 @@ import {
 } from '../dtos/common.dto';
 import { type OrderByBuilder, resolveOrderBy } from '../prisma/order-by';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  ACTIVE_JUDGE_WHERE,
+  ORG_UNIT_SUMMARY_SELECT,
+  USER_ROLE_LINK_SELECT,
+} from '../prisma/selects';
 import { databaseObject } from '../prisma/sql';
 import type { RequestMeta } from '../types/auth';
 import { writeAudit } from '../utils/audit-log';
@@ -36,7 +46,9 @@ import {
   applyStaffAccess,
   assertStaffManager,
   createStaff,
+  extractRoleIds,
   lockStaffMutation,
+  toStaffAccessRecord,
 } from '../utils/staff-access';
 
 const ADMIN_USER_ORDER_BY: Record<
@@ -110,28 +122,20 @@ const ORGANIZATION_UNIT_ORDER_BY: Record<
 const DEFAULT_ORGANIZATION_UNIT_ORDER_BY: Prisma.OrganizationUnitOrderByWithRelationInput[] =
   [{ order: SORT_DIRECTION.ASC }, { id: SORT_DIRECTION.ASC }];
 
-const unitSummarySelect = {
-  id: true,
-  code: true,
-  name: true,
-  managingAgencyId: true,
-  managingAgency: { select: { id: true, code: true, name: true } },
-} as const;
-
 const adminUserSelect = {
   id: true,
   email: true,
   fullName: true,
   phone: true,
+  kind: true,
   role: true,
-  roles: true,
-  staffPermissions: true,
   organizationUnitId: true,
-  organizationUnit: { select: unitSummarySelect },
+  organizationUnit: { select: ORG_UNIT_SUMMARY_SELECT },
   verified: true,
   isActive: true,
   createdAt: true,
-} as const;
+  userRoles: USER_ROLE_LINK_SELECT,
+} as const satisfies Prisma.UserSelect;
 
 const organizationUnitSelect = {
   id: true,
@@ -157,6 +161,7 @@ export class AdminUsersRepository {
       q,
       permission,
       role,
+      roleId,
       organizationUnitId,
       isActive,
       verified,
@@ -175,36 +180,39 @@ export class AdminUsersRepository {
         ],
       });
     }
-    if (permission === StaffPermission.VIEW) {
+    if (permission) {
       conditions.push({
-        OR: [
-          { staffPermissions: { has: StaffPermission.VIEW } },
-          { staffPermissions: { has: StaffPermission.MANAGE } },
-        ],
-        role: { not: Role.REGISTRANT },
+        kind: UserKind.STAFF,
+        userRoles: {
+          some: {
+            role: {
+              is: {
+                isActive: true,
+                permissions: { has: permission as PrismaStaffPermission },
+              },
+            },
+          },
+        },
       });
-    } else if (permission) {
+    }
+    if (roleId) {
       conditions.push({
-        staffPermissions: { has: permission },
-        role: { not: Role.REGISTRANT },
+        kind: UserKind.STAFF,
+        userRoles: { some: { roleId } },
       });
     }
     if (role) {
-      conditions.push({
-        OR: [{ role }, { roles: { has: role } }],
-      });
+      conditions.push(
+        role === Role.REGISTRANT
+          ? { kind: UserKind.REGISTRANT }
+          : {
+              kind: UserKind.STAFF,
+              userRoles: { some: { role: { is: { code: role } } } },
+            },
+      );
     }
     const where: Prisma.UserWhereInput = {
-      ...(kind
-        ? kind === USER_KIND.STAFF
-          ? { role: { not: Role.REGISTRANT } }
-          : {
-              OR: [
-                { role: Role.REGISTRANT },
-                { roles: { has: Role.REGISTRANT } },
-              ],
-            }
-        : {}),
+      ...(kind ? { kind } : {}),
       ...(organizationUnitId ? { organizationUnitId } : {}),
       ...(isActive === undefined ? {} : { isActive }),
       ...(verified === undefined ? {} : { verified }),
@@ -216,7 +224,7 @@ export class AdminUsersRepository {
       ADMIN_USER_ORDER_BY,
       DEFAULT_ADMIN_USER_ORDER_BY,
     );
-    const [data, total] = await this.prisma.$transaction(
+    const [rows, total] = await this.prisma.$transaction(
       [
         this.prisma.user.findMany({
           where,
@@ -229,14 +237,15 @@ export class AdminUsersRepository {
       ],
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
-    return { data, total };
+    return { data: rows.map(toStaffAccessRecord), total };
   }
 
-  findUser(id: string) {
-    return this.prisma.user.findUnique({
+  async findUser(id: string) {
+    const row = await this.prisma.user.findUnique({
       where: { id },
       select: adminUserSelect,
     });
+    return row ? toStaffAccessRecord(row) : null;
   }
 
   createUser(input: CreateAdminUserDto, actorId: string, meta: RequestMeta) {
@@ -264,23 +273,25 @@ export class AdminUsersRepository {
         select: adminUserSelect,
       });
       if (!before) return null;
-      if (!Object.keys(changes).length) return before;
+      const beforeRecord = toStaffAccessRecord(before);
+      if (!Object.keys(changes).length) return beforeRecord;
       const after = await tx.user.update({
         where: { id },
         data: changes,
         select: adminUserSelect,
       });
+      const afterRecord = toStaffAccessRecord(after);
       await writeAudit(tx, {
         actorId,
         action: 'user.profile_update',
         entityType: 'User',
         entityId: id,
-        beforeData: before,
-        afterData: after,
+        beforeData: beforeRecord,
+        afterData: afterRecord,
         reason,
         ...meta,
       });
-      return after;
+      return afterRecord;
     });
   }
 
@@ -297,19 +308,15 @@ export class AdminUsersRepository {
           where: { id },
           select: {
             id: true,
+            kind: true,
             role: true,
-            roles: true,
-            staffPermissions: true,
             organizationUnitId: true,
             isActive: true,
             verified: true,
           },
         });
         if (!current) return null;
-        if (
-          current.role === Role.REGISTRANT &&
-          current.staffPermissions.length === 0
-        ) {
+        if (current.kind === UserKind.REGISTRANT) {
           await tx.$queryRaw(
             Prisma.sql`SELECT "id" FROM ${databaseObject('users')} WHERE "id" = ${id} FOR UPDATE`,
           );
@@ -317,24 +324,20 @@ export class AdminUsersRepository {
             where: { id },
             select: {
               id: true,
+              kind: true,
               role: true,
-              roles: true,
-              staffPermissions: true,
-              organizationUnitId: true,
               isActive: true,
               verified: true,
             },
           });
           if (!before) return null;
-          if (
-            before.role === Role.REGISTRANT &&
-            before.staffPermissions.length === 0
-          ) {
+          if (before.kind === UserKind.REGISTRANT) {
             if (before.isActive === input.isActive) {
-              return tx.user.findUnique({
+              const unchanged = await tx.user.findUnique({
                 where: { id },
                 select: adminUserSelect,
               });
+              return unchanged ? toStaffAccessRecord(unchanged) : null;
             }
             const after = await tx.user.update({
               where: { id },
@@ -344,18 +347,19 @@ export class AdminUsersRepository {
               },
               select: adminUserSelect,
             });
+            const afterRecord = toStaffAccessRecord(after);
             await writeAudit(tx, {
               actorId,
               action: 'user.status_update',
               entityType: 'User',
               entityId: id,
               beforeData: {
-                role: before.role,
+                kind: before.kind,
                 isActive: before.isActive,
                 verified: before.verified,
               },
               afterData: {
-                role: after.role,
+                kind: after.kind,
                 isActive: after.isActive,
                 verified: after.verified,
               },
@@ -364,7 +368,7 @@ export class AdminUsersRepository {
               ipAddress: meta.ipAddress,
               userAgent: meta.userAgent,
             });
-            return after;
+            return afterRecord;
           }
         }
         await lockStaffMutation(tx);
@@ -373,25 +377,21 @@ export class AdminUsersRepository {
           where: { id },
           select: {
             id: true,
+            kind: true,
             role: true,
-            roles: true,
-            staffPermissions: true,
             organizationUnitId: true,
             isActive: true,
             verified: true,
+            userRoles: USER_ROLE_LINK_SELECT,
           },
         });
         if (!lockedCurrent) return null;
-        if (
-          lockedCurrent.role !== Role.REGISTRANT ||
-          lockedCurrent.staffPermissions.length > 0
-        ) {
-          await applyStaffAccess(
+        if (lockedCurrent.kind === UserKind.STAFF) {
+          return applyStaffAccess(
             tx,
             id,
             {
-              staffPermissions: lockedCurrent.staffPermissions,
-              roles: lockedCurrent.roles,
+              roleIds: extractRoleIds(lockedCurrent.userRoles),
               organizationUnitId: lockedCurrent.organizationUnitId,
               isActive: input.isActive,
               reason: input.reason,
@@ -400,35 +400,39 @@ export class AdminUsersRepository {
             meta,
             'user.status_update',
           );
-          return tx.user.findUnique({ where: { id }, select: adminUserSelect });
         }
         if (lockedCurrent.isActive === input.isActive) {
-          return tx.user.findUnique({ where: { id }, select: adminUserSelect });
+          const unchanged = await tx.user.findUnique({
+            where: { id },
+            select: adminUserSelect,
+          });
+          return unchanged ? toStaffAccessRecord(unchanged) : null;
         }
         const after = await tx.user.update({
           where: { id },
           data: { isActive: input.isActive, tokenVersion: { increment: 1 } },
           select: adminUserSelect,
         });
+        const afterRecord = toStaffAccessRecord(after);
         await writeAudit(tx, {
           actorId,
           action: 'user.status_update',
           entityType: 'User',
           entityId: id,
           beforeData: {
-            role: lockedCurrent.role,
+            kind: lockedCurrent.kind,
             isActive: lockedCurrent.isActive,
             verified: lockedCurrent.verified,
           },
           afterData: {
-            role: after.role,
+            kind: after.kind,
             isActive: after.isActive,
             verified: after.verified,
           },
           reason: input.reason,
           ...meta,
         });
-        return after;
+        return afterRecord;
       },
       { timeout: 15000, maxWait: 10000 },
     );
@@ -437,7 +441,7 @@ export class AdminUsersRepository {
   findUserRole(id: string) {
     return this.prisma.user.findUnique({
       where: { id },
-      select: { role: true },
+      select: { kind: true },
     });
   }
 
@@ -476,7 +480,7 @@ export class AdminUsersRepository {
         reason,
         ...meta,
       });
-      return after;
+      return toStaffAccessRecord(after);
     });
   }
 
@@ -597,10 +601,7 @@ export class AdminUsersRepository {
         const unitJudges = await tx.user.findMany({
           where: {
             organizationUnitId: id,
-            role: { not: Role.REGISTRANT },
-            staffPermissions: { has: StaffPermission.SCORE },
-            isActive: true,
-            verified: true,
+            ...ACTIVE_JUDGE_WHERE,
           },
           select: { id: true },
         });

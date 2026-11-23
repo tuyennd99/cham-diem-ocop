@@ -8,15 +8,13 @@ describe('MyRegistrationUnitsController & ProductsService registration units', (
   const registrantA: AccessTokenPayload = {
     sub: 'user-a',
     email: 'a@example.com',
-    role: 'REGISTRANT',
-    roles: ['REGISTRANT'],
+    kind: 'REGISTRANT',
     tokenVersion: 0,
   };
   const registrantB: AccessTokenPayload = {
     sub: 'user-b',
     email: 'b@example.com',
-    role: 'REGISTRANT',
-    roles: ['REGISTRANT'],
+    kind: 'REGISTRANT',
     tokenVersion: 0,
   };
 

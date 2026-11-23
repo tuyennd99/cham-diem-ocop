@@ -4,9 +4,8 @@ import {
   Prisma,
   ProductPublicationState,
   ProductStatus,
-  Role,
-  StaffPermission,
 } from '@prisma/client';
+import { ACTIVE_JUDGE_WHERE } from '../prisma/selects';
 import { PRODUCT_RESULT_HISTORY_ACTION } from '../constants/products';
 import { databaseObject } from '../prisma/sql';
 import { calculateFinalScore, calculateStars } from './scoring';
@@ -236,12 +235,7 @@ export async function recomputeProductResult(
     where: {
       categoryId: product.categoryId,
       judge: {
-        is: {
-          role: { not: Role.REGISTRANT },
-          staffPermissions: { has: StaffPermission.SCORE },
-          isActive: true,
-          verified: true,
-        },
+        is: ACTIVE_JUDGE_WHERE,
       },
     },
     select: { judgeId: true, criterionIds: true },

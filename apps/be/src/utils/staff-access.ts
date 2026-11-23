@@ -3,38 +3,140 @@ import {
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
-import { Prisma, ProductStatus, Role, StaffPermission } from '@prisma/client';
-import type { User } from '@prisma/client';
+import {
+  Prisma,
+  ProductStatus,
+  Role,
+  StaffPermission as PrismaStaffPermission,
+  UserKind,
+} from '@prisma/client';
+import {
+  accessOf,
+  STAFF_PERMISSION,
+  USER_KIND,
+  type OrganizationUnitSummary,
+  type StaffPermission,
+  type StaffRoleSummary,
+} from '@ocop/shared';
 import type { UpdateStaffAccessDto } from '../dtos/admin.dto';
+import {
+  ORG_UNIT_SUMMARY_SELECT,
+  toStaffRoleSummaries,
+  USER_ROLE_LINK_SELECT,
+  type UserRoleLinkRow,
+} from '../prisma/selects';
 import type { RequestMeta } from '../types/auth';
 import { databaseObject } from '../prisma/sql';
 import { writeAudit } from './audit-log';
-import {
-  effectiveStaffPermissions,
-  effectiveUserRoles,
-  resolveRolesAndPermissions,
-} from './staff-permissions';
 
-export type StaffAccessRecord = Pick<
-  User,
-  | 'id'
-  | 'role'
-  | 'roles'
-  | 'staffPermissions'
-  | 'organizationUnitId'
-  | 'isActive'
-  | 'verified'
->;
+export interface StaffAccessRecord {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  kind: UserKind;
+  role: Role;
+  roles: StaffRoleSummary[];
+  staffPermissions: StaffPermission[];
+  organizationUnitId: string | null;
+  organizationUnit: OrganizationUnitSummary | null;
+  verified: boolean;
+  isActive: boolean;
+  createdAt: Date;
+}
 
-const accessSelect = {
+const staffAccessUserSelect = {
   id: true,
+  email: true,
+  fullName: true,
+  phone: true,
+  kind: true,
   role: true,
-  roles: true,
-  staffPermissions: true,
   organizationUnitId: true,
+  organizationUnit: { select: ORG_UNIT_SUMMARY_SELECT },
   isActive: true,
   verified: true,
-} as const;
+  createdAt: true,
+  userRoles: USER_ROLE_LINK_SELECT,
+} as const satisfies Prisma.UserSelect;
+
+type StaffAccessUserRow = Prisma.UserGetPayload<{
+  select: typeof staffAccessUserSelect;
+}>;
+
+export function toStaffAccessRecord(
+  row: StaffAccessUserRow,
+): StaffAccessRecord {
+  const roleSummaries = toStaffRoleSummaries(row.userRoles);
+  const access = accessOf({
+    kind: row.kind,
+    roles: roleSummaries,
+  });
+  return {
+    id: row.id,
+    email: row.email,
+    fullName: row.fullName,
+    phone: row.phone,
+    kind: row.kind,
+    role: row.role,
+    roles: access.roles as StaffRoleSummary[],
+    staffPermissions: access.permissions as StaffPermission[],
+    organizationUnitId: row.organizationUnitId,
+    organizationUnit: row.organizationUnit,
+    verified: row.verified,
+    isActive: row.isActive,
+    createdAt: row.createdAt,
+  };
+}
+
+// shortcut: remove legacy column sync in #74 Contract migration
+function deriveLegacyColumns(
+  permissions: readonly StaffPermission[],
+  roleSummaries: readonly StaffRoleSummary[],
+): {
+  role: Role;
+  roles: Role[];
+  staffPermissions: PrismaStaffPermission[];
+} {
+  const hasUserManage = permissions.includes(STAFF_PERMISSION.USER_MANAGE);
+  const hasScore = permissions.includes(STAFF_PERMISSION.PRODUCT_SCORE);
+  const hasView =
+    permissions.includes(STAFF_PERMISSION.ADMIN_VIEW) ||
+    permissions.includes(STAFF_PERMISSION.PRODUCT_REVIEW) ||
+    permissions.includes(STAFF_PERMISSION.JUDGE_ASSIGN) ||
+    permissions.includes(STAFF_PERMISSION.RESULT_PUBLISH);
+
+  const legacyRoles: Role[] = [];
+  if (hasUserManage || roleSummaries.some((r) => r.code === 'ADMIN')) {
+    legacyRoles.push(Role.ADMIN);
+  }
+  if (hasView || roleSummaries.some((r) => r.code === 'VIEWER')) {
+    legacyRoles.push(Role.VIEWER);
+  }
+  if (hasScore || roleSummaries.some((r) => r.code === 'JUDGE')) {
+    legacyRoles.push(Role.JUDGE);
+  }
+  if (legacyRoles.length === 0) {
+    legacyRoles.push(Role.VIEWER);
+  }
+
+  const legacyPerms: PrismaStaffPermission[] = [];
+  if (hasUserManage) legacyPerms.push(PrismaStaffPermission.MANAGE);
+  if (hasView || hasUserManage) legacyPerms.push(PrismaStaffPermission.VIEW);
+  if (hasScore) legacyPerms.push(PrismaStaffPermission.SCORE);
+
+  const primaryRole = legacyRoles.includes(Role.ADMIN)
+    ? Role.ADMIN
+    : legacyRoles.includes(Role.JUDGE)
+      ? Role.JUDGE
+      : Role.VIEWER;
+
+  return {
+    role: primaryRole,
+    roles: legacyRoles,
+    staffPermissions: legacyPerms,
+  };
+}
 
 export async function lockStaffMutation(tx: Prisma.TransactionClient) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('staff_access_mutation'))`;
@@ -47,42 +149,20 @@ export async function assertStaffManager(
   const actor = await tx.user.findUnique({
     where: { id: actorId },
     select: {
-      role: true,
-      roles: true,
-      staffPermissions: true,
+      kind: true,
       isActive: true,
       verified: true,
+      userRoles: USER_ROLE_LINK_SELECT,
     },
   });
   if (
     !actor?.isActive ||
     !actor.verified ||
-    !effectiveStaffPermissions(actor).includes(StaffPermission.MANAGE)
-  ) {
-    throw new ForbiddenException('Insufficient permission');
-  }
-}
-
-export async function assertStaffViewerOrManager(
-  tx: Prisma.TransactionClient,
-  actorId: string,
-) {
-  const actor = await tx.user.findUnique({
-    where: { id: actorId },
-    select: {
-      role: true,
-      roles: true,
-      staffPermissions: true,
-      isActive: true,
-      verified: true,
-    },
-  });
-  const perms = actor ? effectiveStaffPermissions(actor) : [];
-  if (
-    !actor?.isActive ||
-    !actor.verified ||
-    (!perms.includes(StaffPermission.VIEW) &&
-      !perms.includes(StaffPermission.MANAGE))
+    actor.kind !== UserKind.STAFF ||
+    !accessOf({
+      kind: USER_KIND.STAFF,
+      roles: toStaffRoleSummaries(actor.userRoles),
+    }).can(STAFF_PERMISSION.USER_MANAGE)
   ) {
     throw new ForbiddenException('Insufficient permission');
   }
@@ -99,6 +179,42 @@ async function lockActiveUnit(tx: Prisma.TransactionClient, id: string) {
   if (!unit) throw new BadRequestException('Organization unit must be active');
 }
 
+async function resolveAssignedStaffRoles(
+  tx: Prisma.TransactionClient,
+  rawRoleIds: readonly string[],
+  existingRoleIds: ReadonlySet<string> = new Set(),
+): Promise<StaffRoleSummary[]> {
+  const roleIds = [
+    ...new Set(rawRoleIds.map((id) => id.trim()).filter(Boolean)),
+  ];
+  if (roleIds.length === 0 || roleIds.length !== rawRoleIds.length) {
+    throw new BadRequestException('Vui lòng chọn ít nhất một vai trò hợp lệ');
+  }
+
+  const rows = await tx.staffRole.findMany({
+    where: { id: { in: roleIds } },
+    orderBy: [{ order: 'asc' }, { code: 'asc' }],
+  });
+  if (rows.length !== roleIds.length) {
+    throw new BadRequestException('Vai trò nội bộ được chọn không tồn tại');
+  }
+  for (const row of rows) {
+    if (!row.isActive && !existingRoleIds.has(row.id)) {
+      throw new BadRequestException(
+        `Không thể gán vai trò đã ngừng hoạt động (${row.code})`,
+      );
+    }
+  }
+  return rows.map((row) => ({
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    isSystem: row.isSystem,
+    isActive: row.isActive,
+    permissions: row.permissions as StaffPermission[],
+  }));
+}
+
 export async function createStaff(
   tx: Prisma.TransactionClient,
   input: {
@@ -107,29 +223,24 @@ export async function createStaff(
     phone: string | null;
     password: string;
     organizationUnitId: string;
-    staffPermissions?: StaffPermission[];
-    roles?: Role[];
+    roleIds: readonly string[];
     reason: string;
   },
   actorId: string,
   meta: RequestMeta,
   action = 'user.create',
-) {
+): Promise<StaffAccessRecord> {
   await lockStaffMutation(tx);
   await assertStaffManager(tx, actorId);
-  const resolved = resolveRolesAndPermissions({
-    roles: input.roles,
-    staffPermissions: input.staffPermissions,
-    currentRole: Role.VIEWER,
-  });
-  if (
-    !resolved.staffPermissions.length &&
-    !resolved.roles.includes(Role.REGISTRANT)
-  ) {
+
+  const selectedRoles = await resolveAssignedStaffRoles(tx, input.roleIds);
+  const access = accessOf({ kind: USER_KIND.STAFF, roles: selectedRoles });
+  if (!access.permissions.length) {
     throw new BadRequestException(
       'Active staff must have at least one permission',
     );
   }
+
   await lockActiveUnit(tx, input.organizationUnitId);
   if (
     await tx.user.findFirst({
@@ -139,52 +250,38 @@ export async function createStaff(
   ) {
     throw new ConflictException('Email is already registered');
   }
-  const user = await tx.user.create({
+
+  const legacy = deriveLegacyColumns(access.permissions, selectedRoles);
+  const created = await tx.user.create({
     data: {
       email: input.email,
       fullName: input.fullName,
       phone: input.phone,
       password: input.password,
-      role: resolved.role,
-      roles: resolved.roles,
-      staffPermissions: resolved.staffPermissions,
+      kind: UserKind.STAFF,
+      role: legacy.role,
+      roles: legacy.roles,
+      staffPermissions: legacy.staffPermissions,
       organizationUnitId: input.organizationUnitId,
       verified: true,
       isActive: true,
-    },
-    select: {
-      id: true,
-      email: true,
-      fullName: true,
-      phone: true,
-      role: true,
-      roles: true,
-      staffPermissions: true,
-      organizationUnitId: true,
-      organizationUnit: {
-        select: {
-          id: true,
-          code: true,
-          name: true,
-          managingAgencyId: true,
-          managingAgency: { select: { id: true, code: true, name: true } },
-        },
+      userRoles: {
+        create: selectedRoles.map((role) => ({ roleId: role.id })),
       },
-      verified: true,
-      isActive: true,
-      createdAt: true,
     },
+    select: staffAccessUserSelect,
   });
+  const record = toStaffAccessRecord(created);
   await writeAudit(tx, {
     actorId,
     action,
     entityType: 'User',
-    entityId: user.id,
-    afterData: user,
+    entityId: record.id,
+    afterData: record,
     reason: input.reason,
     ...meta,
   });
-  return user;
+  return record;
 }
 
 export async function applyStaffAccess(
@@ -196,53 +293,42 @@ export async function applyStaffAccess(
   action = 'user.staff_access_update',
 ): Promise<StaffAccessRecord | null> {
   await assertStaffManager(tx, actorId);
-  const before = await tx.user.findFirst({
-    where: {
-      id,
-      OR: [
-        { role: { not: Role.REGISTRANT } },
-        ...(Array.isArray(input.roles) && input.roles.length > 0
-          ? [{ id }]
-          : []),
-      ],
-    },
-    select: accessSelect,
+
+  const before = await tx.user.findUnique({
+    where: { id },
+    select: staffAccessUserSelect,
   });
   if (!before) return null;
+  if (before.kind !== UserKind.STAFF) {
+    throw new BadRequestException(
+      'Không thể gán vai trò nội bộ cho tài khoản người đăng ký',
+    );
+  }
+
   const isActive = input.isActive ?? before.isActive;
-  const currentPermissions = effectiveStaffPermissions(before);
-  const currentRoles = effectiveUserRoles(before);
+  const beforeRoleSummaries = toStaffRoleSummaries(before.userRoles);
+  const existingRoleIds = new Set(beforeRoleSummaries.map((role) => role.id));
+  const nextRoles = await resolveAssignedStaffRoles(
+    tx,
+    input.roleIds,
+    existingRoleIds,
+  );
 
-  const sanitizedDefaultRoles =
-    input.roles === undefined
-      ? currentRoles.filter(
-          (r) =>
-            !(
-              r === Role.REGISTRANT &&
-              input.staffPermissions?.includes(StaffPermission.SCORE)
-            ),
-        )
-      : undefined;
-
-  const resolved = resolveRolesAndPermissions({
-    roles: input.roles,
-    staffPermissions: input.staffPermissions,
-    currentRole: before.role,
-    currentRoles: sanitizedDefaultRoles,
+  const beforeAccess = accessOf({
+    kind: USER_KIND.STAFF,
+    roles: beforeRoleSummaries,
   });
-  const permissions = resolved.staffPermissions;
-  const roles = resolved.roles;
+  const afterAccess = accessOf({
+    kind: USER_KIND.STAFF,
+    roles: nextRoles,
+  });
 
-  if (isActive && !permissions.length && !roles.includes(Role.REGISTRANT)) {
+  if (isActive && !afterAccess.permissions.length) {
     throw new BadRequestException(
       'Active staff must have at least one permission',
     );
   }
-  if (
-    before.organizationUnitId &&
-    input.organizationUnitId === null &&
-    !roles.includes(Role.REGISTRANT)
-  ) {
+  if (before.organizationUnitId && input.organizationUnitId === null) {
     throw new BadRequestException('Organization unit cannot be cleared');
   }
   if (
@@ -251,46 +337,53 @@ export async function applyStaffAccess(
   ) {
     await lockActiveUnit(tx, input.organizationUnitId);
   }
+
   if (
     before.isActive &&
     before.verified &&
-    currentPermissions.includes(StaffPermission.MANAGE) &&
-    (!isActive || !permissions.includes(StaffPermission.MANAGE))
+    beforeAccess.can(STAFF_PERMISSION.USER_MANAGE) &&
+    (!isActive || !afterAccess.can(STAFF_PERMISSION.USER_MANAGE))
   ) {
     const others = await tx.user.count({
       where: {
         id: { not: before.id },
-        role: { not: Role.REGISTRANT },
+        kind: UserKind.STAFF,
         isActive: true,
         verified: true,
-        staffPermissions: { has: StaffPermission.MANAGE },
+        userRoles: {
+          some: {
+            role: {
+              is: {
+                isActive: true,
+                permissions: { has: PrismaStaffPermission.USER_MANAGE },
+              },
+            },
+          },
+        },
       },
     });
     if (!others) {
       throw new ConflictException(
-        'Cannot remove the last active verified MANAGE account',
+        'Cannot remove the last active verified USER_MANAGE account',
       );
     }
   }
-  const role = permissions.length
-    ? resolved.role
-    : roles.includes(Role.REGISTRANT)
-      ? Role.REGISTRANT
-      : before.role;
+
+  const beforeSortedRoleIds = [...existingRoleIds].sort().join(',');
+  const nextSortedRoleIds = [...new Set(nextRoles.map((r) => r.id))]
+    .sort()
+    .join(',');
   const changed =
-    before.role !== role ||
     before.isActive !== isActive ||
     before.organizationUnitId !== input.organizationUnitId ||
-    currentPermissions.length !== permissions.length ||
-    currentPermissions.some(
-      (permission) => !permissions.includes(permission),
-    ) ||
-    currentRoles.length !== roles.length ||
-    currentRoles.some((r) => !roles.includes(r));
-  if (!changed) return before;
+    beforeSortedRoleIds !== nextSortedRoleIds;
+  if (!changed) {
+    return toStaffAccessRecord(before);
+  }
+
   if (
-    currentPermissions.includes(StaffPermission.SCORE) &&
-    (!isActive || !permissions.includes(StaffPermission.SCORE))
+    beforeAccess.can(STAFF_PERMISSION.PRODUCT_SCORE) &&
+    (!isActive || !afterAccess.can(STAFF_PERMISSION.PRODUCT_SCORE))
   ) {
     await tx.$queryRaw(
       Prisma.sql`SELECT "id" FROM ${databaseObject('product_categories')}
@@ -336,27 +429,43 @@ export async function applyStaffAccess(
     }
     await tx.judgeAssignment.deleteMany({ where: { judgeId: id } });
   }
-  const after = await tx.user.update({
+
+  await tx.userRole.deleteMany({ where: { userId: id } });
+  await tx.userRole.createMany({
+    data: nextRoles.map((role) => ({ userId: id, roleId: role.id })),
+  });
+
+  const legacy = deriveLegacyColumns(afterAccess.permissions, nextRoles);
+  const updated = await tx.user.update({
     where: { id },
     data: {
-      role,
-      roles,
-      staffPermissions: permissions,
+      role: legacy.role,
+      roles: legacy.roles,
+      staffPermissions: legacy.staffPermissions,
       organizationUnitId: input.organizationUnitId,
       isActive,
       tokenVersion: { increment: 1 },
     },
-    select: accessSelect,
+    select: staffAccessUserSelect,
   });
+
+  const beforeRecord = toStaffAccessRecord(before);
+  const afterRecord = toStaffAccessRecord(updated);
   await writeAudit(tx, {
     actorId,
     action,
     entityType: 'User',
     entityId: id,
-    beforeData: before,
-    afterData: after,
+    beforeData: beforeRecord,
+    afterData: afterRecord,
     reason: input.reason,
     ...meta,
   });
-  return after;
+  return afterRecord;
+}
+
+export function extractRoleIds(
+  userRoles?: readonly UserRoleLinkRow[] | null,
+): string[] {
+  return (userRoles ?? []).map((ur) => ur.role.id);
 }

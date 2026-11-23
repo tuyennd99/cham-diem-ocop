@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { UserKind } from '@prisma/client';
 import {
   AdminUsersQueryDto,
   CreateAdminUserDto,
@@ -126,7 +126,7 @@ export class AdminUsersService {
   ) {
     const current = await this.repository.findUserRole(id);
     if (!current) throw new NotFoundException('User not found');
-    const minimum = current.role === Role.REGISTRANT ? 8 : 12;
+    const minimum = current.kind === UserKind.REGISTRANT ? 8 : 12;
     if (input.password.length < minimum) {
       throw new BadRequestException(
         `Password must be at least ${minimum} characters`,

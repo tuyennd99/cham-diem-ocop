@@ -54,17 +54,19 @@ describe('OCOP E2E honey flow, judge scoring, and public privacy (E2E-01..06, JD
         otpInbox.set(`${email}:${purpose}`, code);
       };
 
-      // Seed an active verified Admin (MANAGE + VIEW)
+      // Seed an active verified Admin
       const adminPassword = 'AdminPassword@2026!';
       await prisma.user.create({
         data: {
           email: 'admin@ocop.test',
           password: await bcrypt.hash(adminPassword, 4),
           fullName: 'Quản trị hệ thống',
+          kind: 'STAFF',
           role: Role.ADMIN,
           staffPermissions: ['MANAGE', 'VIEW'],
           verified: true,
           isActive: true,
+          userRoles: { create: [{ roleId: 'role-admin' }] },
         },
       });
       const adminLogin = await apiRequest<{ data: { accessToken: string } }>(
@@ -221,7 +223,7 @@ describe('OCOP E2E honey flow, judge scoring, and public privacy (E2E-01..06, JD
           phone: '0901000001',
           password: judge1Password,
           organizationUnitId: unitSnnmtId,
-          staffPermissions: ['SCORE'],
+          roleIds: ['role-judge'],
           reason: 'Bổ sung giám khảo 1 thuộc SNNMT',
         }),
       });
@@ -230,7 +232,7 @@ describe('OCOP E2E honey flow, judge scoring, and public privacy (E2E-01..06, JD
         email: 'judge1@ocop.test',
         verified: true,
         isActive: true,
-        staffPermissions: ['SCORE'],
+        staffPermissions: ['PRODUCT_SCORE'],
       });
       const judge1Id = judge1Res.body.data.id;
 
@@ -252,7 +254,7 @@ describe('OCOP E2E honey flow, judge scoring, and public privacy (E2E-01..06, JD
           phone: '0901000002',
           password: judge2Password,
           organizationUnitId: unitSctId,
-          staffPermissions: ['SCORE'],
+          roleIds: ['role-judge'],
           reason: 'Bổ sung giám khảo 2 thuộc SCT',
         }),
       });
@@ -261,7 +263,7 @@ describe('OCOP E2E honey flow, judge scoring, and public privacy (E2E-01..06, JD
         email: 'judge2@ocop.test',
         verified: true,
         isActive: true,
-        staffPermissions: ['SCORE'],
+        staffPermissions: ['PRODUCT_SCORE'],
       });
       const judge2Id = judge2Res.body.data.id;
 

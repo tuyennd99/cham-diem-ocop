@@ -5,28 +5,29 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Role, StaffPermission } from '@prisma/client';
+import {
+  accessOf,
+  satisfiesAccess,
+  type StaffPermission,
+  type UserKind,
+} from '@ocop/shared';
 import type { Request } from 'express';
-import { ROLES_KEY } from '../decorators/roles.decorator';
-import type { AuthenticatedPrincipal } from '../types/auth';
+import { USER_KINDS_KEY } from '../decorators/user-kind.decorator';
 import {
   PERMISSIONS_ANY_KEY,
   PERMISSIONS_KEY,
 } from '../decorators/permissions.decorator';
-import {
-  effectiveStaffPermissions,
-  effectiveUserRoles,
-} from '../utils/staff-permissions';
+import type { AuthenticatedPrincipal } from '../types/auth';
 
 @Injectable()
 export class RoleGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext) {
-    const required = this.reflector.getAllAndOverride<Role[]>(ROLES_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+    const userKinds = this.reflector.getAllAndOverride<UserKind[]>(
+      USER_KINDS_KEY,
+      [context.getHandler(), context.getClass()],
+    );
     const permissions = this.reflector.getAllAndOverride<StaffPermission[]>(
       PERMISSIONS_KEY,
       [context.getHandler(), context.getClass()],
@@ -35,8 +36,9 @@ export class RoleGuard implements CanActivate {
       PERMISSIONS_ANY_KEY,
       [context.getHandler(), context.getClass()],
     );
-    if (!required?.length && !permissions?.length && !permissionsAny?.length)
+    if (!userKinds?.length && !permissions?.length && !permissionsAny?.length) {
       return true;
+    }
 
     const user = context
       .switchToHttp()
@@ -44,21 +46,34 @@ export class RoleGuard implements CanActivate {
     if (!user) {
       throw new ForbiddenException('Insufficient role');
     }
-    const userPerms = effectiveStaffPermissions(user);
-    const userRoles = effectiveUserRoles(user);
 
-    if (required?.length) {
-      const hasRequiredRole = required.some((role) => userRoles.includes(role));
-      if (!hasRequiredRole) {
-        throw new ForbiddenException('Insufficient role');
-      }
+    const accessSubject = {
+      kind: user.kind,
+      roles: Array.isArray(user.roles) ? user.roles : undefined,
+      staffPermissions: Array.isArray(user.staffPermissions)
+        ? user.staffPermissions
+        : undefined,
+    };
+    const profile = accessOf(accessSubject);
+    if (!profile.authenticated || !profile.kind) {
+      throw new ForbiddenException('Insufficient role');
     }
-    if (permissions?.some((permission) => !userPerms.includes(permission))) {
+
+    if (
+      userKinds?.length &&
+      !userKinds.some((kind) => satisfiesAccess(accessSubject, { kind }))
+    ) {
+      throw new ForbiddenException('Insufficient role');
+    }
+    if (
+      permissions?.length &&
+      !satisfiesAccess(accessSubject, { allPermissions: permissions })
+    ) {
       throw new ForbiddenException('Insufficient role');
     }
     if (
       permissionsAny?.length &&
-      !permissionsAny.some((permission) => userPerms.includes(permission))
+      !satisfiesAccess(accessSubject, { anyPermission: permissionsAny })
     ) {
       throw new ForbiddenException('Insufficient role');
     }

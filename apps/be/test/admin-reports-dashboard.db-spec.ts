@@ -673,12 +673,14 @@ describe('H6 statistical reports and analytics dashboard endpoints', () => {
         data: {
           email: `other-judge-${Date.now()}@example.invalid`,
           fullName: 'Other Judge',
+          kind: 'STAFF',
           role: Role.JUDGE,
           roles: [Role.JUDGE],
           staffPermissions: ['SCORE'],
           verified: true,
           isActive: true,
           organizationUnitId: f.unit.id,
+          userRoles: { create: [{ roleId: 'role-judge' }] },
         },
       });
       const shadowedProduct = await prisma.product.create({

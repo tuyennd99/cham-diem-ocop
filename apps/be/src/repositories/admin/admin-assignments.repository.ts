@@ -8,8 +8,8 @@ import {
   EvaluationStatus,
   Prisma,
   ProductStatus,
-  Role,
   StaffPermission,
+  UserKind,
 } from '@prisma/client';
 import {
   EVALUATION_HISTORY_ACTION,
@@ -18,6 +18,11 @@ import {
 import type { AddProductJudgeAssignmentDto } from '../../dtos/admin-products.dto';
 import type { UpdateStaffAccessDto } from '../../dtos/admin.dto';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  ACTIVE_JUDGE_WHERE,
+  isActiveJudgeUser,
+  USER_ROLE_LINK_SELECT,
+} from '../../prisma/selects';
 import { databaseObject } from '../../prisma/sql';
 import {
   assertOpenProductsCoveredByAssignments,
@@ -33,6 +38,7 @@ import {
 import {
   applyStaffAccess,
   createStaff,
+  extractRoleIds,
   lockStaffMutation,
 } from '../../utils/staff-access';
 import { writeAudit, type AuditInput } from '../../utils/audit-log';
@@ -49,8 +55,17 @@ export class AdminAssignmentsRepository {
   listJudges() {
     return this.prisma.user.findMany({
       where: {
-        role: { not: Role.REGISTRANT },
-        staffPermissions: { has: StaffPermission.SCORE },
+        kind: UserKind.STAFF,
+        userRoles: {
+          some: {
+            role: {
+              is: {
+                isActive: true,
+                permissions: { has: StaffPermission.PRODUCT_SCORE },
+              },
+            },
+          },
+        },
       },
       select: {
         id: true,
@@ -127,10 +142,7 @@ export class AdminAssignmentsRepository {
 
     return this.prisma.user.findMany({
       where: {
-        role: { not: Role.REGISTRANT },
-        staffPermissions: { has: StaffPermission.SCORE },
-        isActive: true,
-        verified: true,
+        ...ACTIVE_JUDGE_WHERE,
         ...(activeAssignedJudgeIds.length > 0
           ? { id: { notIn: activeAssignedJudgeIds } }
           : {}),
@@ -188,9 +200,18 @@ export class AdminAssignmentsRepository {
     meta: AdminRequestMeta,
   ) {
     return this.prisma.$transaction(async (tx) => {
+      const judgeRole = await tx.staffRole.findUnique({
+        where: { code: 'JUDGE' },
+        select: { id: true, isActive: true },
+      });
+      if (!judgeRole?.isActive) {
+        throw new BadRequestException(
+          'Vai trò hệ thống Giám khảo (JUDGE) không tồn tại hoặc đang bị tắt',
+        );
+      }
       const judge = await createStaff(
         tx,
-        { ...input, staffPermissions: [StaffPermission.SCORE] },
+        { ...input, roleIds: [judgeRole.id] },
         actorId,
         meta,
         'judge.create',
@@ -221,8 +242,17 @@ export class AdminAssignmentsRepository {
       const before = await tx.user.findFirst({
         where: {
           id,
-          role: { not: Role.REGISTRANT },
-          staffPermissions: { has: StaffPermission.SCORE },
+          kind: UserKind.STAFF,
+          userRoles: {
+            some: {
+              role: {
+                is: {
+                  isActive: true,
+                  permissions: { has: StaffPermission.PRODUCT_SCORE },
+                },
+              },
+            },
+          },
         },
         select: {
           id: true,
@@ -272,15 +302,24 @@ export class AdminAssignmentsRepository {
       const before = await tx.user.findFirst({
         where: {
           id,
-          role: { not: Role.REGISTRANT },
-          staffPermissions: { has: StaffPermission.SCORE },
+          kind: UserKind.STAFF,
+          userRoles: {
+            some: {
+              role: {
+                is: {
+                  isActive: true,
+                  permissions: { has: StaffPermission.PRODUCT_SCORE },
+                },
+              },
+            },
+          },
         },
         select: {
           id: true,
           email: true,
           fullName: true,
           organizationUnitId: true,
-          staffPermissions: true,
+          userRoles: USER_ROLE_LINK_SELECT,
         },
       });
       if (!before) return null;
@@ -288,7 +327,7 @@ export class AdminAssignmentsRepository {
         tx,
         id,
         {
-          staffPermissions: before.staffPermissions,
+          roleIds: extractRoleIds(before.userRoles),
           organizationUnitId: before.organizationUnitId,
           isActive: false,
           reason,
@@ -321,8 +360,17 @@ export class AdminAssignmentsRepository {
       const judge = await tx.user.findFirst({
         where: {
           id,
-          role: { not: Role.REGISTRANT },
-          staffPermissions: { has: StaffPermission.SCORE },
+          kind: UserKind.STAFF,
+          userRoles: {
+            some: {
+              role: {
+                is: {
+                  isActive: true,
+                  permissions: { has: StaffPermission.PRODUCT_SCORE },
+                },
+              },
+            },
+          },
         },
         select: { id: true, email: true },
       });
@@ -491,10 +539,7 @@ export class AdminAssignmentsRepository {
         const judges = await tx.user.findMany({
           where: {
             id: { in: judgeIds },
-            role: { not: Role.REGISTRANT },
-            staffPermissions: { has: StaffPermission.SCORE },
-            isActive: true,
-            verified: true,
+            ...ACTIVE_JUDGE_WHERE,
           },
           select: { id: true },
         });
@@ -654,8 +699,8 @@ export class AdminAssignmentsRepository {
             id: true,
             fullName: true,
             email: true,
-            role: true,
-            staffPermissions: true,
+            kind: true,
+            userRoles: USER_ROLE_LINK_SELECT,
             isActive: true,
             verified: true,
             organizationUnit: {
@@ -672,13 +717,7 @@ export class AdminAssignmentsRepository {
             },
           },
         });
-        if (
-          !judge ||
-          judge.role === Role.REGISTRANT ||
-          !judge.staffPermissions.includes(StaffPermission.SCORE) ||
-          !judge.isActive ||
-          !judge.verified
-        ) {
+        if (!judge || !isActiveJudgeUser(judge)) {
           throw new BadRequestException(
             'Giám khảo được chọn không hợp lệ hoặc đang bị vô hiệu hóa.',
           );

@@ -1,13 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import {
-  EvaluationStatus,
-  Prisma,
-  ProductStatus,
-  Role,
-  StaffPermission,
-} from '@prisma/client';
+import { EvaluationStatus, Prisma, ProductStatus } from '@prisma/client';
 import type { AdminReportFilterQuery } from '@ocop/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ACTIVE_JUDGE_WHERE, activeJudgeUserSql } from '../../prisma/selects';
 import { databaseObject } from '../../prisma/sql';
 import { extractSafeApplicationForm } from '../../utils/registration-snapshot';
 import {
@@ -61,9 +56,7 @@ export class AdminAnalyticsRepository {
         WITH active_judges AS (
           SELECT u."id", u."fullName"
           FROM ${databaseObject('users')} u
-          WHERE u."role" <> ${Role.REGISTRANT}::${databaseObject('Role')}
-            AND ${StaffPermission.SCORE}::${databaseObject('StaffPermission')} = ANY(u."staffPermissions")
-            AND u."isActive" = true AND u."verified" = true
+          WHERE ${activeJudgeUserSql('u')}
         ),
         assigned_products AS (
           SELECT pja."judgeId", p."id" AS "productId"
@@ -106,12 +99,7 @@ export class AdminAnalyticsRepository {
                 assignments: {
                   where: {
                     judge: {
-                      is: {
-                        role: { not: Role.REGISTRANT },
-                        staffPermissions: { has: StaffPermission.SCORE },
-                        isActive: true,
-                        verified: true,
-                      },
+                      is: ACTIVE_JUDGE_WHERE,
                     },
                   },
                   select: { judgeId: true },
@@ -308,12 +296,7 @@ export class AdminAnalyticsRepository {
                       where: { isActive: true },
                       select: {
                         users: {
-                          where: {
-                            role: { not: Role.REGISTRANT },
-                            staffPermissions: { has: StaffPermission.SCORE },
-                            isActive: true,
-                            verified: true,
-                          },
+                          where: ACTIVE_JUDGE_WHERE,
                           select: { id: true },
                         },
                       },
@@ -325,12 +308,7 @@ export class AdminAnalyticsRepository {
             assignments: {
               where: {
                 judge: {
-                  is: {
-                    role: { not: Role.REGISTRANT },
-                    staffPermissions: { has: StaffPermission.SCORE },
-                    isActive: true,
-                    verified: true,
-                  },
+                  is: ACTIVE_JUDGE_WHERE,
                 },
               },
               select: { judgeId: true, criterionIds: true },

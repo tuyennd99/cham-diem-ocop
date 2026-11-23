@@ -9,8 +9,6 @@ import {
   Prisma,
   ProductPublicationState,
   ProductStatus,
-  Role,
-  StaffPermission,
 } from '@prisma/client';
 import {
   isSeoEligibleProduct,
@@ -517,22 +515,14 @@ export class ProductsRepository {
           const registrant = await tx.user.findUnique({
             where: { id: registrantId },
             select: {
-              role: true,
-              roles: true,
-              staffPermissions: true,
+              kind: true,
               verified: true,
               isActive: true,
             },
           });
-          const hasRegistrantRole =
-            registrant &&
-            registrant.role !== Role.JUDGE &&
-            !registrant.staffPermissions?.includes(StaffPermission.SCORE) &&
-            (registrant.role === Role.REGISTRANT ||
-              Boolean(registrant.roles?.includes(Role.REGISTRANT)));
           if (
             !registrant ||
-            !hasRegistrantRole ||
+            registrant.kind !== 'REGISTRANT' ||
             !registrant.verified ||
             !registrant.isActive
           ) {
