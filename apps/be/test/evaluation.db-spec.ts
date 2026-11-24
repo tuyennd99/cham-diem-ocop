@@ -951,6 +951,50 @@ describe('evaluation persistence', () => {
           fixture.productId,
           secondProduct.id,
         ]);
+
+        // Cross-check Prisma vs SQL branches across q (OCOP code + text), categoryId, and evaluationStatus (#104)
+        const secondCodeRow = await prisma.product.findUniqueOrThrow({
+          where: { id: secondProduct.id },
+          select: { codeNumber: true },
+        });
+        const ocopCodeQuery = `OCOP-${String(secondCodeRow.codeNumber).padStart(5, '0')}`;
+        const filterCombos = [
+          {},
+          { categoryId: fixture.categoryId },
+          { q: 'Second Queue' },
+          { q: ocopCodeQuery },
+          { evaluationStatus: EvaluationStatus.SUBMITTED },
+          { evaluationStatus: EvaluationStatus.IN_PROGRESS },
+          { evaluationStatus: EvaluationStatus.EXCLUDED },
+          {
+            categoryId: fixture.categoryId,
+            q: ocopCodeQuery,
+            evaluationStatus: EvaluationStatus.IN_PROGRESS,
+          },
+        ] as const;
+        for (const filter of filterCombos) {
+          const prismaRes = await repository.listQueue(judgeId, {
+            ...filter,
+            sortBy: 'updatedAt',
+            sortDirection: 'desc',
+            page: 1,
+            limit: 50,
+          });
+          for (const sqlSort of ['evalStatus', 'totalScore'] as const) {
+            const sqlRes = await repository.listQueue(judgeId, {
+              ...filter,
+              sortBy: sqlSort,
+              sortDirection: 'asc',
+              page: 1,
+              limit: 50,
+            });
+            expect(sqlRes.total).toBe(prismaRes.total);
+            expect(sqlRes.counts).toEqual(prismaRes.counts);
+            expect(
+              sqlRes.data.map((p: { id: string }) => p.id).sort(),
+            ).toEqual(prismaRes.data.map((p: { id: string }) => p.id).sort());
+          }
+        }
       }),
     );
   });

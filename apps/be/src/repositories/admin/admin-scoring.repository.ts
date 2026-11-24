@@ -496,8 +496,7 @@ export class AdminScoringRepository {
               scopeCountSql,
               dir,
             );
-            const idRows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-              SELECT e."id"
+            const sqlFromAndWhere = Prisma.sql`
               FROM ${databaseObject('evaluations')} e
               JOIN ${databaseObject('products')} p ON p."id" = e."productId"
               JOIN ${databaseObject('users')} ju ON ju."id" = e."judgeId"
@@ -511,10 +510,19 @@ export class AdminScoringRepository {
               LEFT JOIN ${databaseObject('judge_assignments')} ja
                 ON ja."categoryId" = p."categoryId" AND ja."judgeId" = e."judgeId"
               WHERE ${Prisma.join(sqlWhere, ' AND ')}
-              ORDER BY ${scopeOrderSql}
-              LIMIT ${limit} OFFSET ${skip}
-            `);
-            txTotal = await tx.evaluation.count({ where });
+            `;
+            const [idRows, countRows] = await Promise.all([
+              tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+                SELECT e."id"
+                ${sqlFromAndWhere}
+                ORDER BY ${scopeOrderSql}
+                LIMIT ${limit} OFFSET ${skip}
+              `),
+              tx.$queryRaw<Array<{ count: number }>>(
+                Prisma.sql`SELECT COUNT(*)::int AS "count" ${sqlFromAndWhere}`,
+              ),
+            ]);
+            txTotal = countRows[0]?.count ?? 0;
             const orderedIds = idRows.map((item) => item.id);
             if (!orderedIds.length) {
               txRows = [];

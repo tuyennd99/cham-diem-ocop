@@ -77,6 +77,19 @@ export async function findProductIdsMatchingCodeQuery(
     if (typeof baseWhere?.categoryId === 'string') {
       scopeClauses.push(Prisma.sql`p."categoryId" = ${baseWhere.categoryId}`);
     }
+    if (typeof baseWhere?.localityId === 'string') {
+      scopeClauses.push(Prisma.sql`p."localityId" = ${baseWhere.localityId}`);
+    }
+    const idFilter = baseWhere?.id;
+    if (
+      idFilter &&
+      typeof idFilter === 'object' &&
+      'in' in idFilter &&
+      Array.isArray(idFilter.in)
+    ) {
+      if (idFilter.in.length === 0) return [];
+      scopeClauses.push(Prisma.sql`p."id" IN (${Prisma.join(idFilter.in)})`);
+    }
     const statusFilter = baseWhere?.status;
     if (typeof statusFilter === 'string') {
       scopeClauses.push(
