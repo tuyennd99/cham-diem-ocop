@@ -40,12 +40,14 @@ export function registrationUnitToFormValues(
 
 export function resolveWardLocalityCode(
   wardName: string,
-  wards: ReadonlyArray<{ code: string; name: string }>,
+  wards: ReadonlyArray<{ code: string; name: string; name_with_type?: string }>,
   fallbackCode = '',
 ): string {
   const trimmedName = wardName.trim();
   if (!trimmedName) return '';
-  const matched = wards.find((ward) => ward.name === trimmedName);
+  const matched = wards.find(
+    (ward) => ward.name_with_type === trimmedName || ward.name === trimmedName,
+  );
   if (matched) return `XP${matched.code}`;
   return fallbackCode.trim();
 }

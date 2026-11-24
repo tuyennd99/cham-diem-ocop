@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PageContainer, PageHeader, PageSection } from '@/layouts/PageLayout';
 import { useQueryClient } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
@@ -22,7 +22,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { myRegistrationUnitsApi } from '../../api';
 import { AppForm, useAppForm } from '../../components/form';
 import { queryKeys } from '../../constants/query-key';
-import { ADMINISTRATIVE_PROVINCES, useWardsByProvince } from '../../lib/administrative-divisions';
+import {
+  ADMINISTRATIVE_PROVINCES,
+  normalizeProvinceName,
+  normalizeWardName,
+  useAdministrativeWards,
+} from '../../lib/administrative-divisions';
 import { messageOf } from '../../lib/api-error';
 import {
   EMPTY_REGISTRATION_UNIT_FORM,
@@ -36,8 +41,8 @@ import { useMyRegistrationUnits } from '../../queries/registrant';
 import type { RegistrationUnitRecord } from '../../types/registrant';
 
 const PROVINCE_OPTIONS = ADMINISTRATIVE_PROVINCES.map((province) => ({
-  value: province.name,
-  label: province.name,
+  value: province.name_with_type,
+  label: province.name_with_type,
 }));
 
 export function MySettingsPage() {
@@ -310,20 +315,24 @@ function RegistrationUnitFormDialog({
   onOpenChange: (open: boolean) => void;
   onSaved: () => Promise<void>;
 }) {
-  const initialValues = useMemo(
-    () => (editing ? registrationUnitToFormValues(editing) : EMPTY_REGISTRATION_UNIT_FORM),
-    [editing],
-  );
+  const initialValues = useMemo(() => {
+    if (!editing) return EMPTY_REGISTRATION_UNIT_FORM;
+    const rawValues = registrationUnitToFormValues(editing);
+    return {
+      ...rawValues,
+      provinceName: normalizeProvinceName(rawValues.provinceName),
+    };
+  }, [editing]);
   const [selectedProvince, setSelectedProvince] = useState(() => initialValues.provinceName);
   const [modalError, setModalError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const wards = useWardsByProvince(selectedProvince);
+  const { wards, isLoading: wardsLoading } = useAdministrativeWards(selectedProvince);
   const wardOptions = useMemo(
     () =>
       wards.map((ward) => ({
-        value: ward.name,
-        label: ward.name,
+        value: ward.name_with_type,
+        label: ward.name_with_type,
       })),
     [wards],
   );
@@ -334,17 +343,25 @@ function RegistrationUnitFormDialog({
       setSaving(true);
       setModalError('');
       try {
+        const normalizedProvince = normalizeProvinceName(value.provinceName);
+        const normalizedWard =
+          wards.length > 0
+            ? normalizeWardName(value.localityName, wards)
+            : value.localityName.trim();
+        const isSameEditingUnit =
+          editing !== null &&
+          normalizeProvinceName(editing.provinceName) === normalizedProvince &&
+          (editing.localityName.trim() === value.localityName.trim() ||
+            normalizeWardName(editing.localityName, wards) === normalizedWard);
         const computedCode = resolveWardLocalityCode(
-          value.localityName,
+          normalizedWard,
           wards,
-          editing &&
-            editing.provinceName === value.provinceName.trim() &&
-            editing.localityName === value.localityName.trim()
-            ? (editing.localityCode ?? '')
-            : value.localityCode,
+          isSameEditingUnit ? (editing.localityCode ?? '') : value.localityCode,
         );
         const payload = toRegistrationUnitWriteInput({
           ...value,
+          provinceName: normalizedProvince,
+          localityName: normalizedWard,
           localityCode: computedCode,
         });
         if (editing) {
@@ -362,6 +379,24 @@ function RegistrationUnitFormDialog({
       }
     },
   });
+
+  useEffect(() => {
+    if (!editing || wards.length === 0) return;
+    const currentWard = form.state.values.localityName;
+    if (!currentWard) return;
+    const normalizedWard = normalizeWardName(currentWard, wards);
+    if (normalizedWard && normalizedWard !== currentWard) {
+      form.setFieldValue('localityName', normalizedWard);
+      const nextCode = resolveWardLocalityCode(
+        normalizedWard,
+        wards,
+        form.state.values.localityCode,
+      );
+      if (nextCode && nextCode !== form.state.values.localityCode) {
+        form.setFieldValue('localityCode', nextCode);
+      }
+    }
+  }, [editing, form, wards]);
 
   function validateField<K extends keyof RegistrationUnitFormValues>(
     field: K,
@@ -491,8 +526,16 @@ function RegistrationUnitFormDialog({
                   preserveUnknownValue
                   disabled={!selectedProvince}
                   options={wardOptions}
-                  placeholder={selectedProvince ? 'Chọn Xã/Phường' : 'Chọn tỉnh/thành phố trước'}
-                  emptyText='Không tìm thấy Xã/Phường.'
+                  placeholder={
+                    wardsLoading
+                      ? 'Đang tải danh sách Xã/Phường...'
+                      : selectedProvince
+                        ? 'Chọn Xã/Phường'
+                        : 'Chọn tỉnh/thành phố trước'
+                  }
+                  emptyText={
+                    wardsLoading ? 'Đang tải danh sách Xã/Phường...' : 'Không tìm thấy Xã/Phường.'
+                  }
                   onValueChange={(nextWardName) => {
                     const nextCode = resolveWardLocalityCode(nextWardName, wards);
                     form.setFieldValue('localityCode', nextCode);
