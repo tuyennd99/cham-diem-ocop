@@ -20,14 +20,12 @@ import {
   parseAssignmentKey,
   validateAssignmentCriteriaScope,
 } from '../../utils/assignment-coverage';
-import {
-  lockEvaluationCategory,
-  recomputeProductResult,
-} from '../../utils/evaluation-result';
+import { recomputeProductResult } from '../../utils/evaluation-result';
 import {
   assertJudgeEligibleForProduct,
   listEligibleJudges,
 } from '../../utils/judge-assignment';
+import { withLockedProductCategory } from '../../utils/product-tx';
 import { writeAudit, type AuditInput } from '../../utils/audit-log';
 import { AdminProductsRepository } from './admin-products.repository';
 import type { AdminRequestMeta } from './admin-shared';
@@ -268,30 +266,27 @@ export class AdminAssignmentsRepository {
   ) {
     const result = await this.prisma.$transaction(
       async (tx) => {
-        const initial = await tx.product.findUnique({
-          where: { id: productId },
-          select: { id: true, categoryId: true },
-        });
-        if (!initial) throw new NotFoundException('Product not found');
-        await lockEvaluationCategory(tx, initial.categoryId);
-        await tx.$queryRaw(
-          Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-        );
-
-        const product = await tx.product.findUnique({
-          where: { id: productId },
-          select: {
-            id: true,
-            categoryId: true,
-            status: true,
-          },
-        });
-        if (!product) throw new NotFoundException('Product not found');
-        if (product.categoryId !== initial.categoryId) {
-          throw new ConflictException(
+        const locked = await withLockedProductCategory(tx, {
+          productId,
+          loadInitial: () =>
+            tx.product.findUnique({
+              where: { id: productId },
+              select: { id: true, categoryId: true },
+            }),
+          reloadAfterLock: () =>
+            tx.product.findUnique({
+              where: { id: productId },
+              select: {
+                id: true,
+                categoryId: true,
+                status: true,
+              },
+            }),
+          onMissing: 'throw-not-found',
+          categoryChangedMessage:
             'Product category changed while adding judge assignment',
-          );
-        }
+        });
+        const product = locked!.product;
 
         if (product.status === ProductStatus.COMPLETED) {
           throw new ConflictException(
@@ -468,25 +463,23 @@ export class AdminAssignmentsRepository {
   ) {
     await this.prisma.$transaction(
       async (tx) => {
-        const initial = await tx.product.findUnique({
-          where: { id: productId },
-          select: { id: true, categoryId: true },
-        });
-        if (!initial) throw new NotFoundException('Product not found');
-        await lockEvaluationCategory(tx, initial.categoryId);
-        await tx.$queryRaw(
-          Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-        );
-        const product = await tx.product.findUnique({
-          where: { id: productId },
-          select: { id: true, categoryId: true, status: true },
-        });
-        if (!product) throw new NotFoundException('Product not found');
-        if (product.categoryId !== initial.categoryId) {
-          throw new ConflictException(
+        const locked = await withLockedProductCategory(tx, {
+          productId,
+          loadInitial: () =>
+            tx.product.findUnique({
+              where: { id: productId },
+              select: { id: true, categoryId: true },
+            }),
+          reloadAfterLock: () =>
+            tx.product.findUnique({
+              where: { id: productId },
+              select: { id: true, categoryId: true, status: true },
+            }),
+          onMissing: 'throw-not-found',
+          categoryChangedMessage:
             'Product category changed while removing judge assignment',
-          );
-        }
+        });
+        const product = locked!.product;
         if (
           product.status !== ProductStatus.APPROVED &&
           product.status !== ProductStatus.SCORING &&
@@ -584,26 +577,22 @@ export class AdminAssignmentsRepository {
   ) {
     await this.prisma.$transaction(
       async (tx) => {
-        const initial = await tx.product.findUnique({
-          where: { id: productId },
-          select: { id: true, categoryId: true },
-        });
-        if (!initial) throw new NotFoundException('Product not found');
-        await lockEvaluationCategory(tx, initial.categoryId);
-        await tx.$queryRaw(
-          Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-        );
-
-        const product = await tx.product.findUnique({
-          where: { id: productId },
-          select: { id: true, categoryId: true },
-        });
-        if (!product) throw new NotFoundException('Product not found');
-        if (product.categoryId !== initial.categoryId) {
-          throw new ConflictException(
+        await withLockedProductCategory(tx, {
+          productId,
+          loadInitial: () =>
+            tx.product.findUnique({
+              where: { id: productId },
+              select: { id: true, categoryId: true },
+            }),
+          reloadAfterLock: () =>
+            tx.product.findUnique({
+              where: { id: productId },
+              select: { id: true, categoryId: true },
+            }),
+          onMissing: 'throw-not-found',
+          categoryChangedMessage:
             'Product category changed while reopening evaluation',
-          );
-        }
+        });
 
         const evaluation = await tx.evaluation.findFirst({
           where: { id: evaluationId, productId },

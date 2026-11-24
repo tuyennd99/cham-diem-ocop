@@ -25,7 +25,6 @@ import type { AdminProductQueryDto } from '../../dtos/admin-products.dto';
 import { type OrderByBuilder, resolveOrderBy } from '../../prisma/order-by';
 import { PrismaService } from '../../prisma/prisma.service';
 import { databaseObject } from '../../prisma/sql';
-import { lockEvaluationCategory } from '../../utils/evaluation-result';
 import {
   listEligibleJudges,
   resolveRequiredAgencies,
@@ -37,6 +36,11 @@ import {
 import { extractSafeApplicationForm } from '../../utils/registration-snapshot';
 import { writeAudit, type AuditInput } from '../../utils/audit-log';
 import { recordProductStatusEvent } from '../../utils/product-status';
+import {
+  lockProductRow,
+  recordProductResultHistory,
+  withLockedProductCategory,
+} from '../../utils/product-tx';
 import {
   adminProductDetailSelect,
   adminProductSelect,
@@ -244,31 +248,27 @@ export class AdminProductsRepository {
   ) {
     await this.prisma.$transaction(
       async (tx) => {
-        const initial = await tx.product.findUnique({
-          where: { id: productId },
-          select: { id: true, categoryId: true, status: true },
+        const locked = await withLockedProductCategory(tx, {
+          productId,
+          loadInitial: () =>
+            tx.product.findUnique({
+              where: { id: productId },
+              select: { id: true, categoryId: true, status: true },
+            }),
+          reloadAfterLock: () =>
+            tx.product.findUnique({
+              where: { id: productId },
+              select: {
+                id: true,
+                name: true,
+                status: true,
+                categoryId: true,
+              },
+            }),
+          onMissing: 'throw-not-found',
+          categoryChangedMessage: 'Product category changed while approving',
         });
-        if (!initial) throw new NotFoundException('Product not found');
-        await lockEvaluationCategory(tx, initial.categoryId);
-        await tx.$queryRaw(
-          Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-        );
-
-        const product = await tx.product.findUnique({
-          where: { id: productId },
-          select: {
-            id: true,
-            name: true,
-            status: true,
-            categoryId: true,
-          },
-        });
-        if (!product) throw new NotFoundException('Product not found');
-        if (product.categoryId !== initial.categoryId) {
-          throw new ConflictException(
-            'Product category changed while approving',
-          );
-        }
+        const product = locked!.product;
         if (product.status !== ProductStatus.SUBMITTED) {
           throw new ConflictException(
             'Chỉ có thể duyệt hồ sơ đang ở trạng thái Đã nộp (chờ duyệt)',
@@ -416,9 +416,7 @@ export class AdminProductsRepository {
   ) {
     await this.prisma.$transaction(
       async (tx) => {
-        await tx.$queryRaw(
-          Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-        );
+        await lockProductRow(tx, productId);
         const product = await tx.product.findUnique({
           where: { id: productId },
           select: { id: true, status: true },
@@ -477,9 +475,7 @@ export class AdminProductsRepository {
   ) {
     await this.prisma.$transaction(
       async (tx) => {
-        await tx.$queryRaw(
-          Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-        );
+        await lockProductRow(tx, productId);
         const product = await tx.product.findUnique({
           where: { id: productId },
           select: {
@@ -516,26 +512,19 @@ export class AdminProductsRepository {
           },
         });
 
-        await tx.productResultHistory.updateMany({
-          where: { productId, isCurrent: true },
-          data: { isCurrent: false },
-        });
-        await tx.productResultHistory.create({
-          data: {
-            productId,
-            action:
-              product.publicationState === ProductPublicationState.UPDATING
-                ? PRODUCT_RESULT_HISTORY_ACTION.REPUBLISHED
-                : PRODUCT_RESULT_HISTORY_ACTION.PUBLISHED,
-            finalScore: product.finalScore,
-            starRating: product.starRating,
-            isCurrent: true,
-            actorId,
-            reason,
-            snapshot: {
-              evaluationCount: submittedCount,
-              publicationState: ProductPublicationState.PUBLISHED,
-            },
+        await recordProductResultHistory(tx, {
+          productId,
+          action:
+            product.publicationState === ProductPublicationState.UPDATING
+              ? PRODUCT_RESULT_HISTORY_ACTION.REPUBLISHED
+              : PRODUCT_RESULT_HISTORY_ACTION.PUBLISHED,
+          finalScore: product.finalScore,
+          starRating: product.starRating,
+          actorId,
+          reason,
+          snapshot: {
+            evaluationCount: submittedCount,
+            publicationState: ProductPublicationState.PUBLISHED,
           },
         });
 
@@ -569,33 +558,29 @@ export class AdminProductsRepository {
   ) {
     await this.prisma.$transaction(
       async (tx) => {
-        const initial = await tx.product.findUnique({
-          where: { id: productId },
-          select: { id: true, categoryId: true },
+        const locked = await withLockedProductCategory(tx, {
+          productId,
+          loadInitial: () =>
+            tx.product.findUnique({
+              where: { id: productId },
+              select: { id: true, categoryId: true },
+            }),
+          reloadAfterLock: () =>
+            tx.product.findUnique({
+              where: { id: productId },
+              select: {
+                id: true,
+                categoryId: true,
+                status: true,
+                finalScore: true,
+                starRating: true,
+                publicationState: true,
+              },
+            }),
+          onMissing: 'throw-not-found',
+          categoryChangedMessage: 'Product category changed while reopening',
         });
-        if (!initial) throw new NotFoundException('Product not found');
-        await lockEvaluationCategory(tx, initial.categoryId);
-        await tx.$queryRaw(
-          Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-        );
-
-        const product = await tx.product.findUnique({
-          where: { id: productId },
-          select: {
-            id: true,
-            categoryId: true,
-            status: true,
-            finalScore: true,
-            starRating: true,
-            publicationState: true,
-          },
-        });
-        if (!product) throw new NotFoundException('Product not found');
-        if (product.categoryId !== initial.categoryId) {
-          throw new ConflictException(
-            'Product category changed while reopening',
-          );
-        }
+        const product = locked!.product;
         if (product.status !== ProductStatus.COMPLETED) {
           throw new ConflictException(
             'Chỉ có thể mở lại hồ sơ đang ở trạng thái Hoàn tất chấm điểm',
@@ -632,23 +617,16 @@ export class AdminProductsRepository {
         const evalCount = await tx.evaluation.count({
           where: { productId, status: EvaluationStatus.SUBMITTED },
         });
-        await tx.productResultHistory.updateMany({
-          where: { productId, isCurrent: true },
-          data: { isCurrent: false },
-        });
-        await tx.productResultHistory.create({
-          data: {
-            productId,
-            action: PRODUCT_RESULT_HISTORY_ACTION.PRODUCT_REOPENED,
-            finalScore: null,
-            starRating: null,
-            isCurrent: true,
-            actorId,
-            reason,
-            snapshot: {
-              evaluationCount: evalCount,
-              publicationState: nextPubState,
-            },
+        await recordProductResultHistory(tx, {
+          productId,
+          action: PRODUCT_RESULT_HISTORY_ACTION.PRODUCT_REOPENED,
+          finalScore: null,
+          starRating: null,
+          actorId,
+          reason,
+          snapshot: {
+            evaluationCount: evalCount,
+            publicationState: nextPubState,
           },
         });
 

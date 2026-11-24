@@ -31,10 +31,7 @@ import {
   type JudgeQueueQueryDto,
 } from '../dtos/evaluations.dto';
 import { databaseObject } from '../prisma/sql';
-import {
-  lockEvaluationCategory,
-  recomputeProductResult,
-} from '../utils/evaluation-result';
+import { recomputeProductResult } from '../utils/evaluation-result';
 import {
   assertDraftScoresInScope,
   assertEditableEvaluationVersion,
@@ -48,6 +45,7 @@ import {
   withProductCode,
 } from '../utils/product-code';
 import { recordProductStatusEvent } from '../utils/product-status';
+import { withLockedProductCategory } from '../utils/product-tx';
 
 function escapeSqlLike(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
@@ -523,26 +521,29 @@ export class EvaluationsRepository {
     productId: string,
     categoryChangedMessage: string,
   ) {
-    const initial = await tx.product.findUnique({
-      where: { id: productId },
-      select: { categoryId: true },
-    });
-    if (!initial) throw new NotFoundException('Product not found');
-    // Always lock category before product row to avoid deadlocks with assignment changes.
-    await lockEvaluationCategory(tx, initial.categoryId);
-    await tx.$queryRaw(
-      Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-    );
-    const context = await this.getAssignedProduct(
-      tx,
-      judgeId,
+    let loadedContext:
+      Awaited<ReturnType<typeof this.getAssignedProduct>> | undefined;
+    await withLockedProductCategory(tx, {
       productId,
-      false,
-      { omitAttachments: true },
-    );
-    if (context.product.categoryId !== initial.categoryId) {
-      throw new ConflictException(categoryChangedMessage);
-    }
+      loadInitial: () =>
+        tx.product.findUnique({
+          where: { id: productId },
+          select: { categoryId: true },
+        }),
+      reloadAfterLock: async () => {
+        loadedContext = await this.getAssignedProduct(
+          tx,
+          judgeId,
+          productId,
+          false,
+          { omitAttachments: true },
+        );
+        return loadedContext.product;
+      },
+      onMissing: 'throw-not-found',
+      categoryChangedMessage,
+    });
+    const context = loadedContext!;
     const criteria = context.product.category.criteriaSet?.criteria ?? [];
     const assignedCriteria = resolveAllowedCriterionIds(
       context.assignment.criterionIds,

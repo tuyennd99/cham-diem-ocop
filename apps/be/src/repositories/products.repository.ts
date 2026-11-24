@@ -36,6 +36,7 @@ import {
   withProductCode,
 } from '../utils/product-code';
 import { recordProductStatusEvent } from '../utils/product-status';
+import { lockProductRow, withLockedProductCategory } from '../utils/product-tx';
 import { assertCriteriaSetReady } from '../utils/category-availability';
 import { writeAudit } from '../utils/audit-log';
 import {
@@ -607,7 +608,7 @@ export class ProductsRepository {
         ),
       ].sort();
       await this.lockCategoryRows(tx, categoryIds);
-      await this.lockProduct(tx, id);
+      await lockProductRow(tx, id);
       const current = await tx.product.findFirst({
         where: {
           ...this.actorWhere(actor),
@@ -726,29 +727,41 @@ export class ProductsRepository {
 
   async deleteDraft(id: string, actor: ProductMutationActor) {
     return this.prisma.$transaction(async (tx) => {
-      const initial = await tx.product.findFirst({
-        where: { ...this.actorWhere(actor), id, status: ProductStatus.DRAFT },
-        select: { categoryId: true },
+      const locked = await withLockedProductCategory(tx, {
+        productId: id,
+        loadInitial: () =>
+          tx.product.findFirst({
+            where: {
+              ...this.actorWhere(actor),
+              id,
+              status: ProductStatus.DRAFT,
+            },
+            select: { categoryId: true },
+          }),
+        reloadAfterLock: () =>
+          tx.product.findFirst({
+            where: {
+              ...this.actorWhere(actor),
+              id,
+              status: ProductStatus.DRAFT,
+            },
+            select: {
+              id: true,
+              createdById: true,
+              registrantId: true,
+              categoryId: true,
+              localityId: true,
+              name: true,
+              description: true,
+              status: true,
+              formData: true,
+              attachments: { select: { filePath: true } },
+            },
+          }),
+        categoryChangedMessage: 'Product category changed while deleting draft',
       });
-      if (!initial) return null;
-      await this.lockCategoryRows(tx, [initial.categoryId]);
-      await this.lockProduct(tx, id);
-      const product = await tx.product.findFirst({
-        where: { ...this.actorWhere(actor), id, status: ProductStatus.DRAFT },
-        select: {
-          id: true,
-          createdById: true,
-          registrantId: true,
-          categoryId: true,
-          localityId: true,
-          name: true,
-          description: true,
-          status: true,
-          formData: true,
-          attachments: { select: { filePath: true } },
-        },
-      });
-      if (!product) return null;
+      if (!locked) return null;
+      const { product } = locked;
       const deleted = await tx.product.deleteMany({
         where: { ...this.actorWhere(actor), id, status: ProductStatus.DRAFT },
       });
@@ -866,9 +879,7 @@ export class ProductsRepository {
         select: { id: true },
       });
       if (!initial) return null;
-      await tx.$queryRaw(
-        Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-      );
+      await lockProductRow(tx, productId);
       const product = await tx.product.findFirst({
         where: {
           ...this.actorWhere(actor),
@@ -937,9 +948,7 @@ export class ProductsRepository {
         select: { id: true },
       });
       if (!initial) return null;
-      await tx.$queryRaw(
-        Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-      );
+      await lockProductRow(tx, productId);
       const attachment = await tx.attachment.findFirst({
         where: {
           id: attachmentId,
@@ -1045,46 +1054,46 @@ export class ProductsRepository {
     id: string,
     actor: ProductMutationActor,
   ) {
-    const initial = await tx.product.findFirst({
-      where: { ...this.actorWhere(actor), id },
-      select: { categoryId: true },
-    });
-    if (!initial) return null;
-    await this.lockCategoryRows(tx, [initial.categoryId]);
-    await this.lockProduct(tx, id);
-    const product = await tx.product.findFirst({
-      where: {
-        ...this.actorWhere(actor),
-        id,
-        status: { in: editableStatuses },
-      },
-      select: {
-        id: true,
-        codeNumber: true,
-        registrantId: true,
-        categoryId: true,
-        localityId: true,
-        name: true,
-        description: true,
-        status: true,
-        formData: true,
-        category: {
+    const locked = await withLockedProductCategory(tx, {
+      productId: id,
+      loadInitial: () =>
+        tx.product.findFirst({
+          where: { ...this.actorWhere(actor), id },
+          select: { categoryId: true },
+        }),
+      reloadAfterLock: () =>
+        tx.product.findFirst({
+          where: {
+            ...this.actorWhere(actor),
+            id,
+            status: { in: editableStatuses },
+          },
           select: {
             id: true,
+            codeNumber: true,
+            registrantId: true,
+            categoryId: true,
+            localityId: true,
             name: true,
+            description: true,
+            status: true,
+            formData: true,
+            category: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+            registrant: {
+              select: { id: true, fullName: true, email: true, phone: true },
+            },
           },
-        },
-        registrant: {
-          select: { id: true, fullName: true, email: true, phone: true },
-        },
-      },
+        }),
+      categoryChangedMessage: 'Product category changed while submitting',
     });
-    if (!product) return null;
-    if (product.categoryId !== initial.categoryId) {
-      throw new ConflictException('Product category changed while submitting');
-    }
-    await this.assertActiveCategory(tx, product.categoryId);
-    return product;
+    if (!locked) return null;
+    await this.assertActiveCategory(tx, locked.product.categoryId);
+    return locked.product;
   }
 
   private async assertActiveCategory(tx: Prisma.TransactionClient, id: string) {
@@ -1132,12 +1141,6 @@ export class ProductsRepository {
     });
     if (categories.length !== ids.length)
       throw new NotFoundException('Product category not found');
-  }
-
-  private lockProduct(tx: Prisma.TransactionClient, id: string) {
-    return tx.$queryRaw(
-      Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${id} FOR UPDATE`,
-    );
   }
 
   private async lockActiveLocality(tx: Prisma.TransactionClient, id: string) {

@@ -9,6 +9,7 @@ import { PRODUCT_RESULT_HISTORY_ACTION } from '../constants/products';
 import { databaseObject } from '../prisma/sql';
 import { resolveProductRosters } from './judge-assignment';
 import { calculateFinalScore, calculateStars } from './scoring';
+import { recordProductResultHistory } from './product-tx';
 import { recordProductStatusEvent } from './product-status';
 
 export async function lockEvaluationCategory(
@@ -416,22 +417,15 @@ export async function recomputeProductResult(
   }
 
   if (plan.recordResultHistory) {
-    await tx.productResultHistory.updateMany({
-      where: { productId, isCurrent: true },
-      data: { isCurrent: false },
-    });
-    await tx.productResultHistory.create({
-      data: {
-        productId,
-        action: triggerEvent,
-        finalScore: plan.finalScore,
-        starRating: plan.starRating,
-        isCurrent: true,
-        actorId,
-        snapshot: {
-          evaluationCount: plan.evaluationCount,
-          publicationState: plan.nextPublicationState,
-        },
+    await recordProductResultHistory(tx, {
+      productId,
+      action: triggerEvent,
+      finalScore: plan.finalScore,
+      starRating: plan.starRating,
+      actorId,
+      snapshot: {
+        evaluationCount: plan.evaluationCount,
+        publicationState: plan.nextPublicationState,
       },
     });
   }
