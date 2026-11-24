@@ -46,7 +46,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { myRegistrationUnitsApi } from '../../api';
 import {
   ALL,
   ATTACHMENT_TYPE,
@@ -98,7 +97,11 @@ import {
 } from '../../queries/admin-products';
 import { useRegistrantOwners } from '../../queries/admin-users';
 import { useCategories, useLocalities } from '../../queries/common';
-import { useMyProduct, useMyRegistrationUnits } from '../../queries/registrant';
+import {
+  useMyProduct,
+  useMyRegistrationUnitMutations,
+  useMyRegistrationUnits,
+} from '../../queries/registrant';
 import type {
   RegistrantProduct as Product,
   RegistrantFormData as RegistrationFormData,
@@ -348,6 +351,7 @@ export function ProductDraftEditor({ mode, productId, returnSearch }: ProductDra
     mode === PRODUCT_WORKSPACE_MODE.ADMIN && canManage && !productId,
   );
   const commands = useProductDraftCommands(mode, { registrantId, reason });
+  const unitMutations = useMyRegistrationUnitMutations();
 
   const form = useAppForm({
     defaultValues: baselineValues,
@@ -489,7 +493,7 @@ export function ProductDraftEditor({ mode, productId, returnSearch }: ProductDra
         const unitSaveResult = await quickSaveRegistrationUnitAfterDraft({
           enabled: shouldSaveUnit,
           values: value,
-          createUnit: (unitPayload) => myRegistrationUnitsApi.create(unitPayload),
+          createUnit: (unitPayload) => unitMutations.create(unitPayload),
         });
 
         const isSubmittedResult = result.kind === DRAFT_SAVE_RESULT_KIND.SUBMITTED;
@@ -497,9 +501,6 @@ export function ProductDraftEditor({ mode, productId, returnSearch }: ProductDra
         if (unitSaveResult.kind === QUICK_SAVE_UNIT_OUTCOME.SAVED) {
           setSelectedUnitId(unitSaveResult.nextSelectedUnitId);
           setSaveUnitToSettings(false);
-          await queryClient.invalidateQueries({
-            queryKey: queryKeys.myRegistrationUnits.all,
-          });
           toast.success(
             isSubmittedResult
               ? wasReturned
@@ -513,9 +514,7 @@ export function ProductDraftEditor({ mode, productId, returnSearch }: ProductDra
           setSaveUnitToSettings(unitSaveResult.nextSaveUnitToSettings);
           setUnitSaveNotice(unitSaveResult.message);
           if (unitSaveResult.kind === QUICK_SAVE_UNIT_OUTCOME.UNKNOWN) {
-            void queryClient.invalidateQueries({
-              queryKey: queryKeys.myRegistrationUnits.all,
-            });
+            void unitMutations.invalidate();
           }
           if (isSubmittedResult) {
             toast.warning(

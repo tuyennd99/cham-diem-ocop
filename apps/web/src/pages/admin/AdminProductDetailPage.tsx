@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { PageContainer, PageHeader, PageSection } from '@/layouts/PageLayout';
 import type { ProductStatus } from '@ocop/shared';
-import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useBlocker, useNavigate } from '@tanstack/react-router';
 import {
   AlertTriangle,
@@ -11,11 +10,11 @@ import {
   ChevronRight,
   RotateCcw,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import AlertError from '@/components/alert-error';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormField } from '@/components/form-field';
 import PageSpin from '@/components/page-spin';
+import { ProductReviewDialog } from '@/components/products/ProductReviewDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,7 +28,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-import { myProductsApi } from '../../api';
 import type { AddProductJudgeAssignmentResponse } from '../../api/admin-products';
 import {
   ADMIN_MODAL_ACTION,
@@ -42,7 +40,6 @@ import {
   STAFF_PERMISSION,
 } from '../../constants/consts';
 import { PRODUCT_STATUS_TONE } from '../../constants/product-status';
-import { queryKeys } from '../../constants/query-key';
 import { formatDateTime } from '../../lib/admin-date';
 import {
   toAdminProductApiQuery,
@@ -65,8 +62,7 @@ import {
   useProductEligibleJudges,
   type AdminProductMode,
 } from '../../queries/admin-products';
-import { useMyProduct } from '../../queries/registrant';
-import type { RegistrantProduct } from '../../types/registrant';
+import { useMyProduct, useMyProductMutations } from '../../queries/registrant';
 import { AdminProductResultsPage } from './AdminProductResultsPage';
 import { AssignmentActionDialog } from './product-detail/AssignmentActionDialog';
 import { ProductFilesTab } from './product-detail/ProductFilesTab';
@@ -200,7 +196,6 @@ export function AdminProductDetailPage({
   const isOwner = mode === PRODUCT_WORKSPACE_MODE.OWNER;
   const adminMode: AdminProductMode = isOwner ? PRODUCT_WORKSPACE_MODE.REGISTRATIONS : mode;
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const session = useSession();
   const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
   const canView = hasStaffPermission(session?.user, STAFF_PERMISSION.ADMIN_VIEW);
@@ -249,6 +244,7 @@ export function AdminProductDetailPage({
   const refetch = isOwner ? ownerQuery.refetch : adminQuery.refetch;
 
   const actions = useAdminProductMutations(productId, adminMode, canManage);
+  const ownerActions = useMyProductMutations();
 
   const [confirmAction, setConfirmAction] = useState<AdminModalKind>(null);
   const [removingAttachment, setRemovingAttachment] = useState<{
@@ -391,23 +387,17 @@ export function AdminProductDetailPage({
     const issues = getSavedProductSubmitIssues(product);
     if (issues.length > 0) {
       setError(issues[0]);
-      toast.error(issues[0]);
       return;
     }
     setBusy(true);
     setError('');
     setStatusNote('');
     try {
-      const { data } = await myProductsApi.submit(productId);
-      queryClient.setQueryData(queryKeys.myProducts.detail(productId), data);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myProducts.listAll });
+      await ownerActions.submit(productId);
       setConfirmAction(null);
       setStatusNote('Đã nộp hồ sơ tới hội đồng đánh giá.');
-      toast.success('Đã nộp hồ sơ tới hội đồng đánh giá.');
     } catch (cause) {
-      const msg = messageOf(cause);
-      setError(msg);
-      toast.error(msg);
+      setError(messageOf(cause));
     } finally {
       setBusy(false);
     }
@@ -419,10 +409,7 @@ export function AdminProductDetailPage({
     setError('');
     setStatusNote('');
     try {
-      await myProductsApi.remove(productId);
-      queryClient.removeQueries({ queryKey: queryKeys.myProducts.detail(productId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myProducts.listAll });
-      toast.success('Đã xóa bản nháp sản phẩm.');
+      await ownerActions.remove(productId);
       savedNavigation.current = true;
       try {
         await navigate({ to: '/my/products' });
@@ -430,9 +417,7 @@ export function AdminProductDetailPage({
         savedNavigation.current = false;
       }
     } catch (cause) {
-      const msg = messageOf(cause);
-      setError(msg);
-      toast.error(msg);
+      setError(messageOf(cause));
     } finally {
       setBusy(false);
     }
@@ -444,25 +429,11 @@ export function AdminProductDetailPage({
     setError('');
     setStatusNote('');
     try {
-      await myProductsApi.removeAttachment(productId, attachmentId);
-      queryClient.setQueryData<RegistrantProduct>(
-        queryKeys.myProducts.detail(productId),
-        (current) =>
-          current
-            ? {
-                ...current,
-                attachments: current.attachments.filter((file) => file.id !== attachmentId),
-              }
-            : current,
-      );
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myProducts.listAll });
+      await ownerActions.removeAttachment({ productId, attachmentId });
       setRemovingAttachment(null);
       setStatusNote('Đã xóa tệp đính kèm.');
-      toast.success('Đã xóa tệp đính kèm.');
     } catch (cause) {
-      const msg = messageOf(cause);
-      setError(msg);
-      toast.error(msg);
+      setError(messageOf(cause));
     } finally {
       setBusy(false);
     }
@@ -880,6 +851,39 @@ export function AdminProductDetailPage({
       ) : (
         <>
           {(() => {
+            if (
+              confirmAction === ADMIN_MODAL_ACTION.APPROVE ||
+              confirmAction === ADMIN_MODAL_ACTION.RETURN
+            ) {
+              const reviewMode = confirmAction;
+              return (
+                <ProductReviewDialog
+                  open
+                  mode={reviewMode}
+                  productName={product.name}
+                  product={product}
+                  registrantName={registrantName}
+                  reason={reason}
+                  reasonFieldId='admin-product-action-reason'
+                  busy={busy}
+                  error={error}
+                  onReasonChange={setReason}
+                  onClose={requestCloseDialog}
+                  onConfirm={() =>
+                    void runAdmin(
+                      (confirmedReason) =>
+                        reviewMode === ADMIN_MODAL_ACTION.APPROVE
+                          ? actions.approve(confirmedReason || undefined)
+                          : actions.returnProduct(confirmedReason),
+                      {
+                        requireReason: reviewMode === ADMIN_MODAL_ACTION.RETURN,
+                        successText: ADMIN_MODAL_DIALOG_CONFIG[reviewMode].successText,
+                      },
+                    )
+                  }
+                />
+              );
+            }
             const activeAction = confirmAction ?? ADMIN_MODAL_ACTION.REOPEN;
             const modalConfig = ADMIN_MODAL_DIALOG_CONFIG[activeAction];
             const actionHandlers: Record<

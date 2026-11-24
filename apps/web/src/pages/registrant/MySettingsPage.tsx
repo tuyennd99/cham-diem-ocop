@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PageContainer, PageHeader, PageSection } from '@/layouts/PageLayout';
-import { useQueryClient } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import AlertError from '@/components/alert-error';
@@ -19,9 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { myRegistrationUnitsApi } from '../../api';
 import { AppForm, useAppForm } from '../../components/form';
-import { queryKeys } from '../../constants/query-key';
 import {
   ADMINISTRATIVE_PROVINCES,
   normalizeProvinceName,
@@ -37,7 +34,7 @@ import {
   validateRegistrationUnitInput,
   type RegistrationUnitFormValues,
 } from '../../lib/registration-units';
-import { useMyRegistrationUnits } from '../../queries/registrant';
+import { useMyRegistrationUnitMutations, useMyRegistrationUnits } from '../../queries/registrant';
 import type { RegistrationUnitRecord } from '../../types/registrant';
 
 const PROVINCE_OPTIONS = ADMINISTRATIVE_PROVINCES.map((province) => ({
@@ -46,8 +43,8 @@ const PROVINCE_OPTIONS = ADMINISTRATIVE_PROVINCES.map((province) => ({
 }));
 
 export function MySettingsPage() {
-  const queryClient = useQueryClient();
   const unitsQuery = useMyRegistrationUnits();
+  const unitMutations = useMyRegistrationUnitMutations();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<RegistrationUnitRecord | null>(null);
   const [modalSession, setModalSession] = useState(0);
@@ -74,11 +71,7 @@ export function MySettingsPage() {
     setActionError('');
     setDeletingId(deletingUnit.id);
     try {
-      await myRegistrationUnitsApi.remove(deletingUnit.id);
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.myRegistrationUnits.all,
-      });
-      toast.success('Đã xóa đơn vị đăng ký.');
+      await unitMutations.remove(deletingUnit.id);
       setDeletingUnit(null);
     } catch (err) {
       setActionError(messageOf(err));
@@ -271,10 +264,9 @@ export function MySettingsPage() {
         open={modalOpen}
         editing={editing}
         onOpenChange={setModalOpen}
-        onSaved={async () => {
-          await queryClient.invalidateQueries({
-            queryKey: queryKeys.myRegistrationUnits.all,
-          });
+        onCreateUnit={unitMutations.create}
+        onUpdateUnit={unitMutations.update}
+        onSaved={() => {
           setModalOpen(false);
           setEditing(null);
         }}
@@ -308,12 +300,16 @@ function RegistrationUnitFormDialog({
   open,
   editing,
   onOpenChange,
+  onCreateUnit,
+  onUpdateUnit,
   onSaved,
 }: {
   open: boolean;
   editing: RegistrationUnitRecord | null;
   onOpenChange: (open: boolean) => void;
-  onSaved: () => Promise<void>;
+  onCreateUnit: ReturnType<typeof useMyRegistrationUnitMutations>['create'];
+  onUpdateUnit: ReturnType<typeof useMyRegistrationUnitMutations>['update'];
+  onSaved: () => void;
 }) {
   const initialValues = useMemo(() => {
     if (!editing) return EMPTY_REGISTRATION_UNIT_FORM;
@@ -365,13 +361,13 @@ function RegistrationUnitFormDialog({
           localityCode: computedCode,
         });
         if (editing) {
-          await myRegistrationUnitsApi.update(editing.id, payload);
+          await onUpdateUnit({ id: editing.id, payload });
           toast.success('Đã cập nhật đơn vị đăng ký.');
         } else {
-          await myRegistrationUnitsApi.create(payload);
+          await onCreateUnit(payload);
           toast.success('Đã thêm đơn vị đăng ký.');
         }
-        await onSaved();
+        onSaved();
       } catch (err) {
         setModalError(messageOf(err));
       } finally {

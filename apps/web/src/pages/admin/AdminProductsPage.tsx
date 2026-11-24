@@ -6,7 +6,6 @@ import type {
   LocalityRecord,
   ProductStatus,
 } from '@ocop/shared';
-import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import {
   CheckCircle2,
@@ -21,12 +20,15 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import AlertError from '@/components/alert-error';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormField } from '@/components/form-field';
 import { ImagePreviewDialog, type ImagePreviewItem } from '@/components/image-preview-dialog';
 import PageSpin from '@/components/page-spin';
+import {
+  ProductReviewDialog,
+  type ProductReviewAction,
+} from '@/components/products/ProductReviewDialog';
 import { ProvinceCombobox } from '@/components/province-combobox';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -42,19 +44,9 @@ import {
   ComboboxTrigger,
 } from '@/components/ui/combobox';
 import { DataTable, type DataTableColumnDef } from '@/components/ui/data-table';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { adminProductsApi, myProductsApi } from '../../api';
 import {
   ADMIN_MODAL_ACTION,
   ALL,
@@ -73,7 +65,6 @@ import {
   PRODUCT_STATUS_TONE,
   REGISTRANT_PRODUCT_STATUS_LABEL,
 } from '../../constants/product-status';
-import { queryKeys } from '../../constants/query-key';
 import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
 import { PageContainer, PageHeader } from '../../layouts';
 import {
@@ -101,9 +92,13 @@ import { getSavedProductSubmitIssues } from '../../lib/save-product-draft';
 import { hasStaffPermission } from '../../lib/session-contract';
 import { PrivateAttachmentThumbnail } from '../../pages/registrant/AttachmentLink';
 import { useAdminCategories, useAdminCategoryDetail } from '../../queries/admin-catalogs';
-import { useAdminProductList, type AdminProductMode } from '../../queries/admin-products';
+import {
+  useAdminProductList,
+  useAdminProductMutations,
+  type AdminProductMode,
+} from '../../queries/admin-products';
 import { useCategories, useLocalities } from '../../queries/common';
-import { useMyProducts } from '../../queries/registrant';
+import { useMyProductMutations, useMyProducts } from '../../queries/registrant';
 import type { RegistrantProduct } from '../../types/registrant';
 
 export type ProductListViewMode = AdminProductMode | typeof PRODUCT_WORKSPACE_MODE.OWNER;
@@ -180,10 +175,11 @@ export function AdminProductsPage({
     mode === PRODUCT_WORKSPACE_MODE.REGISTRATIONS
       ? PRODUCT_WORKSPACE_MODE.REGISTRATIONS
       : PRODUCT_WORKSPACE_MODE.PRODUCTS;
-  const queryClient = useQueryClient();
   const session = useSession();
   const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
   const canReview = hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_REVIEW);
+  const adminMutations = useAdminProductMutations(undefined, adminMode, canManage);
+  const ownerMutations = useMyProductMutations();
   const {
     appliedSearch,
     applySearch,
@@ -215,7 +211,7 @@ export function AdminProductsPage({
     product: RegistrantProduct;
   } | null>(null);
   const [adminActionState, setAdminActionState] = useState<{
-    mode: typeof ADMIN_MODAL_ACTION.APPROVE | typeof ADMIN_MODAL_ACTION.RETURN;
+    mode: ProductReviewAction;
     product: AdminProductListItem;
   } | null>(null);
   const [adminActionReason, setAdminActionReason] = useState('');
@@ -297,30 +293,18 @@ export function AdminProductsPage({
     setActionError('');
     try {
       if (confirmMode === ADMIN_MODAL_ACTION.DELETE) {
-        await myProductsApi.remove(product.id);
-        queryClient.removeQueries({ queryKey: queryKeys.myProducts.detail(product.id) });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.myProducts.listAll });
-        toast.success('Đã xóa bản nháp sản phẩm.');
+        await ownerMutations.remove(product.id);
       } else {
         const issues = getSavedProductSubmitIssues(product);
         if (issues.length > 0) {
           setActionError(issues[0]);
-          toast.error(issues[0]);
           return;
         }
-        const { data: updated } = await myProductsApi.submit(product.id);
-        queryClient.setQueryData<RegistrantProduct>(
-          queryKeys.myProducts.detail(product.id),
-          (current) => (current ? { ...current, ...updated } : updated),
-        );
-        void queryClient.invalidateQueries({ queryKey: queryKeys.myProducts.listAll });
-        toast.success('Đã nộp hồ sơ tới hội đồng đánh giá.');
+        await ownerMutations.submit(product.id);
       }
       setConfirmState(null);
     } catch (cause) {
-      const msg = messageOf(cause);
-      setActionError(msg);
-      toast.error(msg);
+      setActionError(messageOf(cause));
     } finally {
       setBusy(false);
     }
@@ -338,26 +322,14 @@ export function AdminProductsPage({
     setActionError('');
     try {
       if (actionMode === ADMIN_MODAL_ACTION.APPROVE) {
-        await adminProductsApi.approve(product.id, trimmedReason || undefined);
+        await adminMutations.approve(trimmedReason || undefined, product.id);
       } else {
-        await adminProductsApi.returnProduct(product.id, trimmedReason);
+        await adminMutations.returnProduct(trimmedReason, product.id);
       }
-      void queryClient.invalidateQueries({ queryKey: queryKeys.adminProducts.all });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.all });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.judge.all });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myProducts.all });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.publicProducts.all });
-      toast.success(
-        actionMode === ADMIN_MODAL_ACTION.APPROVE
-          ? 'Đã duyệt hồ sơ và tự động phân công giám khảo theo cơ quan quản lý.'
-          : 'Đã trả lại hồ sơ cho người đăng ký.',
-      );
       setAdminActionState(null);
       setAdminActionReason('');
     } catch (cause) {
-      const msg = messageOf(cause);
-      setActionError(msg);
-      toast.error(msg);
+      setActionError(messageOf(cause));
     } finally {
       setBusy(false);
     }
@@ -1644,115 +1616,25 @@ export function AdminProductsPage({
             />
           );
         })()}
-      {!isOwner && (
-        <Dialog
-          open={adminActionState !== null}
-          onOpenChange={(open) => {
-            if (!open && !busy) {
-              setAdminActionState(null);
-              setAdminActionReason('');
-              setActionError('');
-            }
+      {!isOwner && adminActionState && (
+        <ProductReviewDialog
+          open
+          mode={adminActionState.mode}
+          productName={adminActionState.product.name}
+          product={adminActionState.product}
+          registrantName={adminActionState.product.registrant?.fullName}
+          reason={adminActionReason}
+          reasonFieldId='admin-table-action-reason'
+          busy={busy}
+          error={actionError}
+          onReasonChange={setAdminActionReason}
+          onClose={() => {
+            setAdminActionState(null);
+            setAdminActionReason('');
+            setActionError('');
           }}
-        >
-          <DialogContent className='admin-dialog max-w-lg' data-admin-ui='true'>
-            <DialogHeader className='pr-6'>
-              <DialogTitle>
-                {adminActionState?.mode === ADMIN_MODAL_ACTION.RETURN
-                  ? 'Trả lại hồ sơ sản phẩm'
-                  : 'Duyệt hồ sơ sản phẩm'}
-              </DialogTitle>
-              <DialogDescription>
-                {adminActionState?.mode === ADMIN_MODAL_ACTION.RETURN
-                  ? 'Hồ sơ sẽ chuyển về trạng thái Bị trả lại kèm lý do để người đăng ký chỉnh sửa và nộp lại.'
-                  : 'Sau khi duyệt, hệ thống tự động phân công tất cả giám khảo đang hoạt động thuộc các cơ quan quản lý của phân loại sản phẩm này.'}
-              </DialogDescription>
-            </DialogHeader>
-            {adminActionState && (
-              <div className='border-border bg-secondary/70 rounded-md border px-3.5 py-2.5 text-sm'>
-                <div className='text-fg font-semibold'>{adminActionState.product.name}</div>
-                <div className='text-muted mt-0.5 text-xs'>
-                  Mã hồ sơ: {displayProductCode(adminActionState.product)}
-                  {adminActionState.product.registrant?.fullName
-                    ? ` · ${adminActionState.product.registrant.fullName}`
-                    : ''}
-                </div>
-              </div>
-            )}
-            <div className='flex flex-col gap-4'>
-              <FormField
-                label={
-                  adminActionState?.mode === ADMIN_MODAL_ACTION.RETURN
-                    ? 'Lý do trả lại hồ sơ'
-                    : 'Ghi chú (tùy chọn)'
-                }
-                htmlFor='admin-table-action-reason'
-                required={adminActionState?.mode === ADMIN_MODAL_ACTION.RETURN}
-              >
-                {adminActionState?.mode === ADMIN_MODAL_ACTION.RETURN ? (
-                  <Textarea
-                    id='admin-table-action-reason'
-                    rows={4}
-                    className='min-h-24 resize-y'
-                    value={adminActionReason}
-                    maxLength={255}
-                    disabled={busy}
-                    placeholder='Nhập rõ nội dung cần người đăng ký bổ sung hoặc chỉnh sửa…'
-                    onChange={(event) => setAdminActionReason(event.target.value)}
-                    required
-                  />
-                ) : (
-                  <Input
-                    id='admin-table-action-reason'
-                    value={adminActionReason}
-                    maxLength={255}
-                    disabled={busy}
-                    placeholder='Nhập lý do hoặc ghi chú…'
-                    onChange={(event) => setAdminActionReason(event.target.value)}
-                  />
-                )}
-              </FormField>
-              {actionError ? (
-                <AlertError title='Không thể thực hiện thao tác' errors={[actionError]} />
-              ) : null}
-              <DialogFooter className='pt-2'>
-                <Button
-                  type='button'
-                  variant='outline'
-                  disabled={busy}
-                  onClick={() => {
-                    setAdminActionState(null);
-                    setAdminActionReason('');
-                    setActionError('');
-                  }}
-                >
-                  Hủy
-                </Button>
-                {adminActionState?.mode === ADMIN_MODAL_ACTION.RETURN ? (
-                  <Button
-                    type='button'
-                    variant='destructive'
-                    loading={busy}
-                    disabled={busy || !adminActionReason.trim()}
-                    onClick={() => void executeAdminTableAction()}
-                  >
-                    {busy ? 'Đang trả lại…' : 'Xác nhận trả lại hồ sơ'}
-                  </Button>
-                ) : (
-                  <Button
-                    type='button'
-                    variant='primary'
-                    loading={busy}
-                    disabled={busy}
-                    onClick={() => void executeAdminTableAction()}
-                  >
-                    {busy ? 'Đang duyệt…' : 'Xác nhận duyệt hồ sơ'}
-                  </Button>
-                )}
-              </DialogFooter>
-            </div>
-          </DialogContent>
-        </Dialog>
+          onConfirm={() => void executeAdminTableAction()}
+        />
       )}
       <ImagePreviewDialog
         items={previewGallery?.items ?? []}
