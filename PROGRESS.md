@@ -25,6 +25,21 @@
   - `PRINT_CHECK_URL=http://localhost:5173 node apps/web/test/print-layout.check.cjs`: PASS (cả 2 phiếu `registration` và `results` ở 320–1440px và PDF A4 1 trang).
   - Kiểm tra giao diện trực tiếp bằng MCP `agent-desktop` trên Edge (`http://localhost:5173` với backend PostgreSQL cục bộ `127.0.0.1:5432/ocop_local_test`): xác nhận `/`, `/products`, `/products/seed-product-04` (bề rộng `.container` và thẻ giữ nguyên), `/403` (`h1` hiển thị đúng `sm:text-4xl` và `mb-0` không cần `!`), `/my/products`, `/my/products/new` (`ProductDraftEditor`), `/account`, `/admin` (`AdminDashboardPage`), `/admin/products`, `/admin/products/seed-product-04` (tab Thông tin và Kết quả với `h3 mb-0` + `.status-badge whitespace-normal!`), `/admin/users`, Lightbox (`yet-another-react-lightbox`) và xem trước bản in (`/print/products/seed-product-04/registration`) không lỗi bố cục hay tràn chữ.
 
+### Ticket `#80`: Tách bảng định kiểu thành 4 phân vùng CSS theo miền (Đã xong)
+- Tách [styles.css](apps/web/src/styles.css) thành 4 phân vùng trong `apps/web/src/styles/` và giữ [styles.css](apps/web/src/styles.css) làm điểm nạp `@import` tuần tự duy nhất (6 dòng `@import`: `tailwindcss`, `tw-animate-css`, `./styles/tokens.css`, `./styles/public.css`, `./styles/workspace.css`, `./styles/print.css`):
+  - [tokens.css](apps/web/src/styles/tokens.css): `@theme inline`, `:root`, `@layer base`, `@layer components` nền (`.button`), `[data-slot='combobox-input']`, các primitive dùng chung (`.container`, `.section`, `.skip-link`, `.record-*`, `.empty-media`, `.pagination`, `.route-panel`, skeleton, toàn bộ hệ `.status-badge`/`.status-*` theo đúng thứ tự cascade, `yarl__thumbnails_vignette`).
+  - [public.css](apps/web/src/styles/public.css): header, footer, trang chủ, danh mục công khai (`/products`) và chi tiết sản phẩm công khai (`/products/$id`).
+  - [workspace.css](apps/web/src/styles/workspace.css): khung xác thực, application shell/sidebar, `[data-admin-ui='true']`, tài khoản, người dùng, giám khảo, quản trị, dossier tệp và trình soạn thảo bản nháp.
+  - [print.css](apps/web/src/styles/print.css): thanh công cụ xem trước bản in, phiếu in OCOP A4, quy tắc `@media screen` cho bản xem trước in và toàn bộ `@media print` (nạp cuối cùng).
+- Rà soát và tách chọn lọc bộ chọn trùng (`.text-link:hover` vào `tokens.css`, `.primary-nav a:hover`/`.footer-grid a:hover` vào `public.css`, giữ nguyên thứ tự hệ `.status-badge` trong `tokens.css`, giữ `.public-catalog .lookup-controls` ở `public.css`) để bảo toàn thứ tự cascade.
+- Kiểm chứng sau chỉnh sửa cuối:
+  - `pnpm --filter @ocop/web format:check`: PASS.
+  - `pnpm --filter @ocop/web typecheck` & `pnpm --filter @ocop/web exec tsc --noEmit -p tsconfig.form-tests.json`: PASS.
+  - `pnpm --filter @ocop/web build`: PASS — tạo đúng một stylesheet bundle chính `dist/assets/index-DU54F9to.css` (178.13 kB) + `dist/assets/image-preview-dialog-DxUxRk7Q.css` (10.26 kB), được nhúng trong `dist/index.html` và bundle SSR.
+  - Web unit tests: 15 suites, 92/92 PASS; 9/9 `.check.mjs` scripts: PASS.
+  - `PRINT_CHECK_URL=http://localhost:5173 node apps/web/test/print-layout.check.cjs`: PASS (`registration` & `results` 320–1440px, PDF A4 1 trang).
+  - Kiểm tra giao diện trực tiếp bằng MCP `agent-desktop` trên Edge (`http://localhost:5173`): đối chiếu không sai lệch hiển thị trên `/`, `/products`, `/products/seed-product-04`, `/login`, `/judge` (`JudgeQueuePage`), `/judge/products/seed-product-06` (`JudgeEvaluationPage`), `/admin/registrations` (Chủ trì), `/admin` (`AdminDashboardPage`), `/admin/products`, `/admin/products/seed-product-05` và `/print/products/seed-product-05/registration`.
+
 ## 2026-11-23 — Đặc tả 1: Tách tài khoản Người dùng/Nội bộ & RBAC theo bảng `Role` và 8 quyền chi tiết (#68: #70–#74)
 
 Nhánh tích hợp: `feat/specs-68-69`, đặc tả [2026-11-23-roles-single-source-of-truth-spec.md](docs/superpowers/specs/2026-11-23-roles-single-source-of-truth-spec.md). Đã hoàn tất chuỗi Expand–Contract qua 5 ticket `#70`–`#74` (`#70` `61366c8`, `#71` `8623a53`, `#72` `0409b30`, `#73` `81d4684`, `#74` contract migration `0025_contract_drop_legacy_user_rbac`), xóa mã phân quyền di sản (`staff-permissions.ts`, `roles.decorator.ts`, `USER_ROLE`, `LEGACY_STAFF_PERMISSION`), cập nhật `AGENTS.md` và ghi bằng chứng kiểm chứng lên `#7`.
