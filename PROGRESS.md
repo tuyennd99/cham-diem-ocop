@@ -28,7 +28,20 @@
   - `#87`: Trên `/admin` và `/admin/reports`, `Network -> JS` không tải chunk xã/phường; `AnalyticsFilterBar` mở rộng hiển thị đủ 5 bộ lọc (`?year=2026&assessmentYear=2026`), chọn `Cà Mau` mở khóa ô địa bàn cụ thể và bấm `Xóa bộ lọc` đặt lại về `year=2026`.
   - `#88`: Trên `/admin/users` (tab `Người dùng`, `Vai trò`, `Đơn vị`) và `/admin/scoring-forms` (tab `Bộ phiếu`, `Phiếu chấm thực tế`), `Network -> Fetch/XHR` chỉ gọi API của tab đang mở; điều hướng `/products?page=99` tự kẹp về `/products` và `/admin/scoring-forms?page=99&limit=20` tự kẹp về `page=2&limit=20`.
 
-## 2026-11-24 — Tách lõi quyết định thuần khỏi Prisma Repository (#93: đang triển khai `#94`, `#96`; `#95` chờ `#92`)
+## 2026-11-24 — Xóa `AdminRepository`, tách `AdminService` theo miền, hợp nhất `PrintDataService` và tách `RegistrationUnits` (#89: #90, #91, #92)
+
+Đặc tả: [2026-11-24-admin-repository-and-print-data-consolidation-spec.md](docs/superpowers/specs/2026-11-24-admin-repository-and-print-data-consolidation-spec.md). Phạm vi 100% backend trong `apps/be` (0 migration DB, giữ nguyên HTTP contract và `AppModule` phẳng).
+
+- **Ticket `#90` (Đã đóng, commit `f308405`)**: Hợp nhất đủ 6 luồng in vào [print-data.service.ts](apps/be/src/services/print-data.service.ts), tách `resolveStaffScoringAccess` tại [staff-access.ts](apps/be/src/utils/staff-access.ts), tách [registration-units.repository.ts](apps/be/src/repositories/registration-units.repository.ts) + [registration-units.service.ts](apps/be/src/services/registration-units.service.ts) khỏi `ProductsRepository`/`ProductsService`, bổ sung [print-data.service.spec.ts](apps/be/src/services/print-data.service.spec.ts) và cập nhật [registration-units.service.spec.ts](apps/be/src/services/registration-units.service.spec.ts).
+- **Ticket `#91` (Đã đóng, commit `c4aa475`)**: Chuyển toàn bộ 6 thao tác tài khoản Nhân sự/Giám khảo (`listJudges`, `createJudge`, `updateJudge`, `deactivateJudge`, `resetJudgePassword`, `updateStaffAccess`) từ `AdminAssignmentsRepository`/`AdminRepository`/`AdminService` về [admin-users.repository.ts](apps/be/src/repositories/admin-users.repository.ts) và [admin-users.service.ts](apps/be/src/services/admin-users.service.ts), chuyển `PUT /admin/users/:id/staff-access` sang [admin-users.controller.ts](apps/be/src/controllers/admin-users.controller.ts) và giữ nguyên 5 route `/admin/judges*` trên [admin.controller.ts](apps/be/src/controllers/admin.controller.ts).
+- **Ticket `#92` (Đã đóng, commit `85d1de2`)**: Xóa `admin.repository.ts` và `admin.service.ts`, tách 4 service miền ([admin-products.service.ts](apps/be/src/services/admin-products.service.ts), [admin-analytics.service.ts](apps/be/src/services/admin-analytics.service.ts), [admin-scoring.service.ts](apps/be/src/services/admin-scoring.service.ts), [admin-assignments.service.ts](apps/be/src/services/admin-assignments.service.ts)) tiêm trực tiếp 4 sub-repository DI dùng chung 1 bản thể duy nhất, cập nhật 4 controller quản trị và 7 bộ unit/DB test liên quan.
+
+Đã xác minh sau commit `85d1de2` trên PostgreSQL cục bộ cô lập (`127.0.0.1:5432/ocop`, schema tạm):
+- `pnpm --filter @ocop/api lint:check`, `pnpm --filter @ocop/api typecheck`, `pnpm --filter @ocop/api build`: PASS.
+- `pnpm --filter @ocop/api exec jest --runInBand`: PASS — 40 suites, 320/320 tests (`7.156 s`).
+- DB tests (10 suites: `openapi`, `admin-scoring-print`, `registration-units`, `admin-users`, `staff-access`, `assignment`, `judge-assignment`, `admin-products`, `admin-reports-dashboard`, `workflow-issues-6-to-13`): PASS — 10/10 suites, 64/64 tests (`84.139 s`).
+
+## 2026-11-24 — Tách lõi quyết định thuần khỏi Prisma Repository (#93: #94, #95, #96)
 
 Đặc tả: [2026-11-24-pure-decision-cores-from-prisma-spec.md](docs/superpowers/specs/2026-11-24-pure-decision-cores-from-prisma-spec.md). Không phát sinh migration cơ sở dữ liệu; chỉ sửa `apps/be`, giữ nguyên `apps/web`, `@ocop/shared` và `evaluations.repository.spec.ts`.
 
@@ -39,20 +52,20 @@
 - **Ticket `#96` (Đã đóng, commit `c3e9c47`)**:
   - Tạo [locality-schedule.ts](apps/be/src/utils/locality-schedule.ts) (`parseLocalityDate`, `assertEffectiveRange`, `assertRegistrationRange`, `assertNoOverlappingLocalitySchedule`, `planLocalityUpdate`) và cập nhật `createLocality`/`updateLocality` trong [admin-catalogs.repository.ts](apps/be/src/repositories/admin-catalogs.repository.ts) gọi ngay trong transaction khóa `pg_advisory_xact_lock` + `FOR UPDATE`.
   - Bổ sung unit test thuần [locality-schedule.spec.ts](apps/be/src/utils/locality-schedule.spec.ts).
-- **Chưa làm / Blocker (`#95`, `#93`)**:
-  - `#95` (`staff-access.ts` + `assignment-coverage.spec.ts` + `staff-access.spec.ts`) **bị chặn bởi `#92`** (trạng thái hiện tại: `OPEN`, working tree Phần 3 vẫn đang dở trên `apps/be/src/utils/staff-access.ts` và `apps/be/src/services/admin.service.ts`), nên chưa triển khai `#95` và chưa đóng spec cha `#93`.
+- **Ticket `#95` (Đã đóng, commit `8cd2522`, thực hiện sau khi `#92` đóng)**:
+  - Tách các hàm thuần trong [staff-access.ts](apps/be/src/utils/staff-access.ts) (`normalizeRequestedRoleIds`, `validateResolvedStaffRoles`, `planStaffCreation`, `planStaffAccessUpdate`, `assertNotRemovingLastManager`) và đấu lại `createStaff` / `applyStaffAccess` trong transaction giữ khóa mà không tăng số truy vấn DB, bảo toàn `resolveStaffScoringAccess`.
+  - Bổ sung 2 bộ unit test thuần: [staff-access.spec.ts](apps/be/src/utils/staff-access.spec.ts) và [assignment-coverage.spec.ts](apps/be/src/utils/assignment-coverage.spec.ts).
 
-Đã xác minh sau commit `c3e9c47` trên PostgreSQL cục bộ cô lập (`127.0.0.1:5432/ocop`, schema tạm):
+Đã xác minh sau commit cuối (`8cd2522`) trên PostgreSQL cục bộ cô lập (`127.0.0.1:5432/ocop`, schema tạm):
 - `pnpm --filter @ocop/api lint:check`: PASS (0 lỗi, 0 cảnh báo).
-- `pnpm typecheck`: PASS (`@ocop/web` + `@ocop/api`).
+- `pnpm --filter @ocop/api typecheck`: PASS (`pnpm typecheck` ở root lỗi tại `apps/web/src/components/products/ProductDraftEditor.tsx(496,40)` do thay đổi frontend chưa hoàn thiện ngoài phạm vi `#89`/`#93`).
 - `pnpm --filter @ocop/api build`: PASS.
-- Unit test thuần mới:
-  - `src/utils/evaluation-result.spec.ts` + `src/utils/evaluation-rules.spec.ts`: PASS — 2 suites, 21/21 tests (`0.864 s`).
-  - `src/utils/locality-schedule.spec.ts`: PASS — 1 suite, 10/10 tests (`0.587 s`).
-- `pnpm --filter @ocop/api exec jest --runInBand`: PASS — 40 suites, 319/319 tests (`6.941 s`, giữ nguyên vẹn `evaluations.repository.spec.ts`).
+- 5 bộ unit test thuần mới (`evaluation-result.spec.ts`, `evaluation-rules.spec.ts`, `locality-schedule.spec.ts`, `staff-access.spec.ts`, `assignment-coverage.spec.ts`): PASS — 5 suites, 46/46 tests (`1.021 s`, không mock `tx.*`, không chạm `DATABASE_URL`).
+- `pnpm --filter @ocop/api exec jest --runInBand`: PASS — 42 suites, 335/335 tests (`7.087 s`, giữ nguyên vẹn `evaluations.repository.spec.ts`).
 - `DATABASE_URL="postgresql://ocop_app:change-me@127.0.0.1:5432/ocop" pnpm --filter @ocop/api exec jest --config test/jest-db.json --runInBand`:
   - `#94` (`test/evaluation.db-spec.ts`, `test/workflow-issues-6-to-13.db-spec.ts`): PASS — 2 suites, 14/14 tests (`26.707 s`).
   - `#96` (`test/admin-catalogs.db-spec.ts`): PASS — 1 suite, 11/11 tests (`12.142 s`).
+  - `#95` (`test/staff-access.db-spec.ts`, `test/admin-users.db-spec.ts`, `test/assignment.db-spec.ts`, `test/judge-assignment.db-spec.ts`): PASS — 4 suites, 41/41 tests (`40.371 s`).
 
 ## 2026-11-24 — Đóng gói module Phân công và Quyền chấm của Giám khảo (#81: #82, #83, #84)
 
