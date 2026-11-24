@@ -1,5 +1,30 @@
 # Progress
 
+## 2026-11-24 — Đề xuất #5 (Backend): Nhân giao dịch khóa Hồ sơ (`product-tx.ts`), đồng nhất SQL/Prisma (`listEvaluations`, `listQueue`, `product-code.ts`) và Seam xóa cache công khai (`public-cache.ts`) (#102: #103, #104, #105)
+
+Đặc tả: [2026-11-24-product-tx-kernel-query-and-public-cache-spec.md](docs/superpowers/specs/2026-11-24-product-tx-kernel-query-and-public-cache-spec.md). Phạm vi 100% backend trong `apps/be` (0 migration DB, giữ nguyên HTTP contract và không chạm `apps/web` hay `@ocop/shared`).
+
+- **Ticket `#103`** (commit `0d88d68`):
+  - Tạo [product-tx.ts](apps/be/src/utils/product-tx.ts) (`lockProductRow`, `withLockedProductCategory`, `recordProductResultHistory`) ép thứ tự khóa `loadInitial -> lockEvaluationCategory -> lockProductRow -> reloadAfterLock -> verify categoryId`.
+  - Áp dụng đồng nhất trên [products.repository.ts](apps/be/src/repositories/products.repository.ts) (vá lỗi sống `deleteDraft` bỏ sót kiểm tra `categoryId` sau khóa, `submitDraft`, `updateDraft`, `addAttachment`, `removeAttachment`), [evaluations.repository.ts](apps/be/src/repositories/evaluations.repository.ts) (`lockAndLoadAssignedEvaluationContext`), [admin-products.repository.ts](apps/be/src/repositories/admin/admin-products.repository.ts) (`approveProduct`, `returnProduct`, `publishProductResults`, `reopenProduct`), [admin-assignments.repository.ts](apps/be/src/repositories/admin/admin-assignments.repository.ts) (`addProductJudgeAssignment`, `removeProductJudgeAssignment`, `reopenEvaluation`) và [evaluation-result.ts](apps/be/src/utils/evaluation-result.ts).
+  - Bổ sung unit test [product-tx.spec.ts](apps/be/src/utils/product-tx.spec.ts).
+- **Ticket `#104`** (commit `d982bc3`):
+  - Dùng chung một mảnh `sqlFromAndWhere` cho cả `SELECT COUNT(*)::int` và `SELECT e."id"` trong nhánh `sortBy === SCOPE` của `AdminScoringRepository.listEvaluations` ([admin-scoring.repository.ts](apps/be/src/repositories/admin/admin-scoring.repository.ts)).
+  - Mở rộng `findProductIdsMatchingCodeQuery` trong [product-code.ts](apps/be/src/utils/product-code.ts) hỗ trợ thêm `baseWhere?.localityId` và `baseWhere?.id` (`{ in }`) trên nhánh `$queryRaw`, kèm unit test thuần [product-code.spec.ts](apps/be/src/utils/product-code.spec.ts).
+  - Bổ sung kiểm thử DB đối chiếu `total`, `counts` và tập ID giữa nhánh SQL (`SCOPE`, `EVAL_STATUS`, `TOTAL_SCORE`) và nhánh Prisma mặc định trong [admin-scoring-print.db-spec.ts](apps/be/test/admin-scoring-print.db-spec.ts) và [evaluation.db-spec.ts](apps/be/test/evaluation.db-spec.ts), và cập nhật [business-sorting.spec.ts](apps/be/src/repositories/business-sorting.spec.ts) cho 2 truy vấn `$queryRaw` của `SCOPE`.
+- **Ticket `#105`** (commit `44a569d`):
+  - Bổ sung `PublicCacheInvalidationEvent`, `PublicCacheMutationEffects`, `resolvePublicCachePrefixes` và `invalidatePublicCacheForMutation` (giữ ADR-002 fallback) trong [public-cache.ts](apps/be/src/utils/public-cache.ts).
+  - Chuyển cả 5 service (`AdminCatalogsService`, `AdminProductsService`, `AdminAssignmentsService`, `EvaluationsService`, `ProductsService`) qua `invalidatePublicCacheForMutation`, loại bỏ `SCAN + DEL` thừa ở `EvaluationsService.saveDraft` (chỉ xóa khi `effects.publicStatusChanged === true`) và `ProductsService` (`create`/`updateDraft` chỉ xóa `LOCALITIES` khi `effects.localityCreated === true`; `removeDraft`/`addAttachment`/`removeAttachment` không xóa cache công khai; `submitDraft` dùng `{ kind: 'product-submitted', localityCreated: effects.localityCreated }`), giữ nguyên HTTP contract.
+  - Cập nhật [public-cache.spec.ts](apps/be/src/services/public-cache.spec.ts) (theo phương án đã duyệt với người dùng) và giữ nguyên `CacheDiTestModule` xác minh DI đủ 5 service.
+
+Đã xác minh sau commit cuối (`44a569d`) bởi review độc lập trên PostgreSQL cục bộ cô lập (`127.0.0.1:5432/ocop`, schema tạm):
+- `pnpm --filter @ocop/api lint:check`: PASS (`eslint "src/**/*.ts"`, 0 lỗi, 0 cảnh báo).
+- `pnpm typecheck`: PASS (`@ocop/web` + `@ocop/api`).
+- `pnpm --filter @ocop/api build`: PASS (`nest build --tsc`).
+- `pnpm --filter @ocop/api exec jest --runInBand`: PASS — 44 suites, 347/347 tests (`6.245 s`).
+- `DATABASE_URL="postgresql://ocop_app:change-me@127.0.0.1:5432/ocop?schema=public" pnpm --filter @ocop/api test:db -- --runTestsByPath test/product-code.db-spec.ts test/evaluation.db-spec.ts test/admin-scoring-print.db-spec.ts test/admin-products.db-spec.ts test/admin-product-files.db-spec.ts test/judge-assignment.db-spec.ts test/workflow-issues-6-to-13.db-spec.ts test/backend.db-spec.ts`: PASS — 8/8 suites, 54/54 tests (`74.224 s`).
+- Kiểm tra grep trong `apps/be/src`: không còn `SELECT "id" FROM ... products ... FOR UPDATE` hay `productResultHistory.updateMany` ngoài `product-tx.ts`, và không còn `invalidatePublicCachePrefixes` ngoài `public-cache.ts`.
+
 ## 2026-11-24 — Đề xuất #6 (Frontend): Địa bàn nạp lười, `ProvinceCombobox`, `AnalyticsFilterBar`, `useClampPage`, chặn truy vấn tab ẩn và làm gọn `admin-search` (#85: #86, #87, #88)
 
 Đặc tả: [2026-11-24-frontend-search-pagination-and-locality-spec.md](docs/superpowers/specs/2026-11-24-frontend-search-pagination-and-locality-spec.md). Phạm vi 100% frontend trong `apps/web` (không thay đổi `apps/be`, `packages/shared` hay migration DB).
