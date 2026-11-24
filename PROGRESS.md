@@ -1,5 +1,59 @@
 # Progress
 
+## 2026-11-24 — Đề xuất #6 (Frontend): Địa bàn nạp lười, `ProvinceCombobox`, `AnalyticsFilterBar`, `useClampPage`, chặn truy vấn tab ẩn và làm gọn `admin-search` (#85: #86, #87, #88)
+
+Đặc tả: [2026-11-24-frontend-search-pagination-and-locality-spec.md](docs/superpowers/specs/2026-11-24-frontend-search-pagination-and-locality-spec.md). Phạm vi 100% frontend trong `apps/web` (không thay đổi `apps/be`, `packages/shared` hay migration DB).
+
+- **Ticket `#86`** (commits `21d24ce`, `d6d107d`):
+  - Tách danh sách 34 tỉnh/thành phố thành hằng tĩnh `ADMINISTRATIVE_PROVINCES` trong [administrative-divisions.ts](apps/web/src/lib/administrative-divisions.ts) (6 thành phố trực thuộc trung ương trước 28 tỉnh) và chuyển 3.321 xã/phường ([province_ward.json](apps/web/src/data/province_ward.json)) sang nạp lười qua dynamic `import('../data/province-ward-loader')` kèm cache promise + map ở cấp module (`loadWardsByProvince`, `useAdministrativeWards`, `findProvinceByNameOrCode`, `normalizeProvinceName`, `normalizeWardName`); chuyển JSON từ `public/` sang `src/data/` qua [province-ward-loader.ts](apps/web/src/data/province-ward-loader.ts) để tương thích đồng thời Vite dev (MIME ES module), Vite client/SSR build và Node `--test` mà không dùng `fetch()`.
+  - Tạo [province-combobox.tsx](apps/web/src/components/province-combobox.tsx) (`allLabel`, `allowClear`, `clearLabel`, `preserveUnknownValue`, `disabled`, chuẩn `name_with_type`).
+  - Vá lỗi sống tại [MySettingsPage.tsx](apps/web/src/pages/registrant/MySettingsPage.tsx) (chuyển tùy chọn/lưu trữ sang `name_with_type`, tự quy đổi tên ngắn cũ khi mở sửa sau khi danh sách xã nạp xong) và cập nhật `resolveWardLocalityCode` trong [registration-units.ts](apps/web/src/lib/registration-units.ts) chấp nhận cả `name_with_type` lẫn `name`.
+  - Bổ sung unit test [administrative-divisions.test.ts](apps/web/test/administrative-divisions.test.ts) và test case `name_with_type` + tên ngắn cũ trong [registration-units.test.ts](apps/web/test/registration-units.test.ts).
+- **Ticket `#87`** (commit `a3557b4`):
+  - Áp dụng đồng nhất `ProvinceCombobox` và `useAdministrativeWards` cho `AdminProductsPage`, `AdminDashboardPage`, `AdminReportsPage`, `LocalitiesPanel` và `ProductDraftEditor` (giữ nguyên trộn danh mục `Locality` DB với danh sách xã tĩnh ở `ProductDraftEditor`, xóa sạch import tĩnh `province_ward.json`).
+  - Tách khối lọc nâng cao trùng lặp giữa `AdminDashboardPage` và `AdminReportsPage` vào [analytics-filter-bar.tsx](apps/web/src/components/analytics-filter-bar.tsx) (`AnalyticsFilterBar`).
+- **Ticket `#88`** (commit `2039771`):
+  - Gỡ 2 tham số chết `total`/`isLoading` và `useEffect` nội bộ khỏi `usePaginatedList`, xuất `useClampPage(page, totalPages, isLoading, onPageChange)` trong [use-paginated-list.ts](apps/web/src/hooks/use-paginated-list.ts) và thay thế toàn bộ 8 khối `maxPage` lặp ở `AdminProductsPage`, `AdminScoringFormsPage`, `AdminUsersPage`, `LocalitiesPanel`, `OrganizationUnitsPanel`, `StaffRolesPanel`, `JudgeQueuePage`, `PublicCatalogPage`.
+  - Truyền `enabled` theo tab đang mở vào các query ở [AdminUsersPage.tsx](apps/web/src/pages/admin/AdminUsersPage.tsx) (`users`/`roles`/`organization-units`/`managing-agencies`) và [AdminScoringFormsPage.tsx](apps/web/src/pages/admin/AdminScoringFormsPage.tsx) (`criteria-sets` so với `evaluations`, đồng thời thêm `enabled` vào [admin-users.ts](apps/web/src/queries/admin-users.ts) và [scoring-print.ts](apps/web/src/queries/scoring-print.ts)).
+  - Làm gọn [admin-search.ts](apps/web/src/lib/admin-search.ts) bằng `parseBasePagination`, `assignDefined`, `pickDefined`, `parseIsoTimestamp`, giữ nguyên 100% chữ ký export, 11 hàm `parse*Search`, 9 hàm `to*ApiQuery` và toàn bộ assertion hiện có.
+
+Đã xác minh sau commit cuối (`d6d107d`):
+- `pnpm --filter @ocop/web format:check`: PASS.
+- `pnpm --filter @ocop/web typecheck` & `pnpm --filter @ocop/web exec tsc --noEmit -p tsconfig.form-tests.json`: PASS.
+- `pnpm --filter @ocop/web build`: PASS (client + SSR) — tách `dist/assets/province-ward-loader-DtaVO3Y3.js` (234.38 kB, gzip 32.71 kB) và `dist/server/assets/province-ward-loader-C4m79uIG.js` (275.13 kB) thành async chunk riêng chỉ được import động bởi `administrative-divisions-3Jlf1i6E.js` (6.11 kB); `_app.admin.index-DaaEb1xk.js` (32.19 kB), `_app.admin.reports-CG1z_0NK.js` (20.98 kB) và `AdminProductsPage-CU141NKT.js` (35.09 kB) không nhúng tĩnh dữ liệu xã/phường.
+- `node --experimental-transform-types --import ./apps/web/test/register-typescript.mjs --test apps/web/test/*.test.ts scripts/dev-cloud.test.mjs`: PASS — 16 suites, 96/96 tests (`fail 0`, `skipped 0`).
+- 9/9 check scripts trong `apps/web/test/` (`api-boundary`, `api-integration`, `built-server`, `catalog-ssr`, `home-ssr`, `product-detail-ssr`, `proxy`, `router`, `seo-integration`): PASS toàn bộ.
+- Kiểm tra giao diện trực tiếp bằng MCP `agent-desktop` trên Chrome (`http://localhost:5173` kết nối backend PostgreSQL cục bộ tạm thời, đã dọn sau kiểm tra):
+  - `#86` / `#24`: Mở sửa đơn vị đăng ký cũ (`Hà Nội` / `Ba Đình`, `localityCode` rỗng) tại `/my/settings`, hệ thống tự nạp `province_ward.json` (Console 0 lỗi) và quy đổi thành `Thành phố Hà Nội` / `Phường Ba Đình`, lưu vào DB đạt `XP00004`; sang `/my/products/new` chọn đơn vị đã lưu khớp `Thành phố Hà Nội` và `Phường Ba Đình · Thành phố Hà Nội` không sinh mục trùng; `/my/products` không nạp chunk xã/phường.
+  - `#87`: Trên `/admin` và `/admin/reports`, `Network -> JS` không tải chunk xã/phường; `AnalyticsFilterBar` mở rộng hiển thị đủ 5 bộ lọc (`?year=2026&assessmentYear=2026`), chọn `Cà Mau` mở khóa ô địa bàn cụ thể và bấm `Xóa bộ lọc` đặt lại về `year=2026`.
+  - `#88`: Trên `/admin/users` (tab `Người dùng`, `Vai trò`, `Đơn vị`) và `/admin/scoring-forms` (tab `Bộ phiếu`, `Phiếu chấm thực tế`), `Network -> Fetch/XHR` chỉ gọi API của tab đang mở; điều hướng `/products?page=99` tự kẹp về `/products` và `/admin/scoring-forms?page=99&limit=20` tự kẹp về `page=2&limit=20`.
+
+## 2026-11-24 — Tách lõi quyết định thuần khỏi Prisma Repository (#93: đang triển khai `#94`, `#96`; `#95` chờ `#92`)
+
+Đặc tả: [2026-11-24-pure-decision-cores-from-prisma-spec.md](docs/superpowers/specs/2026-11-24-pure-decision-cores-from-prisma-spec.md). Không phát sinh migration cơ sở dữ liệu; chỉ sửa `apps/be`, giữ nguyên `apps/web`, `@ocop/shared` và `evaluations.repository.spec.ts`.
+
+- **Ticket `#94` (Đã đóng, commit `b15de11`)**:
+  - Tách `planProductResultRecompute(input)` ngay trong [evaluation-result.ts](apps/be/src/utils/evaluation-result.ts) (phủ cả nhánh `per-product` với `mustSubmitToComplete`, `PUBLISHED -> UPDATING`, `completedAt`, `recordResultHistory` và nhánh `legacy`), giữ nguyên chữ ký `lockEvaluationCategory` và `recomputeProductResult`.
+  - Tạo [evaluation-rules.ts](apps/be/src/utils/evaluation-rules.ts) (`resolveAllowedCriterionIds`, `computeEvaluationVersionToken`, `assertEditableEvaluationVersion`, `assertDraftScoresInScope`, `planEvaluationSubmission`) và chuyển [evaluations.repository.ts](apps/be/src/repositories/evaluations.repository.ts) sang ủy quyền bước quyết định trong transaction giữ khóa.
+  - Bổ sung 2 bộ unit test thuần chạy mili-giây không mock `tx.*` hay chạm `DATABASE_URL`: [evaluation-result.spec.ts](apps/be/src/utils/evaluation-result.spec.ts), [evaluation-rules.spec.ts](apps/be/src/utils/evaluation-rules.spec.ts).
+- **Ticket `#96` (Đã đóng, commit `c3e9c47`)**:
+  - Tạo [locality-schedule.ts](apps/be/src/utils/locality-schedule.ts) (`parseLocalityDate`, `assertEffectiveRange`, `assertRegistrationRange`, `assertNoOverlappingLocalitySchedule`, `planLocalityUpdate`) và cập nhật `createLocality`/`updateLocality` trong [admin-catalogs.repository.ts](apps/be/src/repositories/admin-catalogs.repository.ts) gọi ngay trong transaction khóa `pg_advisory_xact_lock` + `FOR UPDATE`.
+  - Bổ sung unit test thuần [locality-schedule.spec.ts](apps/be/src/utils/locality-schedule.spec.ts).
+- **Chưa làm / Blocker (`#95`, `#93`)**:
+  - `#95` (`staff-access.ts` + `assignment-coverage.spec.ts` + `staff-access.spec.ts`) **bị chặn bởi `#92`** (trạng thái hiện tại: `OPEN`, working tree Phần 3 vẫn đang dở trên `apps/be/src/utils/staff-access.ts` và `apps/be/src/services/admin.service.ts`), nên chưa triển khai `#95` và chưa đóng spec cha `#93`.
+
+Đã xác minh sau commit `c3e9c47` trên PostgreSQL cục bộ cô lập (`127.0.0.1:5432/ocop`, schema tạm):
+- `pnpm --filter @ocop/api lint:check`: PASS (0 lỗi, 0 cảnh báo).
+- `pnpm typecheck`: PASS (`@ocop/web` + `@ocop/api`).
+- `pnpm --filter @ocop/api build`: PASS.
+- Unit test thuần mới:
+  - `src/utils/evaluation-result.spec.ts` + `src/utils/evaluation-rules.spec.ts`: PASS — 2 suites, 21/21 tests (`0.864 s`).
+  - `src/utils/locality-schedule.spec.ts`: PASS — 1 suite, 10/10 tests (`0.587 s`).
+- `pnpm --filter @ocop/api exec jest --runInBand`: PASS — 40 suites, 319/319 tests (`6.941 s`, giữ nguyên vẹn `evaluations.repository.spec.ts`).
+- `DATABASE_URL="postgresql://ocop_app:change-me@127.0.0.1:5432/ocop" pnpm --filter @ocop/api exec jest --config test/jest-db.json --runInBand`:
+  - `#94` (`test/evaluation.db-spec.ts`, `test/workflow-issues-6-to-13.db-spec.ts`): PASS — 2 suites, 14/14 tests (`26.707 s`).
+  - `#96` (`test/admin-catalogs.db-spec.ts`): PASS — 1 suite, 11/11 tests (`12.142 s`).
+
 ## 2026-11-24 — Đóng gói module Phân công và Quyền chấm của Giám khảo (#81: #82, #83, #84)
 
 Đặc tả: [2026-11-24-judge-assignment-policy-spec.md](docs/superpowers/specs/2026-11-24-judge-assignment-policy-spec.md). Không phát sinh migration cơ sở dữ liệu.
