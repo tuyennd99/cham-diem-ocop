@@ -19,10 +19,6 @@ export interface UsePaginatedListOptions<TSearch extends Record<string, any>> {
   parseSearch?: (raw: Record<string, unknown>) => TSearch;
   /** Default search values when uncontrolled. */
   defaultSearch: TSearch;
-  /** Total item count across all pages (used to auto-clamp `page` when items are deleted). */
-  total?: number;
-  /** Whether the list query is currently loading/pending (prevents clamping while loading). */
-  isLoading?: boolean;
   /** Default page size if `search.limit` is undefined. */
   defaultPageSize?: number;
   /** Default sort column ID if `search.sortBy` is undefined. */
@@ -36,8 +32,6 @@ export function usePaginatedList<TSearch extends Record<string, any>>({
   onSearchChange,
   parseSearch,
   defaultSearch,
-  total,
-  isLoading = false,
   defaultPageSize = DEFAULT_PAGE_SIZE,
   defaultSortBy,
   defaultSortDirection = 'desc',
@@ -124,19 +118,6 @@ export function usePaginatedList<TSearch extends Record<string, any>>({
     [appliedSearch, applySearch],
   );
 
-  // Auto-clamp page when deleting the last item on the current page leaves it out of bounds.
-  useEffect(() => {
-    if (isLoading || typeof total !== 'number') return;
-    const maxPage = getPageCount(total, pageSize);
-    const safePage = clampPage(page, maxPage);
-    if (safePage !== page) {
-      applySearch({
-        ...appliedSearch,
-        page: safePage,
-      });
-    }
-  }, [appliedSearch, applySearch, isLoading, page, pageSize, total]);
-
   return {
     appliedSearch,
     applySearch,
@@ -148,6 +129,21 @@ export function usePaginatedList<TSearch extends Record<string, any>>({
     sorting,
     setSorting,
   };
+}
+
+export function useClampPage(
+  page: number,
+  totalPages: number | undefined,
+  isLoading: boolean,
+  onPageChange: (nextPage: number) => void,
+): void {
+  useEffect(() => {
+    if (isLoading || totalPages === undefined) return;
+    const maxPage = Math.max(1, totalPages);
+    if (page > maxPage) {
+      onPageChange(maxPage);
+    }
+  }, [isLoading, onPageChange, page, totalPages]);
 }
 
 /**

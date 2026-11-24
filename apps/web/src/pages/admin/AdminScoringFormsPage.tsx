@@ -38,7 +38,7 @@ import {
   EVALUATION_STATUS,
   STAFF_PERMISSION,
 } from '../../constants/consts';
-import { usePaginatedList } from '../../hooks/use-paginated-list';
+import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
 import { formatDateTime } from '../../lib/admin-date';
 import {
   parseAdminScoringSearch,
@@ -110,10 +110,13 @@ export function AdminScoringFormsPage({
   const setsApiQuery = toAdminCriteriaSetsApiQuery(appliedSearch);
   const evalsApiQuery = toAdminEvaluationsApiQuery(appliedSearch);
 
+  const isSetsTab = selectedTab === ADMIN_SCORING_TAB.SETS;
+  const isEvaluationsTab = selectedTab === ADMIN_SCORING_TAB.EVALUATIONS;
+
   const categoriesQuery = useAdminCategories();
-  const setsQuery = useAdminCriteriaSets(setsApiQuery);
+  const setsQuery = useAdminCriteriaSets(setsApiQuery, isSetsTab);
   const setDetailQuery = useAdminCriteriaSetDetail(selectedSetId);
-  const evaluationsQuery = useAdminEvaluations(evalsApiQuery);
+  const evaluationsQuery = useAdminEvaluations(evalsApiQuery, isEvaluationsTab);
 
   const categories = categoriesQuery.data?.data ?? [];
   const sets = setsQuery.data?.data ?? [];
@@ -126,26 +129,9 @@ export function AdminScoringFormsPage({
   const setDetailError = errorText(setDetailQuery.error);
   const evaluationsError = errorText(evaluationsQuery.error);
 
-  useEffect(() => {
-    const activeMeta = selectedTab === ADMIN_SCORING_TAB.EVALUATIONS ? evalsMeta : setsMeta;
-    const activePending =
-      selectedTab === ADMIN_SCORING_TAB.EVALUATIONS
-        ? evaluationsQuery.isPending
-        : setsQuery.isPending;
-    if (activePending || !activeMeta) return;
-    const maxPage = Math.max(1, activeMeta.totalPages);
-    if (requestedPage > maxPage) {
-      setPage(maxPage);
-    }
-  }, [
-    evalsMeta,
-    evaluationsQuery.isPending,
-    requestedPage,
-    selectedTab,
-    setPage,
-    setsMeta,
-    setsQuery.isPending,
-  ]);
+  const activeMeta = isEvaluationsTab ? evalsMeta : setsMeta;
+  const activePending = isEvaluationsTab ? evaluationsQuery.isPending : setsQuery.isPending;
+  useClampPage(requestedPage, activeMeta?.totalPages, activePending, setPage);
 
   const setColumns = useMemo<DataTableColumnDef<AdminCriteriaSetRecord>[]>(
     () => [

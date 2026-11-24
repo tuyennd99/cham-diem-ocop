@@ -9,11 +9,12 @@ import { staffAccessWouldRevokeSession } from '../lib/admin-user-form';
 import { messageOf } from '../lib/api-error';
 import { getSession, setSession } from '../lib/auth';
 
-export function useAdminUsers(query: AdminUserQuery) {
+export function useAdminUsers(query: AdminUserQuery, enabled = true) {
   return useQuery({
     queryKey: queryKeys.adminUsers.users.list(query),
     queryFn: () => adminUsersApi.list(query),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
@@ -25,11 +26,12 @@ export function useAdminUser(id: string, enabled = true) {
   });
 }
 
-export function useOrganizationUnits(query: OrganizationUnitQuery) {
+export function useOrganizationUnits(query: OrganizationUnitQuery, enabled = true) {
   return useQuery({
     queryKey: queryKeys.adminUsers.units.list(query),
     queryFn: () => adminUsersApi.units(query),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

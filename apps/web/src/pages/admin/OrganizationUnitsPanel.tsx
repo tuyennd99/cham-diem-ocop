@@ -34,12 +34,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ALL, DEFAULT_PAGE_SIZE } from '../../constants/consts';
-import { usePaginatedList } from '../../hooks/use-paginated-list';
+import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
 import { errorText, messageOf } from '../../lib/api-error';
 import { useManagingAgencies } from '../../queries/admin-catalogs';
 import { useOrganizationUnits } from '../../queries/admin-users';
 
 export interface OrganizationUnitsPanelProps {
+  enabled?: boolean;
   query?: OrganizationUnitQuery;
   onQueryChange?: (next: OrganizationUnitQuery) => void;
   onCreate: (input: CreateOrganizationUnitInput) => Promise<unknown>;
@@ -278,6 +279,7 @@ function UnitFormDialog({
 }
 
 export function OrganizationUnitsPanel({
+  enabled = true,
   query: controlledQuery,
   onQueryChange,
   onCreate,
@@ -318,7 +320,7 @@ export function OrganizationUnitsPanel({
     setDraftManagingAgencyId(appliedQuery.managingAgencyId);
   }, [appliedQuery.q, appliedQuery.isActive, appliedQuery.managingAgencyId]);
 
-  const agenciesQuery = useManagingAgencies();
+  const agenciesQuery = useManagingAgencies(enabled);
   const agencies = agenciesQuery.data ?? [];
 
   const {
@@ -327,27 +329,24 @@ export function OrganizationUnitsPanel({
     isPending,
     isFetching,
     refetch,
-  } = useOrganizationUnits({
-    page: appliedQuery.page ?? 1,
-    limit: appliedQuery.limit ?? DEFAULT_PAGE_SIZE,
-    q: appliedQuery.q,
-    isActive: appliedQuery.isActive,
-    managingAgencyId: appliedQuery.managingAgencyId,
-    sortBy: appliedQuery.sortBy,
-    sortDirection: appliedQuery.sortDirection,
-  });
+  } = useOrganizationUnits(
+    {
+      page: appliedQuery.page ?? 1,
+      limit: appliedQuery.limit ?? DEFAULT_PAGE_SIZE,
+      q: appliedQuery.q,
+      isActive: appliedQuery.isActive,
+      managingAgencyId: appliedQuery.managingAgencyId,
+      sortBy: appliedQuery.sortBy,
+      sortDirection: appliedQuery.sortDirection,
+    },
+    enabled,
+  );
 
   const units = data?.data ?? [];
   const currentPage = data?.meta?.page ?? requestedPage;
   const loadErrorText = errorText(loadError);
 
-  useEffect(() => {
-    if (isPending || !data?.meta) return;
-    const maxPage = Math.max(1, data.meta.totalPages);
-    if (requestedPage > maxPage) {
-      setPage(maxPage);
-    }
-  }, [data?.meta, isPending, requestedPage, setPage]);
+  useClampPage(requestedPage, data?.meta?.totalPages, isPending, setPage);
 
   const columns = useMemo<DataTableColumnDef<OrganizationUnitRecord>[]>(
     () => [

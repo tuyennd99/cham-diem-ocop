@@ -21,7 +21,7 @@ import { DataTable, type DataTableColumnDef } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { ALL, DEFAULT_PAGE_SIZE, PRODUCT_STATUS } from '../../constants/consts';
 import { ADMIN_DASHBOARD_STATUS_LABEL, EVALUATION_STATUS } from '../../constants/product-status';
-import { usePaginatedList } from '../../hooks/use-paginated-list';
+import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
 import { formatDateTime } from '../../lib/admin-date';
 import {
   parseJudgeQueueSearch,
@@ -104,13 +104,7 @@ export function JudgeQueuePage({
     setDraftCategoryId(appliedSearch.categoryId ?? '');
   }, [appliedSearch.q, appliedSearch.categoryId]);
 
-  useEffect(() => {
-    if (loading || !meta) return;
-    const maxPage = Math.max(1, meta.totalPages);
-    if (requestedPage > maxPage) {
-      setPage(maxPage);
-    }
-  }, [loading, meta, requestedPage, setPage]);
+  useClampPage(requestedPage, meta?.totalPages, loading, setPage);
 
   function selectStatus(evaluationStatus?: EvaluationRecordStatus) {
     applySearch({

@@ -19,7 +19,7 @@ import { Label } from '@/components/ui/label';
 import { publicAttachmentUrl } from '../../constants/api';
 import { ALL, DEFAULT_PAGE_SIZE, LIST_PAGE_SIZES } from '../../constants/consts';
 import { PUBLIC_PRODUCT_STATUS_LABEL } from '../../constants/product-status';
-import { usePaginatedList } from '../../hooks/use-paginated-list';
+import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
 import { formatDate } from '../../lib/admin-date';
 import {
   normalizePublicProductsSearch,
@@ -137,13 +137,7 @@ export function PublicCatalogPage({
   const totalPages = Math.max(1, meta.totalPages);
   const sequentialPages = buildVisiblePages(page, totalPages);
 
-  useEffect(() => {
-    if (loading) return;
-    const maxPage = Math.max(1, meta.totalPages);
-    if (page > maxPage) {
-      setPage(maxPage);
-    }
-  }, [loading, meta.totalPages, page, setPage]);
+  useClampPage(page, meta.totalPages, loading, setPage);
 
   const startRow = meta.total > 0 ? (page - 1) * pageSize + 1 : 0;
   const endRow = meta.total > 0 ? Math.min(meta.total, startRow + rows.length - 1) : 0;

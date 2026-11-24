@@ -38,11 +38,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ALL, DEFAULT_PAGE_SIZE } from '../../constants/consts';
-import { usePaginatedList } from '../../hooks/use-paginated-list';
+import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
 import { errorText, messageOf } from '../../lib/api-error';
 import { useAdminRoles } from '../../queries/admin-users';
 
 export interface StaffRolesPanelProps {
+  enabled?: boolean;
   query?: StaffRoleQuery;
   onQueryChange?: (next: StaffRoleQuery) => void;
   onCreate: (input: CreateStaffRoleInput) => Promise<unknown>;
@@ -383,6 +384,7 @@ function DeleteRoleDialog({ role, onClose, onDelete, onDeleted }: DeleteRoleDial
 }
 
 export function StaffRolesPanel({
+  enabled = true,
   query: controlledQuery,
   onQueryChange,
   onCreate,
@@ -427,26 +429,23 @@ export function StaffRolesPanel({
     isPending,
     isFetching,
     refetch,
-  } = useAdminRoles({
-    page: appliedQuery.page ?? 1,
-    limit: appliedQuery.limit ?? DEFAULT_PAGE_SIZE,
-    q: appliedQuery.q,
-    isActive: appliedQuery.isActive,
-    sortBy: appliedQuery.sortBy,
-    sortDirection: appliedQuery.sortDirection,
-  });
+  } = useAdminRoles(
+    {
+      page: appliedQuery.page ?? 1,
+      limit: appliedQuery.limit ?? DEFAULT_PAGE_SIZE,
+      q: appliedQuery.q,
+      isActive: appliedQuery.isActive,
+      sortBy: appliedQuery.sortBy,
+      sortDirection: appliedQuery.sortDirection,
+    },
+    enabled,
+  );
 
   const roles = data?.data ?? [];
   const currentPage = data?.meta?.page ?? requestedPage;
   const loadErrorText = errorText(loadError);
 
-  useEffect(() => {
-    if (isPending || !data?.meta) return;
-    const maxPage = Math.max(1, data.meta.totalPages);
-    if (requestedPage > maxPage) {
-      setPage(maxPage);
-    }
-  }, [data?.meta, isPending, requestedPage, setPage]);
+  useClampPage(requestedPage, data?.meta?.totalPages, isPending, setPage);
 
   const columns = useMemo<DataTableColumnDef<StaffRoleRecord>[]>(
     () => [

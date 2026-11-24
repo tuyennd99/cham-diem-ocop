@@ -74,7 +74,7 @@ import {
   REGISTRANT_PRODUCT_STATUS_LABEL,
 } from '../../constants/product-status';
 import { queryKeys } from '../../constants/query-key';
-import { usePaginatedList } from '../../hooks/use-paginated-list';
+import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
 import { PageContainer, PageHeader } from '../../layouts';
 import {
   formatDate,
@@ -288,13 +288,7 @@ export function AdminProductsPage({
     ? (ownerListQuery.data?.meta?.page ?? requestedPage)
     : (adminListQuery.data?.meta?.page ?? requestedPage);
 
-  useEffect(() => {
-    if (loading) return;
-    const maxPage = Math.max(1, Math.ceil(totalCount / pageSize));
-    if (requestedPage > maxPage) {
-      changePage(maxPage);
-    }
-  }, [changePage, loading, pageSize, requestedPage, totalCount]);
+  useClampPage(requestedPage, Math.max(1, Math.ceil(totalCount / pageSize)), loading, changePage);
 
   async function executeOwnerConfirm() {
     if (!confirmState || busy) return;

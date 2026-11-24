@@ -36,7 +36,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { ALL, DEFAULT_PAGE_SIZE } from '../../constants/consts';
-import { usePaginatedList } from '../../hooks/use-paginated-list';
+import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
 import {
   formatDate,
   nextVietnameseDayIso,
@@ -454,13 +454,7 @@ export function LocalitiesPanel({
   const currentPage = data?.meta?.page ?? requestedPage;
   const loadErrorText = errorText(loadError);
 
-  useEffect(() => {
-    if (isPending || !data?.meta) return;
-    const maxPage = Math.max(1, data.meta.totalPages);
-    if (requestedPage > maxPage) {
-      setPage(maxPage);
-    }
-  }, [data?.meta, isPending, requestedPage, setPage]);
+  useClampPage(requestedPage, data?.meta?.totalPages, isPending, setPage);
 
   const columns = useMemo<DataTableColumnDef<LocalityRecord>[]>(() => {
     const cols: DataTableColumnDef<LocalityRecord>[] = [

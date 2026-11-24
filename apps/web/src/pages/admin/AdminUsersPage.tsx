@@ -29,7 +29,7 @@ import { DataTable, type DataTableColumnDef } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ADMIN_USERS_TAB, ALL, DEFAULT_PAGE_SIZE, USER_KIND } from '../../constants/consts';
-import { usePaginatedList } from '../../hooks/use-paginated-list';
+import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
 import {
   parseAdminUsersSearch,
   toAdminRolesApiQuery,
@@ -97,10 +97,11 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
   const unitsApiQuery = toAdminUnitsApiQuery(appliedSearch);
   const rolesApiQuery = toAdminRolesApiQuery(appliedSearch);
 
+  const isUsersTab = selectedTab === ADMIN_USERS_TAB.USERS;
   const mutations = useAdminUserMutations();
-  const usersQuery = useAdminUsers(usersApiQuery);
-  const unitsQuery = useOrganizationUnits({ page: 1, limit: 100 });
-  const rolesQuery = useAdminRoles({ page: 1, limit: 100 });
+  const usersQuery = useAdminUsers(usersApiQuery, isUsersTab);
+  const unitsQuery = useOrganizationUnits({ page: 1, limit: 100 }, isUsersTab);
+  const rolesQuery = useAdminRoles({ page: 1, limit: 100 }, isUsersTab);
 
   const users = usersQuery.data?.data ?? [];
   const usersMeta = usersQuery.data?.meta;
@@ -109,13 +110,12 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
   const userError = errorText(usersQuery.error);
   const unitError = errorText(unitsQuery.error);
 
-  useEffect(() => {
-    if (selectedTab !== ADMIN_USERS_TAB.USERS || usersQuery.isPending || !usersMeta) return;
-    const maxPage = Math.max(1, usersMeta.totalPages);
-    if (requestedPage > maxPage) {
-      setPage(maxPage);
-    }
-  }, [requestedPage, selectedTab, setPage, usersMeta, usersQuery.isPending]);
+  useClampPage(
+    requestedPage,
+    isUsersTab ? usersMeta?.totalPages : undefined,
+    usersQuery.isPending,
+    setPage,
+  );
 
   const userColumns = useMemo<DataTableColumnDef<AdminUserRecord>[]>(
     () => [
@@ -618,6 +618,7 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
 
         <TabsContent value={ADMIN_USERS_TAB.ROLES}>
           <StaffRolesPanel
+            enabled={selectedTab === ADMIN_USERS_TAB.ROLES}
             query={rolesApiQuery}
             onQueryChange={handleRolesQueryChange}
             onCreate={mutations.createRole}
@@ -628,6 +629,7 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
 
         <TabsContent value={ADMIN_USERS_TAB.UNITS}>
           <OrganizationUnitsPanel
+            enabled={selectedTab === ADMIN_USERS_TAB.UNITS}
             query={unitsApiQuery}
             onQueryChange={handleUnitsQueryChange}
             onCreate={mutations.createUnit}
