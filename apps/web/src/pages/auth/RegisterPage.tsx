@@ -9,15 +9,9 @@ import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { authApi } from '../../api';
-import {
-  AUTH_FRAME_MODE,
-  GOOGLE_AUTH_INTENT,
-  REGISTRATION_VERIFICATION_MODE,
-} from '../../constants/auth';
-import { HTTP_STATUS } from '../../constants/http-status';
-import { ApiError, messageOf } from '../../lib/api-error';
+import { AUTH_FRAME_MODE, GOOGLE_AUTH_INTENT } from '../../constants/auth';
 import { validatePasswordBytes } from '../../lib/auth';
-import { normalizeEmail, optionalText } from '../../lib/utils';
+import { submitRegistrationFlow } from '../../lib/auth-flows';
 import { AuthFrame } from './AuthFrame';
 import { clearPendingEmail, writePendingEmail } from './pending-email';
 
@@ -28,33 +22,20 @@ export function RegisterPage() {
   const form = useAppForm({
     defaultValues: { fullName: '', email: '', phone: '', password: '' },
     onSubmit: async ({ value }) => {
-      clearPendingEmail();
       setError('');
-      const emailValue = normalizeEmail(value.email);
-      try {
-        validatePasswordBytes(value.password);
-        const { data } = await authApi.register({
-          email: emailValue,
-          fullName: value.fullName,
-          phone: optionalText(value.phone),
-          password: value.password,
-        });
-        if (!('registrationToken' in data)) {
-          toast.success('Tài khoản chưa xác thực — đã gửi lại mã OTP tới email.');
-          await navigate({ to: '/verify-otp', search: { legacy: true } });
-          return;
-        }
-        writePendingEmail({ ...data, mode: REGISTRATION_VERIFICATION_MODE.REGISTER });
-        toast.success('Đã gửi mã OTP xác thực tới email.');
-        await navigate({ to: '/verify-otp', search: {} });
-      } catch (cause) {
-        const msg =
-          cause instanceof ApiError && cause.status === HTTP_STATUS.CONFLICT
-            ? 'Email này đã được dùng. Vui lòng đăng nhập.'
-            : messageOf(cause);
-        setError(msg);
-        toast.error(msg);
+      const outcome = await submitRegistrationFlow(value, {
+        clearPendingEmail,
+        writePendingEmail,
+        register: authApi.register,
+        validatePasswordBytes,
+      });
+      if (!outcome.ok) {
+        setError(outcome.error);
+        toast.error(outcome.error);
+        return;
       }
+      toast.success(outcome.toastMessage);
+      await navigate({ to: outcome.navigateTo, search: outcome.search });
     },
   });
 

@@ -10,10 +10,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { authApi } from '../../api/auth';
 import { REGISTRATION_VERIFICATION_MODE, VERIFICATION_STATE_KIND } from '../../constants/auth';
-import { HTTP_STATUS } from '../../constants/http-status';
-import { ApiError, messageOf } from '../../lib/api-error';
 import { homeFor, setSession } from '../../lib/auth';
-import { normalizeEmail } from '../../lib/utils';
+import {
+  computeOtpResendSecondsLeft,
+  isPendingOtpExpired,
+  isPendingSessionExpired,
+  resendOtpFlow,
+  submitVerifyOtpFlow,
+} from '../../lib/auth-flows';
 import { AuthFrame } from './AuthFrame';
 import {
   clearPendingEmail,
@@ -99,8 +103,8 @@ function VerificationForm({
   const [error, setError] = useState('');
   const [emailError, setEmailError] = useState('');
   const [codeError, setCodeError] = useState('');
-  const expired = pending !== null && Date.parse(pending.expiresAt) <= now;
-  const otpExpired = pending !== null && Date.parse(pending.otpExpiresAt) <= now;
+  const expired = isPendingSessionExpired(pending, now);
+  const otpExpired = isPendingOtpExpired(pending, now);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -118,114 +122,98 @@ function VerificationForm({
       setNotice('');
       setEmailError('');
       setCodeError('');
-      const email = normalizeEmail(value.email);
-      if (!pending && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        setEmailError('Nhập địa chỉ email hợp lệ dùng khi đăng ký.');
+      const outcome = await submitVerifyOtpFlow(
+        {
+          pending,
+          email: value.email,
+          code: value.code,
+          now,
+        },
+        {
+          clearPendingEmail,
+          setSession,
+          verifyPendingRegistration,
+          homeFor,
+        },
+      );
+      if (outcome.kind === 'validation') {
+        if (outcome.emailError) setEmailError(outcome.emailError);
+        if (outcome.codeError) setCodeError(outcome.codeError);
         return;
       }
-      if (!/^\d{6}$/.test(value.code)) {
-        setCodeError('Mã xác thực gồm đúng 6 chữ số.');
-        return;
-      }
-      if (expired || otpExpired) {
-        setCodeError(
-          expired
-            ? 'Phiên xác thực đã hết hạn. Vui lòng đăng ký lại.'
-            : 'Mã đã hết hạn. Vui lòng gửi mã mới.',
-        );
-        return;
-      }
-      try {
-        const data = await verifyPendingRegistration(pending, email, value.code);
-        toast.success('Đã xác thực tài khoản thành công.');
-        if (data) {
-          setSession({ accessToken: data.accessToken, user: data.user });
-          await navigate({ to: homeFor(data.user) });
+      if (outcome.kind === 'verified') {
+        toast.success(outcome.toastMessage);
+        if (outcome.navigateTo) {
+          await navigate({ to: outcome.navigateTo });
         } else {
           verifyForm.setFieldValue('code', '');
           setSuccess(true);
         }
-      } catch (cause) {
-        if (pending && cause instanceof ApiError && cause.status === HTTP_STATUS.GONE) {
-          clearPendingEmail();
-          toast.error(messageOf(cause));
-          await navigate({
-            to:
-              pending.mode === REGISTRATION_VERIFICATION_MODE.GOOGLE_LINK ? '/login' : '/register',
-            replace: true,
-          });
-        } else if (cause instanceof ApiError && cause.status === HTTP_STATUS.CONFLICT) {
-          const msg = 'Tài khoản hoặc email này đã được dùng. Vui lòng đăng nhập.';
-          setError(msg);
-          toast.error(msg);
-        } else if (cause instanceof ApiError && cause.status === HTTP_STATUS.UNAUTHORIZED) {
-          const msg =
-            'Mã không đúng, đã hết hạn hoặc phiên không còn hiệu lực. Kiểm tra email hoặc gửi mã mới.';
-          setCodeError(msg);
-          toast.error(msg);
-        } else {
-          const msg = messageOf(cause);
-          setError(msg);
-          toast.error(msg);
-        }
+        return;
       }
+      if (outcome.kind === 'gone') {
+        toast.error(outcome.toastMessage);
+        await navigate({ to: outcome.navigateTo, replace: true });
+        return;
+      }
+      if (outcome.target === 'code') {
+        setCodeError(outcome.message);
+      } else {
+        setError(outcome.message);
+      }
+      toast.error(outcome.message);
     },
   });
 
   async function resend() {
-    const email = normalizeEmail(verifyForm.state.values.email);
-    if (resending || verifyForm.state.isSubmitting || expired) return;
+    if (resending || verifyForm.state.isSubmitting) return;
     setError('');
     setNotice('');
     setEmailError('');
-    if (!pending && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setEmailError('Nhập địa chỉ email hợp lệ để nhận mã xác thực.');
-      return;
-    }
-    const availableAt = pending
-      ? Date.parse(pending.resendAvailableAt)
-      : email === cooldownEmail
-        ? legacyResendAt
-        : 0;
-    if (availableAt > Date.now()) return;
+    const currentEmail = verifyForm.state.values.email;
+    const preflight = isPendingSessionExpired(pending, Date.now());
+    if (preflight) return;
     setResending(true);
     try {
-      if (pending) {
-        const input = { registrationToken: pending.registrationToken };
-        const { data } = await (pending.mode === REGISTRATION_VERIFICATION_MODE.GOOGLE_LINK
-          ? authApi.googleLinkResend(input)
-          : authApi.resendOtp(input));
-        const next = {
-          ...pending,
-          otpExpiresAt: data.otpExpiresAt,
-          resendAvailableAt: data.resendAvailableAt,
-        };
-        writePendingEmail(next);
-        setPending(next);
-        setNotice('Mã OTP mới đã được gửi tới hộp thư.');
-      } else {
-        await authApi.legacyResendOtp({ email });
-        setCooldownEmail(email);
-        setLegacyResendAt(Date.now() + 60_000);
-        setNotice('Nếu có tài khoản cũ đang chờ xác thực, mã OTP đã được gửi tới hộp thư.');
+      const outcome = await resendOtpFlow(
+        {
+          pending,
+          email: currentEmail,
+          cooldownEmail,
+          legacyResendAt,
+          now: Date.now(),
+        },
+        {
+          clearPendingEmail,
+          writePendingEmail,
+          resendOtp: authApi.resendOtp,
+          googleLinkResend: authApi.googleLinkResend,
+          legacyResendOtp: authApi.legacyResendOtp,
+        },
+      );
+      if (outcome.kind === 'noop') return;
+      if (outcome.kind === 'validation') {
+        setEmailError(outcome.emailError);
+        return;
       }
+      if (outcome.kind === 'gone') {
+        await navigate({ to: outcome.navigateTo, replace: true });
+        return;
+      }
+      if (outcome.kind === 'error') {
+        setError(outcome.message);
+        return;
+      }
+      if (outcome.pending) {
+        setPending(outcome.pending);
+      } else if (outcome.cooldownEmail !== undefined && outcome.legacyResendAt !== undefined) {
+        setCooldownEmail(outcome.cooldownEmail);
+        setLegacyResendAt(outcome.legacyResendAt);
+      }
+      setNotice(outcome.notice);
       verifyForm.setFieldValue('code', '');
       setCodeError('');
       setNow(Date.now());
-    } catch (cause) {
-      if (pending && cause instanceof ApiError && cause.status === HTTP_STATUS.GONE) {
-        clearPendingEmail();
-        await navigate({
-          to: pending.mode === REGISTRATION_VERIFICATION_MODE.GOOGLE_LINK ? '/login' : '/register',
-          replace: true,
-        });
-        return;
-      }
-      setError(
-        cause instanceof ApiError && cause.status === HTTP_STATUS.TOO_MANY_REQUESTS
-          ? 'Vui lòng chờ trước khi gửi lại mã.'
-          : messageOf(cause),
-      );
     } finally {
       setResending(false);
     }
@@ -257,12 +245,13 @@ function VerificationForm({
     >
       {({ verifying, email }) => {
         const busy = verifying || resending;
-        const availableAt = pending
-          ? Date.parse(pending.resendAvailableAt)
-          : normalizeEmail(email) === cooldownEmail
-            ? legacyResendAt
-            : 0;
-        const secondsLeft = Math.max(0, Math.ceil((availableAt - now) / 1000));
+        const secondsLeft = computeOtpResendSecondsLeft(
+          pending,
+          email,
+          cooldownEmail,
+          legacyResendAt,
+          now,
+        );
         return (
           <form
             className='account-form'
