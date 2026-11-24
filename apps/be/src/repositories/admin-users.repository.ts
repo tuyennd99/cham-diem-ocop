@@ -1,10 +1,9 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, ProductStatus, UserKind } from '@prisma/client';
+import { Prisma, UserKind } from '@prisma/client';
 import {
   ADMIN_USER_SORT_BY,
   ORGANIZATION_UNIT_SORT_BY,
@@ -29,13 +28,13 @@ import {
 import { type OrderByBuilder, resolveOrderBy } from '../prisma/order-by';
 import { PrismaService } from '../prisma/prisma.service';
 import {
-  ACTIVE_JUDGE_WHERE,
   ORG_UNIT_SUMMARY_SELECT,
   USER_ROLE_LINK_SELECT,
 } from '../prisma/selects';
 import { databaseObject } from '../prisma/sql';
 import type { RequestMeta } from '../types/auth';
 import { writeAudit } from '../utils/audit-log';
+import { assertNoOpenScoringWork } from '../utils/judge-assignment';
 import {
   applyStaffAccess,
   assertStaffManager,
@@ -577,42 +576,11 @@ export class AdminUsersRepository {
         }
       }
       if (before.isActive && changes.isActive === false) {
-        const unitJudges = await tx.user.findMany({
-          where: {
-            organizationUnitId: id,
-            ...ACTIVE_JUDGE_WHERE,
-          },
-          select: { id: true },
-        });
-        if (unitJudges.length > 0) {
-          const judgeIds = unitJudges.map((j) => j.id);
-          const openStatuses = [
-            ProductStatus.SUBMITTED,
-            ProductStatus.APPROVED,
-            ProductStatus.SCORING,
-          ];
-          const openProductAssignments = await tx.productJudgeAssignment.count({
-            where: {
-              judgeId: { in: judgeIds },
-              isActive: true,
-              product: { status: { in: openStatuses } },
-            },
-          });
-          const openCategoryAssignments = await tx.product.count({
-            where: {
-              status: { in: openStatuses },
-              judgeAssignments: { none: {} },
-              category: {
-                assignments: { some: { judgeId: { in: judgeIds } } },
-              },
-            },
-          });
-          if (openProductAssignments > 0 || openCategoryAssignments > 0) {
-            throw new ConflictException(
-              'Reassign open products before deactivating organization unit',
-            );
-          }
-        }
+        await assertNoOpenScoringWork(
+          tx,
+          { organizationUnitId: id },
+          'Reassign open products before deactivating organization unit',
+        );
       }
       const after = await tx.organizationUnit.update({
         where: { id },

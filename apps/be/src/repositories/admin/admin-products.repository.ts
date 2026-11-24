@@ -20,13 +20,16 @@ import {
   type ProductSortBy,
   type RegistrationSnapshot,
 } from '@ocop/shared';
-import { ACTIVE_JUDGE_WHERE } from '../../prisma/selects';
 import { PRODUCT_RESULT_HISTORY_ACTION } from '../../constants/products';
 import type { AdminProductQueryDto } from '../../dtos/admin-products.dto';
 import { type OrderByBuilder, resolveOrderBy } from '../../prisma/order-by';
 import { PrismaService } from '../../prisma/prisma.service';
 import { databaseObject } from '../../prisma/sql';
 import { lockEvaluationCategory } from '../../utils/evaluation-result';
+import {
+  listEligibleJudges,
+  resolveRequiredAgencies,
+} from '../../utils/judge-assignment';
 import {
   findProductIdsMatchingCodeQuery,
   withProductCode,
@@ -37,7 +40,6 @@ import { recordProductStatusEvent } from '../../utils/product-status';
 import {
   adminProductDetailSelect,
   adminProductSelect,
-  parseSnapshotAgencies,
   type AdminRequestMeta,
 } from './admin-shared';
 
@@ -115,11 +117,13 @@ export class AdminProductsRepository {
 
     const categoryAgencies: ManagingAgencySummary[] =
       product.category.agencyLinks.map((l) => l.agency);
-    const snapshotAgencies = parseSnapshotAgencies(
-      product.requiredAgencySnapshot,
+    const requiredAgencies = resolveRequiredAgencies(
+      {
+        requiredAgencySnapshot: product.requiredAgencySnapshot,
+        categoryAgencies,
+      },
+      'display',
     );
-    const requiredAgencies =
-      snapshotAgencies.length > 0 ? snapshotAgencies : categoryAgencies;
 
     const evalByJudge = new Map(product.evaluations.map((e) => [e.judgeId, e]));
 
@@ -257,29 +261,6 @@ export class AdminProductsRepository {
             name: true,
             status: true,
             categoryId: true,
-            category: {
-              select: {
-                id: true,
-                name: true,
-                agencyLinks: {
-                  orderBy: [
-                    { agency: { order: 'asc' } },
-                    { agency: { code: 'asc' } },
-                  ],
-                  select: {
-                    agency: {
-                      select: {
-                        id: true,
-                        code: true,
-                        name: true,
-                        order: true,
-                        isActive: true,
-                      },
-                    },
-                  },
-                },
-              },
-            },
           },
         });
         if (!product) throw new NotFoundException('Product not found');
@@ -294,39 +275,11 @@ export class AdminProductsRepository {
           );
         }
 
-        const requiredAgencies = product.category.agencyLinks
-          .map((l) => l.agency)
-          .filter((a) => a.isActive);
-        const agencyIds = requiredAgencies.map((a) => a.id);
-
-        const eligibleJudges = agencyIds.length
-          ? await tx.user.findMany({
-              where: {
-                ...ACTIVE_JUDGE_WHERE,
-                organizationUnit: {
-                  is: {
-                    isActive: true,
-                    managingAgencyId: { in: agencyIds },
-                  },
-                },
-              },
-              select: {
-                id: true,
-                fullName: true,
-                organizationUnit: {
-                  select: {
-                    id: true,
-                    name: true,
-                    managingAgencyId: true,
-                    managingAgency: {
-                      select: { id: true, code: true, name: true },
-                    },
-                  },
-                },
-              },
-              orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
-            })
-          : [];
+        const { requiredAgencies, judges: eligibleJudges } =
+          await listEligibleJudges(tx, {
+            mode: 'auto',
+            categoryId: product.categoryId,
+          });
 
         const approvedAt = new Date();
         await tx.product.update({
@@ -338,7 +291,7 @@ export class AdminProductsRepository {
             returnReason: null,
             returnedAt: null,
             returnedById: null,
-            requiredAgencySnapshot: requiredAgencies,
+            requiredAgencySnapshot: requiredAgencies.map((a) => ({ ...a })),
           },
         });
 

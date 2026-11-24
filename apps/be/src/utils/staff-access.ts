@@ -5,7 +5,6 @@ import {
 } from '@nestjs/common';
 import {
   Prisma,
-  ProductStatus,
   StaffPermission as PrismaStaffPermission,
   UserKind,
 } from '@prisma/client';
@@ -27,6 +26,7 @@ import {
 import type { RequestMeta } from '../types/auth';
 import { databaseObject } from '../prisma/sql';
 import { writeAudit } from './audit-log';
+import { assertNoOpenScoringWork } from './judge-assignment';
 
 export interface StaffAccessRecord {
   id: string;
@@ -328,48 +328,11 @@ export async function applyStaffAccess(
     beforeAccess.can(STAFF_PERMISSION.PRODUCT_SCORE) &&
     (!isActive || !afterAccess.can(STAFF_PERMISSION.PRODUCT_SCORE))
   ) {
-    await tx.$queryRaw(
-      Prisma.sql`SELECT "id" FROM ${databaseObject('product_categories')}
-        WHERE "id" IN (
-          SELECT "categoryId" FROM ${databaseObject('judge_assignments')} WHERE "judgeId" = ${id}
-        )
-        ORDER BY "id" FOR UPDATE`,
+    await assertNoOpenScoringWork(
+      tx,
+      { judgeIds: [id] },
+      'Reassign open products before removing scoring access',
     );
-    await tx.$queryRaw(
-      Prisma.sql`SELECT "id" FROM ${databaseObject('users')} WHERE "id" = ${id} FOR UPDATE`,
-    );
-    const openCategoryProducts = await tx.product.count({
-      where: {
-        status: {
-          in: [
-            ProductStatus.SUBMITTED,
-            ProductStatus.APPROVED,
-            ProductStatus.SCORING,
-          ],
-        },
-        category: { assignments: { some: { judgeId: id } } },
-      },
-    });
-    const openProductAssignments = await tx.productJudgeAssignment.count({
-      where: {
-        judgeId: id,
-        isActive: true,
-        product: {
-          status: {
-            in: [
-              ProductStatus.SUBMITTED,
-              ProductStatus.APPROVED,
-              ProductStatus.SCORING,
-            ],
-          },
-        },
-      },
-    });
-    if (openCategoryProducts || openProductAssignments) {
-      throw new ConflictException(
-        'Reassign open products before removing scoring access',
-      );
-    }
     await tx.judgeAssignment.deleteMany({ where: { judgeId: id } });
   }
 

@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import {
   Prisma,
-  ProductStatus,
   StaffPermission as PrismaStaffPermission,
   UserKind,
 } from '@prisma/client';
@@ -33,6 +32,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { databaseObject } from '../prisma/sql';
 import type { RequestMeta } from '../types/auth';
 import { writeAudit } from '../utils/audit-log';
+import { assertNoOpenScoringWork } from '../utils/judge-assignment';
 import { assertStaffManager, lockStaffMutation } from '../utils/staff-access';
 
 const STAFF_ROLE_ORDER_BY: Record<
@@ -420,44 +420,11 @@ export class AdminRolesRepository {
       }
 
       if (usersLosingScore.length > 0) {
-        const sortedIds = [...usersLosingScore].sort();
-        await tx.$queryRaw(
-          Prisma.sql`SELECT "id" FROM ${databaseObject('product_categories')}
-            WHERE "id" IN (
-              SELECT "categoryId" FROM ${databaseObject('judge_assignments')}
-              WHERE "judgeId" IN (${Prisma.join(sortedIds)})
-            )
-            ORDER BY "id" FOR UPDATE`,
+        await assertNoOpenScoringWork(
+          tx,
+          { judgeIds: usersLosingScore },
+          'Không thể bỏ quyền chấm điểm hoặc tắt vai trò khi còn giám khảo đang có hồ sơ mở',
         );
-        await tx.$queryRaw(
-          Prisma.sql`SELECT "id" FROM ${databaseObject('users')}
-            WHERE "id" IN (${Prisma.join(sortedIds)})
-            ORDER BY "id" FOR UPDATE`,
-        );
-
-        const openStatuses = [
-          ProductStatus.SUBMITTED,
-          ProductStatus.APPROVED,
-          ProductStatus.SCORING,
-        ];
-        const openProductAssignments = await tx.productJudgeAssignment.count({
-          where: {
-            judgeId: { in: sortedIds },
-            isActive: true,
-            product: { status: { in: openStatuses } },
-          },
-        });
-        const openCategoryProducts = await tx.product.count({
-          where: {
-            status: { in: openStatuses },
-            category: { assignments: { some: { judgeId: { in: sortedIds } } } },
-          },
-        });
-        if (openProductAssignments > 0 || openCategoryProducts > 0) {
-          throw new ConflictException(
-            'Không thể bỏ quyền chấm điểm hoặc tắt vai trò khi còn giám khảo đang có hồ sơ mở',
-          );
-        }
       }
 
       const updated = await tx.staffRole.update({

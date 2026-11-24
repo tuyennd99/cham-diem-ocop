@@ -20,7 +20,6 @@ import type { UpdateStaffAccessDto } from '../../dtos/admin.dto';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   ACTIVE_JUDGE_WHERE,
-  isActiveJudgeUser,
   USER_ROLE_LINK_SELECT,
 } from '../../prisma/selects';
 import { databaseObject } from '../../prisma/sql';
@@ -36,6 +35,10 @@ import {
   recomputeProductResult,
 } from '../../utils/evaluation-result';
 import {
+  assertJudgeEligibleForProduct,
+  listEligibleJudges,
+} from '../../utils/judge-assignment';
+import {
   applyStaffAccess,
   createStaff,
   extractRoleIds,
@@ -43,7 +46,7 @@ import {
 } from '../../utils/staff-access';
 import { writeAudit, type AuditInput } from '../../utils/audit-log';
 import { AdminProductsRepository } from './admin-products.repository';
-import { parseSnapshotAgencies, type AdminRequestMeta } from './admin-shared';
+import type { AdminRequestMeta } from './admin-shared';
 
 @Injectable()
 export class AdminAssignmentsRepository {
@@ -98,93 +101,11 @@ export class AdminAssignmentsRepository {
   }
 
   async listEligibleJudgesForProduct(productId: string) {
-    const product = await this.prisma.product.findUnique({
-      where: { id: productId },
-      select: {
-        id: true,
-        requiredAgencySnapshot: true,
-        category: {
-          select: {
-            agencyLinks: {
-              select: {
-                agency: {
-                  select: {
-                    id: true,
-                    code: true,
-                    name: true,
-                    order: true,
-                    isActive: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-        judgeAssignments: {
-          where: { isActive: true },
-          select: { judgeId: true },
-        },
-      },
+    const { judges } = await listEligibleJudges(this.prisma, {
+      mode: 'manual',
+      productId,
     });
-    if (!product) throw new NotFoundException('Product not found');
-    const snapshotAgencies = parseSnapshotAgencies(
-      product.requiredAgencySnapshot,
-    ).filter((a) => a.isActive);
-    const categoryAgencies = product.category.agencyLinks
-      .map((l) => l.agency)
-      .filter((a) => a.isActive);
-    const allowedAgencyIds = (
-      snapshotAgencies.length > 0 ? snapshotAgencies : categoryAgencies
-    ).map((a) => a.id);
-    const activeAssignedJudgeIds = product.judgeAssignments.map(
-      (a) => a.judgeId,
-    );
-
-    return this.prisma.user.findMany({
-      where: {
-        ...ACTIVE_JUDGE_WHERE,
-        ...(activeAssignedJudgeIds.length > 0
-          ? { id: { notIn: activeAssignedJudgeIds } }
-          : {}),
-        ...(allowedAgencyIds.length > 0
-          ? {
-              organizationUnit: {
-                is: {
-                  isActive: true,
-                  managingAgencyId: { in: allowedAgencyIds },
-                },
-              },
-            }
-          : {}),
-      },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        phone: true,
-        verified: true,
-        isActive: true,
-        createdAt: true,
-        organizationUnit: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            managingAgencyId: true,
-            managingAgency: {
-              select: {
-                id: true,
-                code: true,
-                name: true,
-                order: true,
-                isActive: true,
-              },
-            },
-          },
-        },
-      },
-      orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
-    });
+    return judges;
   }
 
   createJudge(
@@ -650,26 +571,6 @@ export class AdminAssignmentsRepository {
             id: true,
             categoryId: true,
             status: true,
-            requiredAgencySnapshot: true,
-            category: {
-              select: {
-                id: true,
-                name: true,
-                agencyLinks: {
-                  select: {
-                    agency: {
-                      select: {
-                        id: true,
-                        code: true,
-                        name: true,
-                        order: true,
-                        isActive: true,
-                      },
-                    },
-                  },
-                },
-              },
-            },
           },
         });
         if (!product) throw new NotFoundException('Product not found');
@@ -693,62 +594,11 @@ export class AdminAssignmentsRepository {
           );
         }
 
-        const judge = await tx.user.findUnique({
-          where: { id: input.judgeId },
-          select: {
-            id: true,
-            fullName: true,
-            email: true,
-            kind: true,
-            userRoles: USER_ROLE_LINK_SELECT,
-            isActive: true,
-            verified: true,
-            organizationUnit: {
-              select: {
-                id: true,
-                code: true,
-                name: true,
-                isActive: true,
-                managingAgencyId: true,
-                managingAgency: {
-                  select: { id: true, code: true, name: true },
-                },
-              },
-            },
-          },
-        });
-        if (!judge || !isActiveJudgeUser(judge)) {
-          throw new BadRequestException(
-            'Giám khảo được chọn không hợp lệ hoặc đang bị vô hiệu hóa.',
-          );
-        }
-
-        const snapshotAgencies = parseSnapshotAgencies(
-          product.requiredAgencySnapshot,
-        ).filter((a) => a.isActive);
-        const categoryAgencies = product.category.agencyLinks
-          .map((l) => l.agency)
-          .filter((a) => a.isActive);
-        const allowedAgencyIds = new Set(
-          (snapshotAgencies.length > 0
-            ? snapshotAgencies
-            : categoryAgencies
-          ).map((a) => a.id),
+        const judge = await assertJudgeEligibleForProduct(
+          tx,
+          productId,
+          input.judgeId,
         );
-        if (allowedAgencyIds.size > 0 && !judge.organizationUnit?.isActive) {
-          throw new BadRequestException(
-            'Đơn vị công tác của giám khảo đang bị vô hiệu hóa.',
-          );
-        }
-        const judgeAgencyId = judge.organizationUnit?.managingAgencyId ?? null;
-        if (
-          allowedAgencyIds.size > 0 &&
-          (!judgeAgencyId || !allowedAgencyIds.has(judgeAgencyId))
-        ) {
-          throw new BadRequestException(
-            'Giám khảo không thuộc cơ quan quản lý của phân loại sản phẩm này.',
-          );
-        }
 
         const existingAssignment = await tx.productJudgeAssignment.findUnique({
           where: {
