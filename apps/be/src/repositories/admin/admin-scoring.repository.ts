@@ -22,9 +22,9 @@ import type {
   AdminEvaluationsQueryDto,
 } from '../../dtos/admin-scoring.dto';
 import { type OrderByBuilder, resolveOrderBy } from '../../prisma/order-by';
-import { ACTIVE_JUDGE_WHERE } from '../../prisma/selects';
 import { PrismaService } from '../../prisma/prisma.service';
 import { databaseObject } from '../../prisma/sql';
+import { judgeVisibleCategoryWhere } from '../../utils/judge-assignment';
 import {
   buildBlankCriteriaPrintData,
   buildEvaluationPrintData,
@@ -129,50 +129,7 @@ export class AdminScoringRepository {
         is: {
           ...(categoryId ? { id: categoryId } : {}),
           ...(!access.canViewAll && access.scorerUserId
-            ? {
-                OR: [
-                  {
-                    assignments: {
-                      some: {
-                        judgeId: access.scorerUserId,
-                        judge: {
-                          is: ACTIVE_JUDGE_WHERE,
-                        },
-                      },
-                    },
-                  },
-                  {
-                    products: {
-                      some: {
-                        judgeAssignments: {
-                          some: {
-                            judgeId: access.scorerUserId,
-                            isActive: true,
-                          },
-                        },
-                      },
-                    },
-                  },
-                  {
-                    agencyLinks: {
-                      some: {
-                        agency: {
-                          organizationUnits: {
-                            some: {
-                              users: {
-                                some: {
-                                  id: access.scorerUserId,
-                                  isActive: true,
-                                },
-                              },
-                            },
-                          },
-                        },
-                      },
-                    },
-                  },
-                ],
-              }
+            ? judgeVisibleCategoryWhere(access.scorerUserId)
             : {}),
         },
       },
@@ -272,50 +229,7 @@ export class AdminScoringRepository {
         ...(!access.canViewAll && access.scorerUserId
           ? {
               category: {
-                is: {
-                  OR: [
-                    {
-                      assignments: {
-                        some: {
-                          judgeId: access.scorerUserId,
-                          judge: {
-                            is: ACTIVE_JUDGE_WHERE,
-                          },
-                        },
-                      },
-                    },
-                    {
-                      products: {
-                        some: {
-                          judgeAssignments: {
-                            some: {
-                              judgeId: access.scorerUserId,
-                              isActive: true,
-                            },
-                          },
-                        },
-                      },
-                    },
-                    {
-                      agencyLinks: {
-                        some: {
-                          agency: {
-                            organizationUnits: {
-                              some: {
-                                users: {
-                                  some: {
-                                    id: access.scorerUserId,
-                                    isActive: true,
-                                  },
-                                },
-                              },
-                            },
-                          },
-                        },
-                      },
-                    },
-                  ],
-                },
+                is: judgeVisibleCategoryWhere(access.scorerUserId),
               },
             }
           : {}),

@@ -12,11 +12,9 @@ import {
   ProductStatus,
 } from '@prisma/client';
 import {
-  ACTIVE_JUDGE_WHERE,
-  activeJudgeUserSql,
-  isActiveJudgeUser,
-  USER_ROLE_LINK_SELECT,
-} from '../prisma/selects';
+  judgeQueueFilter,
+  resolveJudgeProductAccess,
+} from '../utils/judge-assignment';
 import {
   JUDGE_QUEUE_SORT_BY,
   SORT_DIRECTION,
@@ -140,64 +138,8 @@ export class EvaluationsRepository {
     const page = query?.page ?? 1;
     const limit = query?.limit ?? 20;
     const skip = computePaginationSkip(page, limit);
-
-    const baseWhere: Prisma.ProductWhereInput = {
-      OR: [
-        {
-          judgeAssignments: {
-            some: {
-              judgeId,
-              isActive: true,
-              judge: {
-                is: ACTIVE_JUDGE_WHERE,
-              },
-            },
-          },
-          status: {
-            in: [
-              ProductStatus.APPROVED,
-              ProductStatus.SCORING,
-              ProductStatus.COMPLETED,
-            ],
-          },
-        },
-        {
-          evaluations: {
-            some: {
-              judgeId,
-              status: EvaluationStatus.EXCLUDED,
-            },
-          },
-          status: {
-            in: [
-              ProductStatus.APPROVED,
-              ProductStatus.SCORING,
-              ProductStatus.COMPLETED,
-            ],
-          },
-        },
-        {
-          judgeAssignments: { none: {} },
-          category: {
-            assignments: {
-              some: {
-                judgeId,
-                judge: {
-                  is: ACTIVE_JUDGE_WHERE,
-                },
-              },
-            },
-          },
-          status: {
-            in: [
-              ProductStatus.SUBMITTED,
-              ProductStatus.APPROVED,
-              ProductStatus.SCORING,
-            ],
-          },
-        },
-      ],
-    };
+    const queueFilter = judgeQueueFilter(judgeId);
+    const baseWhere = queueFilter.prisma;
 
     const searchConditions: Prisma.ProductWhereInput[] = [baseWhere];
     if (query?.categoryId) {
@@ -337,44 +279,7 @@ export class EvaluationsRepository {
           sortBy === JUDGE_QUEUE_SORT_BY.EVAL_STATUS ||
           sortBy === JUDGE_QUEUE_SORT_BY.TOTAL_SCORE
         ) {
-          const whereParts: Prisma.Sql[] = [
-            Prisma.sql`(
-              (
-                p."status" IN (${ProductStatus.APPROVED}::${databaseObject('ProductStatus')}, ${ProductStatus.SCORING}::${databaseObject('ProductStatus')}, ${ProductStatus.COMPLETED}::${databaseObject('ProductStatus')})
-                AND EXISTS (
-                  SELECT 1 FROM ${databaseObject('product_judge_assignments')} pja
-                  JOIN ${databaseObject('users')} ju ON ju."id" = pja."judgeId"
-                  WHERE pja."productId" = p."id"
-                    AND pja."judgeId" = ${judgeId}
-                    AND pja."isActive" = true
-                    AND ${activeJudgeUserSql('ju')}
-                )
-              )
-              OR (
-                p."status" IN (${ProductStatus.APPROVED}::${databaseObject('ProductStatus')}, ${ProductStatus.SCORING}::${databaseObject('ProductStatus')}, ${ProductStatus.COMPLETED}::${databaseObject('ProductStatus')})
-                AND EXISTS (
-                  SELECT 1 FROM ${databaseObject('evaluations')} ev
-                  WHERE ev."productId" = p."id"
-                    AND ev."judgeId" = ${judgeId}
-                    AND ev."status" = ${EvaluationStatus.EXCLUDED}::${databaseObject('EvaluationStatus')}
-                )
-              )
-              OR (
-                p."status" IN (${ProductStatus.SUBMITTED}::${databaseObject('ProductStatus')}, ${ProductStatus.APPROVED}::${databaseObject('ProductStatus')}, ${ProductStatus.SCORING}::${databaseObject('ProductStatus')})
-                AND NOT EXISTS (
-                  SELECT 1 FROM ${databaseObject('product_judge_assignments')} pja2
-                  WHERE pja2."productId" = p."id"
-                )
-                AND EXISTS (
-                  SELECT 1 FROM ${databaseObject('judge_assignments')} ja
-                  JOIN ${databaseObject('users')} ju ON ju."id" = ja."judgeId"
-                  WHERE ja."categoryId" = p."categoryId"
-                    AND ja."judgeId" = ${judgeId}
-                    AND ${activeJudgeUserSql('ju')}
-                )
-              )
-            )`,
-          ];
+          const whereParts: Prisma.Sql[] = [queueFilter.sql('p')];
           if (query?.categoryId) {
             whereParts.push(Prisma.sql`p."categoryId" = ${query.categoryId}`);
           }
@@ -619,75 +524,16 @@ export class EvaluationsRepository {
     productId: string,
     attachmentId: string,
   ) {
-    const product = await this.prisma.product.findUnique({
-      where: { id: productId },
-      select: {
-        categoryId: true,
-        status: true,
-        judgeAssignments: {
-          where: { judgeId },
-          select: {
-            isActive: true,
-            judge: {
-              select: {
-                kind: true,
-                isActive: true,
-                verified: true,
-                userRoles: USER_ROLE_LINK_SELECT,
-              },
-            },
-          },
-        },
-        _count: { select: { judgeAssignments: true } },
-        evaluations: {
-          where: { judgeId },
-          select: { status: true },
-        },
-        attachments: {
-          where: { id: attachmentId },
-          select: { fileName: true, filePath: true, type: true },
-        },
-      },
+    const access = await resolveJudgeProductAccess(this.prisma, {
+      judgeId,
+      productId,
+      access: 'attachment',
     });
-    if (!product) return null;
-
-    const perProduct = product.judgeAssignments[0];
-    const existingEval = product.evaluations[0];
-    const totalPerProductCount = product._count.judgeAssignments;
-    const perProductJudgeValid = Boolean(
-      perProduct?.isActive && isActiveJudgeUser(perProduct.judge),
-    );
-    const hasExcludedEval = existingEval?.status === EvaluationStatus.EXCLUDED;
-    const hasLegacyAssignment =
-      totalPerProductCount === 0 && !perProductJudgeValid && !hasExcludedEval
-        ? await this.prisma.judgeAssignment.findUnique({
-            where: {
-              judgeId_categoryId: { judgeId, categoryId: product.categoryId },
-              judge: {
-                is: ACTIVE_JUDGE_WHERE,
-              },
-            },
-            select: { judgeId: true },
-          })
-        : null;
-
-    if (!perProductJudgeValid && !hasExcludedEval && !hasLegacyAssignment) {
-      throw new ForbiddenException('Product is outside the judge assignment');
-    }
-
-    const canAccessLegacyCompleted =
-      existingEval?.status === EvaluationStatus.SUBMITTED ||
-      existingEval?.status === EvaluationStatus.EXCLUDED;
-    const statusAllowed =
-      (totalPerProductCount === 0 &&
-        product.status === ProductStatus.SUBMITTED) ||
-      product.status === ProductStatus.APPROVED ||
-      product.status === ProductStatus.SCORING ||
-      ((totalPerProductCount > 0 || canAccessLegacyCompleted) &&
-        product.status === ProductStatus.COMPLETED);
-
-    if (!statusAllowed) return null;
-    return product.attachments[0] ?? null;
+    if (!access) return null;
+    return this.prisma.attachment.findFirst({
+      where: { id: attachmentId, productId },
+      select: { fileName: true, filePath: true, type: true },
+    });
   }
 
   private async lockAndLoadAssignedEvaluationContext(
@@ -1068,6 +914,12 @@ export class EvaluationsRepository {
     allowReadCompletedOrExcluded = false,
     options?: { omitAttachments?: boolean },
   ) {
+    const access = await resolveJudgeProductAccess(db, {
+      judgeId,
+      productId,
+      access: allowReadCompletedOrExcluded ? 'read' : 'score',
+    });
+
     const product = await db.product.findUnique({
       where: { id: productId },
       include: {
@@ -1099,109 +951,16 @@ export class EvaluationsRepository {
     });
     if (!product) throw new NotFoundException('Product not found');
 
-    const perProductAssignment = await db.productJudgeAssignment.findUnique({
-      where: {
-        productId_judgeId: { productId, judgeId },
+    return {
+      isPerProductAssignment: access.mode === 'per-product',
+      assignment: {
+        judgeId,
+        categoryId: product.categoryId,
+        criterionIds: access.criterionIds,
+        judge: access.judge,
       },
-      include: {
-        judge: {
-          select: {
-            id: true,
-            fullName: true,
-            kind: true,
-            isActive: true,
-            verified: true,
-            userRoles: USER_ROLE_LINK_SELECT,
-            organizationUnit: {
-              select: { id: true, code: true, name: true },
-            },
-          },
-        },
-      },
-    });
-
-    if (perProductAssignment) {
-      const judgeOk = isActiveJudgeUser(perProductAssignment.judge);
-
-      if (!perProductAssignment.isActive) {
-        if (!allowReadCompletedOrExcluded) {
-          throw new ForbiddenException(
-            'Product is outside the judge assignment',
-          );
-        }
-        const evalRow = await db.evaluation.findUnique({
-          where: { judgeId_productId: { judgeId, productId } },
-          select: { status: true },
-        });
-        if (evalRow?.status !== EvaluationStatus.EXCLUDED) {
-          throw new ForbiddenException(
-            'Product is outside the judge assignment',
-          );
-        }
-      } else if (!judgeOk) {
-        throw new ForbiddenException('Product is outside the judge assignment');
-      }
-
-      if (
-        product.status !== ProductStatus.APPROVED &&
-        product.status !== ProductStatus.SCORING &&
-        product.status !== ProductStatus.COMPLETED
-      ) {
-        throw new ConflictException('Product is not open for evaluation');
-      }
-
-      return {
-        isPerProductAssignment: true,
-        assignment: {
-          judgeId,
-          categoryId: product.categoryId,
-          criterionIds: [] as string[],
-          judge: perProductAssignment.judge,
-        },
-        product,
-      };
-    }
-
-    const totalPerProductCount = await db.productJudgeAssignment.count({
-      where: { productId },
-    });
-    if (totalPerProductCount > 0) {
-      throw new ForbiddenException('Product is outside the judge assignment');
-    }
-
-    const assignment = await db.judgeAssignment.findUnique({
-      where: {
-        judgeId_categoryId: { judgeId, categoryId: product.categoryId },
-        judge: {
-          is: ACTIVE_JUDGE_WHERE,
-        },
-      },
-      include: {
-        judge: {
-          select: {
-            id: true,
-            fullName: true,
-            organizationUnit: {
-              select: { id: true, code: true, name: true },
-            },
-          },
-        },
-      },
-    });
-    if (!assignment)
-      throw new ForbiddenException('Product is outside the judge assignment');
-    if (
-      product.status !== ProductStatus.SUBMITTED &&
-      product.status !== ProductStatus.APPROVED &&
-      product.status !== ProductStatus.SCORING &&
-      !(
-        allowReadCompletedOrExcluded &&
-        product.status === ProductStatus.COMPLETED
-      )
-    ) {
-      throw new ConflictException('Product is not open for evaluation');
-    }
-    return { isPerProductAssignment: false, assignment, product };
+      product,
+    };
   }
 
   private allowedCriteria(

@@ -5,9 +5,9 @@ import {
   ProductPublicationState,
   ProductStatus,
 } from '@prisma/client';
-import { ACTIVE_JUDGE_WHERE } from '../prisma/selects';
 import { PRODUCT_RESULT_HISTORY_ACTION } from '../constants/products';
 import { databaseObject } from '../prisma/sql';
+import { resolveProductRosters } from './judge-assignment';
 import { calculateFinalScore, calculateStars } from './scoring';
 import { recordProductStatusEvent } from './product-status';
 
@@ -56,19 +56,11 @@ export async function recomputeProductResult(
     );
   }
 
-  const productAssignments = await tx.productJudgeAssignment.findMany({
-    where: { productId },
-    select: {
-      judgeId: true,
-      isActive: true,
-      mustSubmitToComplete: true,
-    },
-  });
+  const rosters = await resolveProductRosters(tx, [productId], 'scoring');
+  const roster = rosters.get(productId);
+  const mode = roster?.mode ?? 'legacy';
 
-  if (
-    productAssignments.length === 0 &&
-    product.status === ProductStatus.COMPLETED
-  ) {
+  if (mode === 'legacy' && product.status === ProductStatus.COMPLETED) {
     return;
   }
 
@@ -78,14 +70,14 @@ export async function recomputeProductResult(
     subCriteria.map(({ id }) => id),
   );
 
-  if (productAssignments.length > 0) {
-    const activeAssignments = productAssignments.filter((a) => a.isActive);
-    const activeJudgeIds = activeAssignments.map((a) => a.judgeId);
+  if (mode === 'per-product') {
+    const activeAssignments = roster?.entries ?? [];
+    const activeJudgeIds = roster?.activeJudgeIds ?? [];
     const evaluations = activeJudgeIds.length
       ? await tx.evaluation.findMany({
           where: {
             productId,
-            judgeId: { in: activeJudgeIds },
+            judgeId: { in: [...activeJudgeIds] },
             status: { not: EvaluationStatus.EXCLUDED },
           },
           include: {
@@ -231,15 +223,7 @@ export async function recomputeProductResult(
   // Legacy fallback for products without ProductJudgeAssignment rows
   if (product.status === ProductStatus.COMPLETED) return;
 
-  const assignments = await tx.judgeAssignment.findMany({
-    where: {
-      categoryId: product.categoryId,
-      judge: {
-        is: ACTIVE_JUDGE_WHERE,
-      },
-    },
-    select: { judgeId: true, criterionIds: true },
-  });
+  const assignments = roster?.entries ?? [];
   const existingEvaluationCount = await tx.evaluation.count({
     where: { productId, status: { not: EvaluationStatus.EXCLUDED } },
   });
