@@ -19,6 +19,7 @@ import { useAppForm } from '@/components/form';
 import { FormField } from '@/components/form-field';
 import { ImagePreviewDialog, type ImagePreviewItem } from '@/components/image-preview-dialog';
 import PageSpin from '@/components/page-spin';
+import { ProvinceCombobox } from '@/components/province-combobox';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -58,7 +59,7 @@ import {
 import { queryKeys } from '../../constants/query-key';
 import { FilterPanel, PageContainer, PageHeader, PageSection } from '../../layouts';
 import { toAdminProductApiQuery, type AdminProductSearch } from '../../lib/admin-search';
-import { ADMINISTRATIVE_PROVINCES, useWardsByProvince } from '../../lib/administrative-divisions';
+import { useAdministrativeWards } from '../../lib/administrative-divisions';
 import { ApiError, messageOf } from '../../lib/api-error';
 import {
   isVideoFileName,
@@ -613,7 +614,9 @@ export function ProductDraftEditor({ mode, productId, returnSearch }: ProductDra
   const isFormSubmitting = useSelector(form.store, (state) => state.isSubmitting);
   const busy = isFormSubmitting || submitting;
   const currentValues = useSelector(form.store, (state) => state.values);
-  const staticWardsInProvince = useWardsByProvince(currentValues.provinceName);
+  const { wards: staticWardsInProvince, isLoading: wardsLoading } = useAdministrativeWards(
+    currentValues.provinceName,
+  );
   const dirty =
     loaded &&
     (!areEditorValuesEqual(currentValues, baselineValues) ||
@@ -1297,11 +1300,15 @@ export function ProductDraftEditor({ mode, productId, returnSearch }: ProductDra
                                 required
                                 error={liveFieldErrors.provinceName}
                               >
-                                <Combobox
-                                  value={provinceField.state.value || ALL}
+                                <ProvinceCombobox
+                                  id='product-draft-1'
+                                  value={provinceField.state.value}
                                   disabled={busy}
-                                  onValueChange={(value) => {
-                                    const nextProvince = value === ALL ? '' : value;
+                                  allLabel='Chọn tỉnh/thành phố'
+                                  placeholder='Chọn tỉnh/thành phố trước'
+                                  preserveUnknownValue
+                                  onBlur={provinceField.handleBlur}
+                                  onValueChange={(nextProvince) => {
                                     provinceField.handleChange(nextProvince);
                                     setSelectedProvince(nextProvince);
                                     const currentLoc =
@@ -1318,36 +1325,7 @@ export function ProductDraftEditor({ mode, productId, returnSearch }: ProductDra
                                       form.setFieldValue('localityCode', '');
                                     }
                                   }}
-                                >
-                                  <ComboboxAnchor>
-                                    <ComboboxInput
-                                      id='product-draft-1'
-                                      placeholder='Chọn tỉnh/thành phố trước'
-                                      onBlur={provinceField.handleBlur}
-                                    />
-                                    <ComboboxTrigger />
-                                  </ComboboxAnchor>
-                                  <ComboboxContent>
-                                    <ComboboxEmpty>Không tìm thấy tỉnh/thành phố.</ComboboxEmpty>
-                                    <ComboboxItem value={ALL}>Chọn tỉnh/thành phố</ComboboxItem>
-                                    {provinceField.state.value &&
-                                      !ADMINISTRATIVE_PROVINCES.some(
-                                        (item) => item.name_with_type === provinceField.state.value,
-                                      ) && (
-                                        <ComboboxItem value={provinceField.state.value}>
-                                          {provinceField.state.value}
-                                        </ComboboxItem>
-                                      )}
-                                    {ADMINISTRATIVE_PROVINCES.map((province) => (
-                                      <ComboboxItem
-                                        key={province.code}
-                                        value={province.name_with_type}
-                                      >
-                                        {province.name_with_type}
-                                      </ComboboxItem>
-                                    ))}
-                                  </ComboboxContent>
-                                </Combobox>
+                                />
                               </FormField>
                             )}
                           </form.Field>
@@ -1393,9 +1371,11 @@ export function ProductDraftEditor({ mode, productId, returnSearch }: ProductDra
                                 <ComboboxInput
                                   id='editor-locality-select'
                                   placeholder={
-                                    currentValues.provinceName
-                                      ? 'Chọn xã/phường trong tỉnh…'
-                                      : 'Chọn tỉnh/thành phố trước'
+                                    wardsLoading
+                                      ? 'Đang tải danh sách xã/phường…'
+                                      : currentValues.provinceName
+                                        ? 'Chọn xã/phường trong tỉnh…'
+                                        : 'Chọn tỉnh/thành phố trước'
                                   }
                                   onBlur={field.handleBlur}
                                 />
@@ -1403,9 +1383,11 @@ export function ProductDraftEditor({ mode, productId, returnSearch }: ProductDra
                               </ComboboxAnchor>
                               <ComboboxContent>
                                 <ComboboxEmpty>
-                                  {currentValues.provinceName
-                                    ? 'Không tìm thấy xã/phường phù hợp trong tỉnh đã chọn.'
-                                    : 'Vui lòng chọn tỉnh/thành phố trước.'}
+                                  {wardsLoading
+                                    ? 'Đang tải danh sách xã/phường…'
+                                    : currentValues.provinceName
+                                      ? 'Không tìm thấy xã/phường phù hợp trong tỉnh đã chọn.'
+                                      : 'Vui lòng chọn tỉnh/thành phố trước.'}
                                 </ComboboxEmpty>
                                 <ComboboxItem value={ALL}>Chưa chọn địa bàn</ComboboxItem>
                                 {product?.localityId &&

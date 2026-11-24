@@ -4,11 +4,10 @@ import type {
   AdminReportFilterQuery,
   DashboardKpiId,
   DashboardKpiItem,
-  ProductRegistrationType,
 } from '@ocop/shared';
 import { Link } from '@tanstack/react-router';
-import { Filter, RotateCcw } from 'lucide-react';
 import AlertError from '@/components/alert-error';
+import { AnalyticsFilterBar } from '@/components/analytics-filter-bar';
 import { DashboardList } from '@/components/dashboard-list';
 import { FormField } from '@/components/form-field';
 import { Badge } from '@/components/ui/badge';
@@ -38,7 +37,6 @@ import {
 import { ADMIN_DASHBOARD_STATUS_LABEL, PRODUCT_STATUS_TONE } from '../../constants/product-status';
 import { currentVietnameseYear, formatDateTime } from '../../lib/admin-date';
 import { parseAdminDashboardSearch } from '../../lib/admin-search';
-import { ADMINISTRATIVE_PROVINCES } from '../../lib/administrative-divisions';
 import { errorText } from '../../lib/api-error';
 import { useSession } from '../../lib/auth';
 import { formatExactScore } from '../../lib/print-format';
@@ -507,226 +505,77 @@ export function AdminDashboardPage({
           applySearch(draftFilters);
         }}
       >
-        <div className='admin-filters'>
-          <FormField
-            label='Năm báo cáo'
-            htmlFor='dashboard-year'
-            className='admin-filter-field'
-            data-filter-width='year'
-          >
-            <Input
-              id='dashboard-year'
-              type='number'
-              min={2020}
-              max={2100}
-              value={draftFilters.year ?? defaultYear}
-              onChange={(event) =>
-                setDraftFilters((old) => ({
-                  ...old,
-                  year: event.target.value ? Number(event.target.value) : defaultYear,
-                }))
-              }
-            />
-          </FormField>
-          <FormField
-            label='Tháng'
-            htmlFor='dashboard-month'
-            className='admin-filter-field'
-            data-filter-width='month'
-          >
-            <Combobox
-              value={draftFilters.month ? String(draftFilters.month) : ALL}
-              onValueChange={(value) =>
-                setDraftFilters((old) => ({
-                  ...old,
-                  month: value === ALL ? undefined : Number(value),
-                }))
-              }
-            >
-              <ComboboxAnchor>
-                <ComboboxInput id='dashboard-month' placeholder='Cả năm' />
-                <ComboboxTrigger aria-label='Mở danh sách tháng' />
-              </ComboboxAnchor>
-              <ComboboxContent>
-                <ComboboxEmpty>Không tìm thấy tháng phù hợp.</ComboboxEmpty>
-                <ComboboxItem value={ALL}>Cả năm</ComboboxItem>
-                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
-                  <ComboboxItem key={m} value={String(m)}>
-                    Tháng {m}
-                  </ComboboxItem>
-                ))}
-              </ComboboxContent>
-            </Combobox>
-          </FormField>
-
-          <div className='admin-actions admin-filter-actions'>
-            <Button type='submit'>Áp dụng</Button>
-            <Button
-              type='button'
-              variant='secondary'
-              aria-expanded={showAdvanced}
-              aria-controls='dashboard-advanced-filters'
-              onClick={() => setShowAdvanced((open) => !open)}
-            >
-              <Filter className='size-4' aria-hidden='true' />
-              <span>Bộ lọc khác</span>
-              {appliedChips.length > 0 && (
-                <span className='admin-filter-count'>{appliedChips.length}</span>
-              )}
-            </Button>
-            {hasExtraFilters && (
-              <Button
-                type='button'
-                variant='secondary'
-                onClick={() => applySearch({ year: defaultYear })}
+        <AnalyticsFilterBar
+          idPrefix='dashboard'
+          categoryFieldId='dashboard-category'
+          localityFieldLabel='Địa bàn hành chính (xã / phường)'
+          assessmentYearLabel='Năm đánh giá hồ sơ'
+          showAdvanced={showAdvanced}
+          onToggleAdvanced={() => setShowAdvanced((open) => !open)}
+          advancedCount={appliedChips.length}
+          hasExtraFilters={hasExtraFilters}
+          onResetFilters={() => applySearch({ year: defaultYear })}
+          values={draftFilters}
+          onChangeFilters={(patch) => setDraftFilters((old) => ({ ...old, ...patch }))}
+          categories={categories}
+          localities={localities}
+          localityProvince={localityProvince}
+          onLocalityProvinceChange={setLocalityProvince}
+          primaryFields={
+            <>
+              <FormField
+                label='Năm báo cáo'
+                htmlFor='dashboard-year'
+                className='admin-filter-field'
+                data-filter-width='year'
               >
-                <RotateCcw className='size-4' aria-hidden='true' />
-                <span>Xóa bộ lọc</span>
-              </Button>
-            )}
-          </div>
-        </div>
-
-        <div
-          id='dashboard-advanced-filters'
-          hidden={!showAdvanced}
-          className='advanced-filter-grid'
-        >
-          <FormField label='Danh mục sản phẩm' htmlFor='dashboard-category'>
-            <Combobox
-              value={draftFilters.categoryId ?? ALL}
-              onValueChange={(value) =>
-                setDraftFilters((old) => ({
-                  ...old,
-                  categoryId: value === ALL ? undefined : value,
-                }))
-              }
-            >
-              <ComboboxAnchor>
-                <ComboboxInput id='dashboard-category' placeholder='Tất cả danh mục' />
-                <ComboboxTrigger aria-label='Mở danh sách danh mục' />
-              </ComboboxAnchor>
-              <ComboboxContent>
-                <ComboboxEmpty>Không tìm thấy danh mục phù hợp.</ComboboxEmpty>
-                <ComboboxItem value={ALL}>Tất cả danh mục</ComboboxItem>
-                {categories.map((cat) => (
-                  <ComboboxItem key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </ComboboxItem>
-                ))}
-              </ComboboxContent>
-            </Combobox>
-          </FormField>
-
-          <FormField label='Tỉnh / Thành phố' htmlFor='dashboard-locality-province'>
-            <Combobox
-              value={localityProvince || ALL}
-              onValueChange={(value) => {
-                const nextProvince = value === ALL ? '' : value;
-                setLocalityProvince(nextProvince);
-                setDraftFilters((old) => ({
-                  ...old,
-                  localityId: undefined,
-                }));
-              }}
-            >
-              <ComboboxAnchor>
-                <ComboboxInput
-                  id='dashboard-locality-province'
-                  placeholder='Tất cả tỉnh / thành phố'
-                />
-                <ComboboxTrigger aria-label='Mở danh sách tỉnh / thành phố' />
-              </ComboboxAnchor>
-              <ComboboxContent>
-                <ComboboxEmpty>Không tìm thấy tỉnh / thành phố.</ComboboxEmpty>
-                <ComboboxItem value={ALL}>Tất cả tỉnh / thành phố</ComboboxItem>
-                {ADMINISTRATIVE_PROVINCES.map((province) => (
-                  <ComboboxItem key={province.code} value={province.name_with_type}>
-                    {province.name_with_type}
-                  </ComboboxItem>
-                ))}
-              </ComboboxContent>
-            </Combobox>
-          </FormField>
-
-          <FormField label='Địa bàn hành chính (xã / phường)' htmlFor='dashboard-locality-id'>
-            <Combobox
-              value={draftFilters.localityId ?? ALL}
-              disabled={!localityProvince && !draftFilters.localityId}
-              onValueChange={(value) =>
-                setDraftFilters((old) => ({
-                  ...old,
-                  localityId: value === ALL ? undefined : value,
-                }))
-              }
-            >
-              <ComboboxAnchor>
-                <ComboboxInput
-                  id='dashboard-locality-id'
-                  placeholder={
-                    localityProvince
-                      ? 'Tất cả xã / phường trong tỉnh'
-                      : 'Chọn tỉnh / thành phố trước'
+                <Input
+                  id='dashboard-year'
+                  type='number'
+                  min={2020}
+                  max={2100}
+                  value={draftFilters.year ?? defaultYear}
+                  onChange={(event) =>
+                    setDraftFilters((old) => ({
+                      ...old,
+                      year: event.target.value ? Number(event.target.value) : defaultYear,
+                    }))
                   }
                 />
-                <ComboboxTrigger aria-label='Mở danh sách địa bàn' />
-              </ComboboxAnchor>
-              <ComboboxContent>
-                <ComboboxEmpty>Không tìm thấy địa bàn phù hợp.</ComboboxEmpty>
-                <ComboboxItem value={ALL}>Tất cả địa bàn</ComboboxItem>
-                {localities.map((loc) => (
-                  <ComboboxItem key={loc.id} value={loc.id}>
-                    {loc.name} · {loc.provinceName}
-                  </ComboboxItem>
-                ))}
-              </ComboboxContent>
-            </Combobox>
-          </FormField>
-
-          <FormField label='Loại đăng ký' htmlFor='dashboard-registration-type'>
-            <Combobox
-              value={draftFilters.registrationType ?? ALL}
-              onValueChange={(value) =>
-                setDraftFilters((old) => ({
-                  ...old,
-                  registrationType: (value === ALL ? undefined : value) as
-                    ProductRegistrationType | undefined,
-                }))
-              }
-            >
-              <ComboboxAnchor>
-                <ComboboxInput id='dashboard-registration-type' placeholder='Tất cả' />
-                <ComboboxTrigger aria-label='Mở danh sách loại đăng ký' />
-              </ComboboxAnchor>
-              <ComboboxContent>
-                <ComboboxEmpty>Không tìm thấy loại đăng ký.</ComboboxEmpty>
-                <ComboboxItem value={ALL}>Tất cả</ComboboxItem>
-                <ComboboxItem value={PRODUCT_REGISTRATION_TYPE.FIRST}>Lần đầu</ComboboxItem>
-                <ComboboxItem value={PRODUCT_REGISTRATION_TYPE.UPGRADE}>Nâng hạng</ComboboxItem>
-                <ComboboxItem value={PRODUCT_REGISTRATION_TYPE.REASSESSMENT}>
-                  Đánh giá lại
-                </ComboboxItem>
-              </ComboboxContent>
-            </Combobox>
-          </FormField>
-
-          <FormField label='Năm đánh giá hồ sơ' htmlFor='dashboard-assessment-year'>
-            <Input
-              id='dashboard-assessment-year'
-              type='number'
-              min={2020}
-              max={2100}
-              placeholder='Tất cả'
-              value={draftFilters.assessmentYear ?? ''}
-              onChange={(event) =>
-                setDraftFilters((old) => ({
-                  ...old,
-                  assessmentYear: event.target.value ? Number(event.target.value) : undefined,
-                }))
-              }
-            />
-          </FormField>
-        </div>
+              </FormField>
+              <FormField
+                label='Tháng'
+                htmlFor='dashboard-month'
+                className='admin-filter-field'
+                data-filter-width='month'
+              >
+                <Combobox
+                  value={draftFilters.month ? String(draftFilters.month) : ALL}
+                  onValueChange={(value) =>
+                    setDraftFilters((old) => ({
+                      ...old,
+                      month: value === ALL ? undefined : Number(value),
+                    }))
+                  }
+                >
+                  <ComboboxAnchor>
+                    <ComboboxInput id='dashboard-month' placeholder='Cả năm' />
+                    <ComboboxTrigger aria-label='Mở danh sách tháng' />
+                  </ComboboxAnchor>
+                  <ComboboxContent>
+                    <ComboboxEmpty>Không tìm thấy tháng phù hợp.</ComboboxEmpty>
+                    <ComboboxItem value={ALL}>Cả năm</ComboboxItem>
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
+                      <ComboboxItem key={m} value={String(m)}>
+                        Tháng {m}
+                      </ComboboxItem>
+                    ))}
+                  </ComboboxContent>
+                </Combobox>
+              </FormField>
+            </>
+          }
+        />
 
         {!showAdvanced && appliedChips.length > 0 && (
           <div className='admin-applied-filters' aria-label='Điều kiện đang áp dụng'>

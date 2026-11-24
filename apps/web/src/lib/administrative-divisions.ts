@@ -480,10 +480,3 @@ export function useAdministrativeWards(provinceNameOrCode?: string | null): {
 
   return { wards: state.wards, isLoading: state.isLoading };
 }
-
-// shortcut: giữ tương thích tạm cho caller cũ trong #86, sẽ xóa ở #87 khi chuyển hết sang useAdministrativeWards.
-export function useWardsByProvince(
-  provinceNameOrCode?: string | null,
-): readonly AdministrativeWard[] {
-  return useAdministrativeWards(provinceNameOrCode).wards;
-}

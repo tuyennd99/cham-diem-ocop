@@ -13,6 +13,7 @@ import { AppForm, useAppForm } from '@/components/form';
 import { FormField } from '@/components/form-field';
 import type { FormDateRangeValue } from '@/components/form/field-values';
 import PageSpin from '@/components/page-spin';
+import { ProvinceCombobox } from '@/components/province-combobox';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -43,7 +44,10 @@ import {
   vietnameseDayStartIso,
   vietnameseInclusiveEndInput,
 } from '../../lib/admin-date';
-import { ADMINISTRATIVE_PROVINCES, useWardsByProvince } from '../../lib/administrative-divisions';
+import {
+  ADMINISTRATIVE_PROVINCES,
+  useAdministrativeWards,
+} from '../../lib/administrative-divisions';
 import { errorText, messageOf } from '../../lib/api-error';
 import { useAdminLocalities } from '../../queries/admin-catalogs';
 
@@ -187,7 +191,8 @@ function LocalityFormDialog({
   });
   const provinceName = useSelector(form.store, (state) => state.values.provinceName);
   const eventDateRange = useSelector(form.store, (state) => state.values.eventDateRange);
-  const wardsInSelectedProvince = useWardsByProvince(provinceName);
+  const { wards: wardsInSelectedProvince, isLoading: wardsLoading } =
+    useAdministrativeWards(provinceName);
   const isDefaultValue = useSelector(form.store, (state) => state.isDefaultValue);
   const busy = useSelector(form.store, (state) => state.isSubmitting);
   const dirty = open && !isDefaultValue;
@@ -306,7 +311,14 @@ function LocalityFormDialog({
                 allowClear
                 preserveUnknownValue
                 placeholder={
-                  provinceName ? 'Chọn xã / phường trong tỉnh…' : 'Chọn tỉnh / thành phố trước'
+                  wardsLoading
+                    ? 'Đang tải danh sách xã / phường…'
+                    : provinceName
+                      ? 'Chọn xã / phường trong tỉnh…'
+                      : 'Chọn tỉnh / thành phố trước'
+                }
+                emptyText={
+                  wardsLoading ? 'Đang tải danh sách xã / phường…' : 'Không tìm thấy xã / phường.'
                 }
               />
             )}
@@ -601,31 +613,16 @@ export function LocalitiesPanel({
           className='admin-filter-field'
           data-filter-width='group'
         >
-          <Combobox
-            value={draftProvinceName ?? ALL}
-            onValueChange={(value) => {
-              const nextProvince = value === ALL ? undefined : value;
-              setDraftProvinceName(nextProvince);
+          <ProvinceCombobox
+            id='localities-filter-province'
+            value={draftProvinceName ?? ''}
+            allLabel='Tất cả tỉnh / thành phố'
+            placeholder='Tất cả tỉnh / thành phố'
+            onValueChange={(nextProvince) => {
+              setDraftProvinceName(nextProvince || undefined);
               setDraftQ('');
             }}
-          >
-            <ComboboxAnchor>
-              <ComboboxInput
-                id='localities-filter-province'
-                placeholder='Tất cả tỉnh / thành phố'
-              />
-              <ComboboxTrigger aria-label='Mở danh sách tỉnh / thành phố' />
-            </ComboboxAnchor>
-            <ComboboxContent>
-              <ComboboxEmpty>Không tìm thấy tỉnh / thành phố.</ComboboxEmpty>
-              <ComboboxItem value={ALL}>Tất cả tỉnh / thành phố</ComboboxItem>
-              {ADMINISTRATIVE_PROVINCES.map((province) => (
-                <ComboboxItem key={province.code} value={province.name_with_type}>
-                  {province.name_with_type}
-                </ComboboxItem>
-              ))}
-            </ComboboxContent>
-          </Combobox>
+          />
         </FormField>
         <FormField
           label='Tìm mã, tên sự kiện hoặc xã / phường'

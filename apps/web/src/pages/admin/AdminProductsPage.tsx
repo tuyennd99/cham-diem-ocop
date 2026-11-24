@@ -27,6 +27,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormField } from '@/components/form-field';
 import { ImagePreviewDialog, type ImagePreviewItem } from '@/components/image-preview-dialog';
 import PageSpin from '@/components/page-spin';
+import { ProvinceCombobox } from '@/components/province-combobox';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -89,7 +90,6 @@ import {
   toMyProductApiQuery,
   type AdminProductSearch,
 } from '../../lib/admin-search';
-import { ADMINISTRATIVE_PROVINCES } from '../../lib/administrative-divisions';
 import { errorText, messageOf } from '../../lib/api-error';
 import { useSession } from '../../lib/auth';
 import {
@@ -1218,11 +1218,13 @@ export function AdminProductsPage({
           {!isOwner && (
             <div className='form-group'>
               <Label htmlFor='admin-product-locality-province'>Tỉnh / Thành phố</Label>
-              <Combobox
-                value={localityProvince || ALL}
+              <ProvinceCombobox
+                id='admin-product-locality-province'
+                value={localityProvince}
                 disabled={Boolean(draftFilters.unmappedLocality)}
-                onValueChange={(value) => {
-                  const nextProvince = value === ALL ? '' : value;
+                allLabel='Tất cả tỉnh / thành phố'
+                placeholder='Chọn tỉnh / thành phố trước'
+                onValueChange={(nextProvince) => {
                   setLocalityProvince(nextProvince);
                   setLocalitySearch('');
                   setLocalityPage(1);
@@ -1232,24 +1234,7 @@ export function AdminProductsPage({
                     localityId: undefined,
                   }));
                 }}
-              >
-                <ComboboxAnchor>
-                  <ComboboxInput
-                    id='admin-product-locality-province'
-                    placeholder='Chọn tỉnh / thành phố trước'
-                  />
-                  <ComboboxTrigger aria-label='Mở danh sách tỉnh / thành phố' />
-                </ComboboxAnchor>
-                <ComboboxContent>
-                  <ComboboxEmpty>Không tìm thấy tỉnh / thành phố.</ComboboxEmpty>
-                  <ComboboxItem value={ALL}>Tất cả tỉnh / thành phố</ComboboxItem>
-                  {ADMINISTRATIVE_PROVINCES.map((province) => (
-                    <ComboboxItem key={province.code} value={province.name_with_type}>
-                      {province.name_with_type}
-                    </ComboboxItem>
-                  ))}
-                </ComboboxContent>
-              </Combobox>
+              />
               <Label htmlFor='admin-product-locality-select' className='mt-2'>
                 Địa bàn hành chính (xã / phường)
               </Label>
