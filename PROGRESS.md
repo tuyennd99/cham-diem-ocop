@@ -1,5 +1,49 @@
 # Progress
 
+## 2026-11-24 — Tổng kiểm chứng cuối đợt 8 phần rà soát kiến trúc trên `HEAD` (`a1f0362`)
+
+- **Phạm vi**: Đóng gói kiểm chứng toàn dự án sau khi hoàn tất cả 8 đề xuất kiến trúc (`#68`, `#69`, `#77`, `#81`, `#85`, `#89`, `#93`, `#97`, `#102`), dọn 2 tệp rác 0-byte ở gốc repo (`0`, `Decide`) và rà soát các issue cũ còn mở (`#46`–`#51`).
+- **Đã xác minh trên `HEAD` (`a1f0362`)**:
+  - `pnpm typecheck` (`@ocop/api` + `@ocop/web`) và `pnpm --filter @ocop/web exec tsc --noEmit -p tsconfig.form-tests.json`: PASS (0 lỗi).
+  - `pnpm --filter @ocop/api lint:check`: PASS (0 lỗi, 0 cảnh báo).
+  - `pnpm --filter @ocop/web format:check`: PASS.
+  - `pnpm build`: PASS (`@ocop/web` client 1.27s + SSR 609ms tách chunk động `province-ward-loader` 234.38 kB; `@ocop/api` `nest build`).
+  - `pnpm --filter @ocop/api test -- --runInBand`: PASS — 44/44 suites, 347/347 tests (`8.296 s`).
+  - `node --experimental-transform-types --import ./apps/web/test/register-typescript.mjs --test apps/web/test/*.test.ts scripts/dev-cloud.test.mjs`: PASS — 21/21 suites, 111/111 tests (`6.24 s`).
+  - 9/9 check scripts trong `apps/web/test/` (`api-boundary`, `api-integration`, `built-server`, `catalog-ssr`, `home-ssr`, `product-detail-ssr`, `proxy`, `router`, `seo-integration`): PASS toàn bộ.
+  - `apps/web/test/print-layout.check.cjs` qua Playwright Chromium (`PRINT_CHECK_URL=http://127.0.0.1:5174`, `PRINT_CHECK_BROWSER=chromium`): PASS (phiếu đăng ký và bảng tổng hợp kết quả 320–1440px, A4 1 trang và PDF nhiều trang 40 tiêu chí, 0 tràn ngang, 0 rò tên tệp).
+  - Bổ sung chạy 10 bộ DB test còn lại trên PostgreSQL cục bộ cô lập (`127.0.0.1:5432/ocop`, schema tạm tự dọn): `openapi`, `auth`, `admin-roles`, `admin-catalogs`, `admin-users`, `staff-access`, `assignment`, `admin-reports-dashboard`, `registration-units`, `e2e-honey-flow` — PASS 10/10 suites, 125/125 tests (`97.329 s`). Cộng với 8 suites (54 tests) đã xác minh ở Đề xuất #5 trên `a1f0362`, tổng cộng 18/20 bộ DB test (179/179 tests) xanh trên `HEAD`.
+  - Rà soát bất biến kiến trúc toàn mã nguồn: 0 `AdminRepository`/`AdminService`, 0 truy vấn `products ... FOR UPDATE` hoặc `productResultHistory.updateMany` ngoài `product-tx.ts`, 0 gọi trực tiếp `invalidatePublicCachePrefixes` ở service, 0 `virtual:auth-ui-check`, 0 gọi trực tiếp `*Api` từ các trang hồ sơ/chấm điểm, 0 nhánh `isOwner` trong `AdminProductsPage`/`AdminProductDetailPage`, 0 `console.log` trong `src/`.
+- **Chưa xác minh lại trên `HEAD`**:
+  - 2 bộ DB test `apps/be/test/seed.db-spec.ts` và `apps/be/test/admin-foundation-migration.db-spec.ts` chưa chạy lại ở lượt chốt này.
+- **Rà soát issue cũ còn mở (`#46`–`#51`)** (chưa tự đóng, chờ người dùng xác nhận):
+  - Có thể đóng: `#46` (đã gỡ phụ thuộc dư và giới hạn `reactClickToComponent()` trong `mode === 'development'`), `#47` (form xác thực đã chuẩn hóa `useAppForm`, giới hạn tài khoản mẫu ở `DEV` và ô mật khẩu rỗng mặc định), `#50` (đã hoàn tất vượt mức bởi `#89`).
+  - Giữ mở: `#48` (`UserEditorDialog`, `OrganizationUnitsPanel`, `AdminProductGroupsPage` chưa chuyển sang `useAppForm`), `#49` (chưa kiểm chứng lại vùng chạm 44×44 px trên mobile 390×844), `#51` (`MyProductDetailPage` và tab chi tiết đã tách, nhưng `ProductDraftEditor.tsx` chủ đích giữ nguyên ở Phần 7).
+
+## 2026-11-24 — Đề xuất #7 (Frontend): Tách lõi trạng thái xác thực, phiếu chấm giám khảo, hợp nhất mutation hồ sơ và tách trang Người đăng ký khỏi Quản trị (#97: #98, #99, #100, #101)
+
+Đặc tả: [2026-11-24-frontend-auth-judge-and-product-mutations-spec.md](docs/superpowers/specs/2026-11-24-frontend-auth-judge-and-product-mutations-spec.md). Phạm vi 100% frontend trong `apps/web` (0 thay đổi backend, `@ocop/shared` hay migration DB).
+
+- **Ticket `#98`** (commit `137cdba`):
+  - Tạo [auth-flows.ts](apps/web/src/lib/auth-flows.ts) gom trạng thái phiên xác thực OTP/Google, giải mã đích điều hướng và lưu trữ `ocop.pendingEmail`, chuyển [RegisterPage.tsx](apps/web/src/pages/auth/RegisterPage.tsx), [VerifyOtpPage.tsx](apps/web/src/pages/auth/VerifyOtpPage.tsx) và [google-sign-in.tsx](apps/web/src/components/google-sign-in.tsx) sang dùng lõi thuần.
+  - Bổ sung [auth-flows.test.ts](apps/web/test/auth-flows.test.ts) và gỡ phần harness trình duyệt ảo trùng lặp trong [api-integration.check.mjs](apps/web/test/api-integration.check.mjs) (`virtual:auth-ui-check`).
+- **Ticket `#99`** (commit `6a38ffc`):
+  - Tách lõi trạng thái chấm điểm, bản nháp `sessionStorage`, tổng điểm và kiểm tra hoàn tất vào [judge-evaluation.ts](apps/web/src/lib/judge-evaluation.ts), chuyển mutation lưu nháp/nộp phiếu vào [judge.ts](apps/web/src/queries/judge.ts) và làm mỏng [JudgeEvaluationPage.tsx](apps/web/src/pages/judge/JudgeEvaluationPage.tsx).
+  - Bổ sung unit test thuần [judge-evaluation.test.ts](apps/web/test/judge-evaluation.test.ts).
+- **Ticket `#100`** (commit `438e6d5`):
+  - Hợp nhất mutation hồ sơ và đơn vị đăng ký vào [admin-products.ts](apps/web/src/queries/admin-products.ts) và [registrant.ts](apps/web/src/queries/registrant.ts) với invalidation chuẩn hóa.
+  - Tạo hộp thoại duyệt/trả dùng chung [ProductReviewDialog.tsx](apps/web/src/components/products/ProductReviewDialog.tsx) và áp dụng cho [AdminProductsPage.tsx](apps/web/src/pages/admin/AdminProductsPage.tsx), [AdminProductDetailPage.tsx](apps/web/src/pages/admin/AdminProductDetailPage.tsx), [ProductDraftEditor.tsx](apps/web/src/components/products/ProductDraftEditor.tsx) và [MySettingsPage.tsx](apps/web/src/pages/registrant/MySettingsPage.tsx).
+- **Ticket `#101`** (commit `b666589`):
+  - Tách thành phần hiển thị dùng chung [product-display.tsx](apps/web/src/components/products/product-display.tsx).
+  - Tách độc lập [MyProductsPage.tsx](apps/web/src/pages/registrant/MyProductsPage.tsx) và [MyProductDetailPage.tsx](apps/web/src/pages/registrant/MyProductDetailPage.tsx) khỏi [AdminProductsPage.tsx](apps/web/src/pages/admin/AdminProductsPage.tsx) và [AdminProductDetailPage.tsx](apps/web/src/pages/admin/AdminProductDetailPage.tsx) (gỡ toàn bộ nhánh rẽ `isOwner`).
+
+Đã xác minh trên `HEAD` (`a1f0362`):
+- Tự động: `pnpm typecheck`, `tsc --noEmit -p tsconfig.form-tests.json`, `pnpm --filter @ocop/web format:check`, `pnpm --filter @ocop/web build` (client + SSR), 21/21 FE unit suites (111/111 tests gồm `auth-flows.test.ts` và `judge-evaluation.test.ts`), 9/9 web check scripts (`api-boundary`, `api-integration`, `built-server`, `catalog-ssr`, `home-ssr`, `product-detail-ssr`, `proxy`, `router`, `seo-integration`) — PASS toàn bộ.
+- Kiểm tra giao diện trực tiếp bằng Playwright Chromium và MCP `agent-desktop` (`desktop_launch`, `desktop_list_windows`, `desktop_snapshot`, `desktop_screenshot`) trên máy chủ cục bộ cô lập (`http://127.0.0.1:5174` kết nối API `:3031` và schema tạm `ocop_test_part7_ui` trên `127.0.0.1:5432/ocop`, đã dừng server và xóa schema sau kiểm tra):
+  - `#98`: `/login` hiển thị ô mật khẩu rỗng mặc định; `/register` chuyển sang `/verify-otp` lưu `ocop.pendingEmail` kèm đếm ngược gửi lại OTP 60 giây; `/verify-otp?legacy=true` hiển thị đúng luồng khôi phục tài khoản cũ.
+  - `#99`: Đăng nhập tài khoản giám khảo mở `/judge/products/seed-product-06`, đổi điểm tiêu chí và ghi chú để lưu nháp `sessionStorage`, tải lại trang khôi phục đúng bản nháp chưa lưu kèm thông báo, bấm `Lưu nháp` lưu lên máy chủ qua `queries/judge.ts` (`Đã lưu nháp lên máy chủ`) và xóa sạch bản nháp `sessionStorage`.
+  - `#100` & `#101`: Tài khoản Người đăng ký truy cập `/my/products`, `/my/products/:id` (`MyProductDetailPage` hiển thị 5 tab, chỉ có `In phiếu đăng ký`, không lộ nút quản trị), `/my/settings`; tài khoản Quản trị truy cập `/admin/products`, `/admin/registrations`, mở `ProductReviewDialog` (`Trả lại hồ sơ sản phẩm`) xác nhận nút `Xác nhận trả lại hồ sơ` bị khóa khi lý do rỗng và mở khóa khi nhập lý do, xem `/admin/registrations/:id` (`AdminProductDetailPage`). 0 lỗi console JS, 0 `pageerror`, 0 phản hồi 5xx, 0 phản hồi 4xx ngoài 27 ảnh tệp seed không tồn tại trong thư mục `STORAGE_PATH` tạm rỗng.
+
 ## 2026-11-24 — Đề xuất #5 (Backend): Nhân giao dịch khóa Hồ sơ (`product-tx.ts`), đồng nhất SQL/Prisma (`listEvaluations`, `listQueue`, `product-code.ts`) và Seam xóa cache công khai (`public-cache.ts`) (#102: #103, #104, #105)
 
 Đặc tả: [2026-11-24-product-tx-kernel-query-and-public-cache-spec.md](docs/superpowers/specs/2026-11-24-product-tx-kernel-query-and-public-cache-spec.md). Phạm vi 100% backend trong `apps/be` (0 migration DB, giữ nguyên HTTP contract và không chạm `apps/web` hay `@ocop/shared`).
