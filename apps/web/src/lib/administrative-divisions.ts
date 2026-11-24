@@ -402,7 +402,7 @@ function loadAllWardsMap(): Promise<Map<string, readonly AdministrativeWard[]>> 
     return Promise.resolve(cachedWardsMap);
   }
   if (!wardsLoadPromise) {
-    wardsLoadPromise = import('../../public/province_ward.json', { with: { type: 'json' } })
+    wardsLoadPromise = import('../data/province-ward-loader')
       .then((mod) => {
         const parsed = parseWardsByProvince((mod.default ?? mod) as unknown as RawProvinceEntry[]);
         cachedWardsMap = parsed;
