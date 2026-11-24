@@ -1,7 +1,5 @@
-import { createHash } from 'node:crypto';
 import {
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -37,39 +35,22 @@ import {
   lockEvaluationCategory,
   recomputeProductResult,
 } from '../utils/evaluation-result';
+import {
+  assertDraftScoresInScope,
+  assertEditableEvaluationVersion,
+  computeEvaluationVersionToken,
+  planEvaluationSubmission,
+  resolveAllowedCriterionIds,
+} from '../utils/evaluation-rules';
 import { buildEvaluationPrintData } from '../utils/print-data';
 import {
   findProductIdsMatchingCodeQuery,
-  formatProductCode,
   withProductCode,
 } from '../utils/product-code';
 import { recordProductStatusEvent } from '../utils/product-status';
 
 function escapeSqlLike(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-}
-
-function computeEvaluationVersionToken(
-  status: EvaluationStatus,
-  scores: Array<{
-    subCriterionId: string;
-    optionId: string;
-    note?: string | null;
-  }>,
-  assignedCriterionIds: string[],
-): string {
-  const payload = {
-    status,
-    assignedCriterionIds: [...assignedCriterionIds].sort(),
-    scores: [...scores]
-      .sort((a, b) => a.subCriterionId.localeCompare(b.subCriterionId))
-      .map((score) => [
-        score.subCriterionId,
-        score.optionId,
-        score.note?.trim() ?? '',
-      ]),
-  };
-  return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 }
 
 type JudgeQueueSqlSortBy =
@@ -391,7 +372,7 @@ export class EvaluationsRepository {
     ) {
       throw new NotFoundException('Evaluation not found');
     }
-    const assignedCriterionIds = this.allowedCriteria(
+    const assignedCriterionIds = resolveAllowedCriterionIds(
       assignment.criterionIds,
       criteria,
     );
@@ -563,7 +544,7 @@ export class EvaluationsRepository {
       throw new ConflictException(categoryChangedMessage);
     }
     const criteria = context.product.category.criteriaSet?.criteria ?? [];
-    const assignedCriteria = this.allowedCriteria(
+    const assignedCriteria = resolveAllowedCriterionIds(
       context.assignment.criterionIds,
       criteria,
     );
@@ -573,70 +554,6 @@ export class EvaluationsRepository {
       );
     }
     return { context, criteria, assignedCriteria };
-  }
-
-  private assertEditableEvaluationVersion(
-    existing: {
-      status: EvaluationStatus;
-      scores: Array<{
-        subCriterionId: string;
-        optionId: string;
-        note?: string | null;
-      }>;
-    } | null,
-    expectedVersionToken: string | undefined,
-    assignedCriteria: string[],
-    messages: { submitted: string; versionMismatch: string },
-  ) {
-    if (existing?.status === EvaluationStatus.SUBMITTED) {
-      throw new ConflictException(messages.submitted);
-    }
-    if (existing?.status === EvaluationStatus.EXCLUDED) {
-      throw new ConflictException('Excluded evaluations are read-only');
-    }
-    if (expectedVersionToken === undefined) return;
-    const currentVersionToken = computeEvaluationVersionToken(
-      existing?.status ?? EvaluationStatus.IN_PROGRESS,
-      existing?.scores ?? [],
-      assignedCriteria,
-    );
-    if (expectedVersionToken !== currentVersionToken) {
-      throw new ConflictException(messages.versionMismatch);
-    }
-  }
-
-  private assertDraftScoresInScope(
-    scores: EvaluationScoreDto[],
-    criteria: Array<{
-      id: string;
-      subCriteria: Array<{ id: string; options: Array<{ id: string }> }>;
-    }>,
-    allowedIds: string[],
-  ) {
-    const allowedCriterionSet = new Set(allowedIds);
-    const optionIdsBySubcriterion = new Map<string, Set<string>>();
-    for (const criterion of criteria) {
-      if (!allowedCriterionSet.has(criterion.id)) continue;
-      for (const sub of criterion.subCriteria) {
-        optionIdsBySubcriterion.set(
-          sub.id,
-          new Set(sub.options.map((option) => option.id)),
-        );
-      }
-    }
-    const seenSubIds = new Set<string>();
-    const hasInvalidScore = scores.some((score) => {
-      if (seenSubIds.has(score.subCriterionId)) return true;
-      seenSubIds.add(score.subCriterionId);
-      return !optionIdsBySubcriterion
-        .get(score.subCriterionId)
-        ?.has(score.optionId);
-    });
-    if (hasInvalidScore) {
-      throw new ForbiddenException(
-        'Scores must use options in assigned criteria',
-      );
-    }
   }
 
   async saveDraft(
@@ -667,7 +584,7 @@ export class EvaluationsRepository {
             },
           },
         });
-        this.assertEditableEvaluationVersion(
+        assertEditableEvaluationVersion(
           existing,
           expectedVersionToken,
           allowedIds,
@@ -677,7 +594,7 @@ export class EvaluationsRepository {
               'Phiếu chấm đã thay đổi ở phiên khác. Vui lòng tải lại dữ liệu mới nhất trước khi lưu.',
           },
         );
-        this.assertDraftScoresInScope(scores, criteria, allowedIds);
+        assertDraftScoresInScope(scores, criteria, allowedIds);
 
         const evaluation = await tx.evaluation.upsert({
           where: { judgeId_productId: { judgeId, productId } },
@@ -765,7 +682,7 @@ export class EvaluationsRepository {
             },
           },
         });
-        this.assertEditableEvaluationVersion(
+        assertEditableEvaluationVersion(
           evaluation,
           expectedVersionToken,
           assignedCriteria,
@@ -776,83 +693,40 @@ export class EvaluationsRepository {
           },
         );
         const evaluationScores = evaluation?.scores ?? [];
-        if (!evaluationScores.length) {
-          throw new ConflictException(
-            'Score at least one assigned subcriterion before submitting',
-          );
-        }
-        const expectedSet = new Set(expected);
-        if (
-          evaluationScores.some(
-            (score) => !expectedSet.has(score.subCriterionId),
-          )
-        ) {
-          throw new ConflictException(
-            'Submitted evaluation does not match its assigned criteria',
-          );
-        }
-        const total = evaluationScores.reduce(
-          (sum, score) => sum + score.option.points,
-          0,
-        );
         const submittedAt = new Date();
         const criteriaSet = context.product.category.criteriaSet;
-        if (!criteriaSet)
-          throw new ConflictException(
-            'No scoring criteria are configured for this product',
-          );
-        const scoreBySubCriterion = new Map(
-          evaluationScores.map((score) => [score.subCriterionId, score]),
-        );
-        const submissionSnapshot = {
-          version: 2,
-          submittedAt: submittedAt.toISOString(),
-          product: {
-            id: context.product.id,
-            ...(typeof context.product.codeNumber === 'number'
-              ? {
-                  codeNumber: context.product.codeNumber,
-                  code: formatProductCode(context.product.codeNumber),
-                }
-              : {}),
-            name: context.product.name,
-            description: context.product.description,
-            formData: context.product.formData,
-            category: {
-              id: context.product.category.id,
-              name: context.product.category.name,
-            },
-          },
-          criteriaSet: {
-            id: criteriaSet.id,
-            name: criteriaSet.name,
-            source: criteriaSet.source,
-            version: criteriaSet.version,
-            sourceHash: criteriaSet.sourceHash,
-          },
-          judge: {
-            id: context.assignment.judge.id,
-            fullName: context.assignment.judge.fullName,
-            organizationUnit: context.assignment.judge.organizationUnit,
-          },
-          assignedCriterionIds: assignedCriteria,
-          scores: expected
-            .map((subCriterionId) => scoreBySubCriterion.get(subCriterionId))
-            .filter((score): score is NonNullable<typeof score> =>
-              Boolean(score),
-            )
-            .map((score) => ({
-              criterion: score.subCriterion.criterion,
-              subCriterion: {
-                id: score.subCriterion.id,
-                code: score.subCriterion.code,
-                content: score.subCriterion.content,
+        const { total, submissionSnapshot, nextVersionToken } =
+          planEvaluationSubmission({
+            submittedAt,
+            assignedCriterionIds: assignedCriteria,
+            expectedSubCriterionIds: expected,
+            product: {
+              id: context.product.id,
+              codeNumber: context.product.codeNumber,
+              name: context.product.name,
+              description: context.product.description,
+              formData: context.product.formData,
+              category: {
+                id: context.product.category.id,
+                name: context.product.category.name,
               },
-              option: score.option,
-              note: score.note,
-            })),
-          total,
-        } as Prisma.InputJsonValue;
+            },
+            criteriaSet: criteriaSet
+              ? {
+                  id: criteriaSet.id,
+                  name: criteriaSet.name,
+                  source: criteriaSet.source,
+                  version: criteriaSet.version,
+                  sourceHash: criteriaSet.sourceHash,
+                }
+              : null,
+            judge: {
+              id: context.assignment.judge.id,
+              fullName: context.assignment.judge.fullName,
+              organizationUnit: context.assignment.judge.organizationUnit,
+            },
+            scores: evaluationScores,
+          });
         const submitted = evaluation
           ? await tx.evaluation.update({
               where: { id: evaluation.id },
@@ -896,11 +770,7 @@ export class EvaluationsRepository {
         );
         return {
           ...submitted,
-          versionToken: computeEvaluationVersionToken(
-            EvaluationStatus.SUBMITTED,
-            evaluationScores,
-            assignedCriteria,
-          ),
+          versionToken: nextVersionToken,
         };
       },
       { timeout: 15000, maxWait: 10000 },
@@ -961,16 +831,5 @@ export class EvaluationsRepository {
       },
       product,
     };
-  }
-
-  private allowedCriteria(
-    criterionIds: string[],
-    criteria: Array<{ id: string }>,
-  ): string[] {
-    return criterionIds.length
-      ? criteria
-          .filter((criterion) => criterionIds.includes(criterion.id))
-          .map((criterion) => criterion.id)
-      : criteria.map((criterion) => criterion.id);
   }
 }
