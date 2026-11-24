@@ -46,6 +46,7 @@ import {
 } from '../utils/product-code';
 import { recordProductStatusEvent } from '../utils/product-status';
 import { withLockedProductCategory } from '../utils/product-tx';
+import type { PublicCacheMutationEffects } from '../utils/public-cache';
 
 function escapeSqlLike(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
@@ -562,6 +563,7 @@ export class EvaluationsRepository {
     productId: string,
     scores: EvaluationScoreDto[],
     expectedVersionToken?: string,
+    effects?: PublicCacheMutationEffects,
   ) {
     return this.prisma.$transaction(
       async (tx) => {
@@ -635,6 +637,9 @@ export class EvaluationsRepository {
             judgeId,
             scoringAt,
           );
+          if (effects) effects.publicStatusChanged = true;
+        } else if (effects) {
+          effects.publicStatusChanged = false;
         }
         return {
           id: evaluation.id,

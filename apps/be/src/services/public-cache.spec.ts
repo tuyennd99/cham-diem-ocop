@@ -13,6 +13,12 @@ import { AdminProductsRepository } from '../repositories/admin/admin-products.re
 import { EvaluationsRepository } from '../repositories/evaluations.repository';
 import { ProductsRepository } from '../repositories/products.repository';
 import type { AccessTokenPayload, AuthenticatedPrincipal } from '../types/auth';
+import {
+  CACHE_PREFIXES,
+  invalidatePublicCacheForMutation,
+  type PublicCacheMutationEffects,
+  resolvePublicCachePrefixes,
+} from '../utils/public-cache';
 import { AdminAssignmentsService } from './admin-assignments.service';
 import { AdminCatalogsService } from './admin-catalogs.service';
 import { AdminProductsService } from './admin-products.service';
@@ -499,44 +505,157 @@ describe('Public Redis caching & mutation invalidation (#63)', () => {
       expect(mocks.invalidatePrefix).not.toHaveBeenCalled();
     });
 
-    it('invalidates public-products on EvaluationsService.saveDraft and submit', async () => {
+    it('maps public cache events to exact prefixes and ignores Redis failures in invalidatePublicCacheForMutation', async () => {
+      expect(resolvePublicCachePrefixes({ kind: 'public-products' })).toEqual([
+        CACHE_PREFIXES.PUBLIC_PRODUCTS,
+      ]);
+      expect(resolvePublicCachePrefixes({ kind: 'categories' })).toEqual([
+        CACHE_PREFIXES.CATEGORIES,
+        CACHE_PREFIXES.PUBLIC_PRODUCTS,
+      ]);
+      expect(resolvePublicCachePrefixes({ kind: 'localities' })).toEqual([
+        CACHE_PREFIXES.LOCALITIES,
+        CACHE_PREFIXES.PUBLIC_PRODUCTS,
+      ]);
+      expect(resolvePublicCachePrefixes({ kind: 'locality-created' })).toEqual([
+        CACHE_PREFIXES.LOCALITIES,
+      ]);
+      expect(
+        resolvePublicCachePrefixes({
+          kind: 'product-submitted',
+          localityCreated: false,
+        }),
+      ).toEqual([CACHE_PREFIXES.PUBLIC_PRODUCTS]);
+      expect(
+        resolvePublicCachePrefixes({
+          kind: 'product-submitted',
+          localityCreated: true,
+        }),
+      ).toEqual([CACHE_PREFIXES.PUBLIC_PRODUCTS, CACHE_PREFIXES.LOCALITIES]);
+
+      const { redis, mocks } = createMockRedis(true);
+      await invalidatePublicCacheForMutation(redis, {
+        kind: 'product-submitted',
+        localityCreated: true,
+      });
+      expect(mocks.invalidatePrefix).toHaveBeenCalledTimes(2);
+      expect(mocks.invalidatePrefix).toHaveBeenCalledWith(
+        CACHE_PREFIXES.PUBLIC_PRODUCTS,
+      );
+      expect(mocks.invalidatePrefix).toHaveBeenCalledWith(
+        CACHE_PREFIXES.LOCALITIES,
+      );
+
+      mocks.invalidatePrefix.mockClear();
+      mocks.invalidatePrefix.mockRejectedValueOnce(new Error('Redis timeout'));
+      await expect(
+        invalidatePublicCacheForMutation(redis, { kind: 'public-products' }),
+      ).resolves.toBeUndefined();
+
+      const disabled = createMockRedis(false);
+      await invalidatePublicCacheForMutation(disabled.redis, {
+        kind: 'categories',
+      });
+      expect(disabled.mocks.invalidatePrefix).not.toHaveBeenCalled();
+    });
+
+    it('invalidates public-products only when EvaluationsService.saveDraft changes public status, and always on submit', async () => {
+      let nextPublicStatusChanged = false;
+      const saveDraft = jest.fn(
+        (
+          _judgeId: string,
+          _productId: string,
+          _scores: unknown,
+          _versionToken?: string,
+          effects?: PublicCacheMutationEffects,
+        ) => {
+          if (effects) effects.publicStatusChanged = nextPublicStatusChanged;
+          return Promise.resolve({ id: 'eval-1' });
+        },
+      );
       const repository = {
-        saveDraft: jest.fn().mockResolvedValue({ id: 'eval-1' }),
+        saveDraft,
         submit: jest.fn().mockResolvedValue({ id: 'eval-1' }),
       } as unknown as EvaluationsRepository;
       const { redis, mocks } = createMockRedis(true);
       const service = new EvaluationsService(repository, redis);
 
+      // Subsequent saveDraft when product is already SCORING -> no public status change -> no SCAN+DEL
+      nextPublicStatusChanged = false;
       await service.saveDraft('judge-1', 'prod-1', {
         scores: [],
       });
-      await service.submit('judge-1', 'prod-1', 'v1');
+      expect(mocks.invalidatePrefix).not.toHaveBeenCalled();
 
-      expect(mocks.invalidatePrefix).toHaveBeenCalledTimes(2);
+      // First saveDraft moving APPROVED/SUBMITTED -> SCORING -> invalidates PUBLIC_PRODUCTS
+      nextPublicStatusChanged = true;
+      await service.saveDraft('judge-1', 'prod-1', {
+        scores: [],
+      });
+      expect(mocks.invalidatePrefix).toHaveBeenCalledTimes(1);
       expect(mocks.invalidatePrefix).toHaveBeenNthCalledWith(
         1,
         'ocop:cache:v1:public-products:',
       );
+
+      // Submit always invalidates PUBLIC_PRODUCTS
+      mocks.invalidatePrefix.mockClear();
+      await service.submit('judge-1', 'prod-1', 'v1');
+      expect(mocks.invalidatePrefix).toHaveBeenCalledTimes(1);
       expect(mocks.invalidatePrefix).toHaveBeenNthCalledWith(
-        2,
+        1,
         'ocop:cache:v1:public-products:',
       );
     });
 
-    it('invalidates public-products (and localities on submit/create/update) in ProductsService mutations without failing if Redis throws', async () => {
+    it('invalidates selectively in ProductsService (no SCAN+DEL on draft-only writes, localities only when created, public-products on submit) without failing if Redis throws', async () => {
+      let nextCreateLocalityCreated = false;
+      let nextUpdateLocalityCreated = false;
+      let nextSubmitLocalityCreated = false;
+
       const repository = {
-        create: jest.fn().mockResolvedValue({ id: 'prod-1' }),
-        updateDraft: jest.fn().mockResolvedValue({ id: 'prod-1' }),
+        create: jest.fn(
+          (
+            _input: unknown,
+            _actor: unknown,
+            effects?: PublicCacheMutationEffects,
+          ) => {
+            if (effects) effects.localityCreated = nextCreateLocalityCreated;
+            return Promise.resolve({ id: 'prod-1' });
+          },
+        ),
+        updateDraft: jest.fn(
+          (
+            _id: string,
+            _actor: unknown,
+            _changes: unknown,
+            effects?: PublicCacheMutationEffects,
+          ) => {
+            if (effects) effects.localityCreated = nextUpdateLocalityCreated;
+            return Promise.resolve({ id: 'prod-1' });
+          },
+        ),
         deleteDraft: jest.fn().mockResolvedValue([]),
-        submitDraft: jest
-          .fn()
-          .mockResolvedValue({ id: 'prod-1', status: ProductStatus.SUBMITTED }),
+        submitDraft: jest.fn(
+          (
+            _id: string,
+            _actor: unknown,
+            effects?: PublicCacheMutationEffects,
+          ) => {
+            if (effects) effects.localityCreated = nextSubmitLocalityCreated;
+            return Promise.resolve({
+              id: 'prod-1',
+              status: ProductStatus.SUBMITTED,
+            });
+          },
+        ),
         removeAttachment: jest.fn().mockResolvedValue('missing-key'),
       } as unknown as ProductsRepository;
       const { redis, mocks } = createMockRedis(true);
       mocks.invalidatePrefix.mockRejectedValue(new Error('Redis timeout'));
       const service = new ProductsService(repository, redis);
 
+      // 1. Draft mutations without new locality -> zero cache invalidation
       await service.create(
         {
           categoryId: 'cat-1',
@@ -546,10 +665,47 @@ describe('Public Redis caching & mutation invalidation (#63)', () => {
         ownerPrincipal,
       );
       await service.update('prod-1', { name: 'SP A2' }, ownerPrincipal);
-      await service.submit('prod-1', ownerPrincipal);
       await service.remove('prod-1', ownerPrincipal);
       await service.removeAttachment('prod-1', 'att-1', ownerPrincipal);
+      expect(mocks.invalidatePrefix).not.toHaveBeenCalled();
 
+      // 2. Create/update creating a new locality -> invalidates LOCALITIES only (never PUBLIC_PRODUCTS)
+      nextCreateLocalityCreated = true;
+      await service.create(
+        {
+          categoryId: 'cat-1',
+          name: 'SP B',
+          formData: {},
+        },
+        ownerPrincipal,
+      );
+      expect(mocks.invalidatePrefix).toHaveBeenCalledTimes(1);
+      expect(mocks.invalidatePrefix).toHaveBeenCalledWith(
+        'ocop:cache:v1:localities',
+      );
+
+      mocks.invalidatePrefix.mockClear();
+      nextUpdateLocalityCreated = true;
+      await service.update('prod-1', { name: 'SP B2' }, ownerPrincipal);
+      expect(mocks.invalidatePrefix).toHaveBeenCalledTimes(1);
+      expect(mocks.invalidatePrefix).toHaveBeenCalledWith(
+        'ocop:cache:v1:localities',
+      );
+
+      // 3. Submit without new locality -> invalidates PUBLIC_PRODUCTS only (even if Redis throws)
+      mocks.invalidatePrefix.mockClear();
+      nextSubmitLocalityCreated = false;
+      await service.submit('prod-1', ownerPrincipal);
+      expect(mocks.invalidatePrefix).toHaveBeenCalledTimes(1);
+      expect(mocks.invalidatePrefix).toHaveBeenCalledWith(
+        'ocop:cache:v1:public-products:',
+      );
+
+      // 4. Submit creating new locality -> invalidates PUBLIC_PRODUCTS and LOCALITIES
+      mocks.invalidatePrefix.mockClear();
+      nextSubmitLocalityCreated = true;
+      await service.submit('prod-1', ownerPrincipal);
+      expect(mocks.invalidatePrefix).toHaveBeenCalledTimes(2);
       expect(mocks.invalidatePrefix).toHaveBeenCalledWith(
         'ocop:cache:v1:public-products:',
       );

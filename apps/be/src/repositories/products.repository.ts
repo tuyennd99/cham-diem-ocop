@@ -37,6 +37,7 @@ import {
 } from '../utils/product-code';
 import { recordProductStatusEvent } from '../utils/product-status';
 import { lockProductRow, withLockedProductCategory } from '../utils/product-tx';
+import type { PublicCacheMutationEffects } from '../utils/public-cache';
 import { assertCriteriaSetReady } from '../utils/category-availability';
 import { writeAudit } from '../utils/audit-log';
 import {
@@ -499,7 +500,11 @@ export class ProductsRepository {
     });
   }
 
-  create(input: ProductDraftCreate, actor: ProductMutationActor) {
+  create(
+    input: ProductDraftCreate,
+    actor: ProductMutationActor,
+    effects?: PublicCacheMutationEffects,
+  ) {
     return this.prisma.$transaction(
       async (tx) => {
         await this.lockCategoryRows(tx, [input.categoryId]);
@@ -545,6 +550,10 @@ export class ProductsRepository {
             'Không thể lưu hồ sơ: thiếu địa bàn hành chính (xã/phường).',
           );
         }
+        if (effects) {
+          effects.localityCreated =
+            Boolean(effects.localityCreated) || resolvedLocality.created;
+        }
         const created = await tx.product.create({
           data: {
             registrantId,
@@ -552,7 +561,7 @@ export class ProductsRepository {
             name: validated.name,
             description: input.description,
             formData: validated.formData as unknown as Prisma.InputJsonValue,
-            localityId: resolvedLocality.id,
+            localityId: resolvedLocality.locality.id,
             createdById: actor.id,
           },
           include: registrantProductInclude,
@@ -589,6 +598,7 @@ export class ProductsRepository {
     id: string,
     actor: ProductMutationActor,
     input: ProductDraftChanges,
+    effects?: PublicCacheMutationEffects,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const initial = await tx.product.findFirst({
@@ -673,7 +683,11 @@ export class ProductsRepository {
             'Không thể lưu hồ sơ: thiếu địa bàn hành chính (xã/phường).',
           );
         }
-        nextData.localityId = resolvedLocality.id;
+        if (effects) {
+          effects.localityCreated =
+            Boolean(effects.localityCreated) || resolvedLocality.created;
+        }
+        nextData.localityId = resolvedLocality.locality.id;
       }
 
       const hasChanges = Object.entries(nextData).some(
@@ -782,20 +796,29 @@ export class ProductsRepository {
     });
   }
 
-  async submitDraft(id: string, actor: ProductMutationActor) {
+  async submitDraft(
+    id: string,
+    actor: ProductMutationActor,
+    effects?: PublicCacheMutationEffects,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const product = await this.lockAndLoadSubmitProduct(tx, id, actor);
       if (!product) return null;
-      const locality = await this.resolveOrCreateLocality(
+      const resolvedLocality = await this.resolveOrCreateLocality(
         tx,
         product.localityId,
         product.formData,
       );
-      if (!locality) {
+      if (!resolvedLocality) {
         throw new BadRequestException(
           'Select a current locality before submitting',
         );
       }
+      if (effects) {
+        effects.localityCreated =
+          Boolean(effects.localityCreated) || resolvedLocality.created;
+      }
+      const locality = resolvedLocality.locality;
       const submittedAt = new Date();
       const registrationSnapshot = buildRegistrationSnapshot({
         submittedAt,
@@ -1160,7 +1183,10 @@ export class ProductsRepository {
     formData: unknown,
   ) {
     if (localityId) {
-      return this.lockActiveLocality(tx, localityId);
+      return {
+        locality: await this.lockActiveLocality(tx, localityId),
+        created: false,
+      };
     }
     if (!formData || typeof formData !== 'object' || Array.isArray(formData)) {
       return null;
@@ -1188,7 +1214,7 @@ export class ProductsRepository {
       if (!existing.isActive) {
         throw new ConflictException('Locality is not currently available');
       }
-      return existing;
+      return { locality: existing, created: false };
     }
 
     const allCodes = await tx.locality.findMany({ select: { code: true } });
@@ -1205,7 +1231,7 @@ export class ProductsRepository {
           allCodes.map((r) => r.code),
         );
 
-    return tx.locality.create({
+    const created = await tx.locality.create({
       data: {
         code,
         eventName: localityName,
@@ -1214,6 +1240,7 @@ export class ProductsRepository {
         isActive: true,
       },
     });
+    return { locality: created, created: true };
   }
 
   private auditProduct(product: {

@@ -19,10 +19,7 @@ import {
 import { AdminAssignmentsRepository } from '../repositories/admin/admin-assignments.repository';
 import { AdminProductsRepository } from '../repositories/admin/admin-products.repository';
 import type { AuthenticatedPrincipal, RequestMeta } from '../types/auth';
-import {
-  CACHE_PREFIXES,
-  invalidatePublicCachePrefixes,
-} from '../utils/public-cache';
+import { invalidatePublicCacheForMutation } from '../utils/public-cache';
 import { RedisService } from './redis.service';
 
 @Injectable()
@@ -95,10 +92,9 @@ export class AdminProductsService {
       canManage,
     );
     if (!product) throw new NotFoundException('Product not found');
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
+    await invalidatePublicCacheForMutation(this.redis, {
+      kind: 'public-products',
+    });
     return product;
   }
 
@@ -122,10 +118,9 @@ export class AdminProductsService {
       canManage,
     );
     if (!product) throw new NotFoundException('Product not found');
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
+    await invalidatePublicCacheForMutation(this.redis, {
+      kind: 'public-products',
+    });
     return product;
   }
 
@@ -146,10 +141,9 @@ export class AdminProductsService {
       canManage,
     );
     if (!product) throw new NotFoundException('Product not found');
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
+    await invalidatePublicCacheForMutation(this.redis, {
+      kind: 'public-products',
+    });
     return product;
   }
 
@@ -173,10 +167,9 @@ export class AdminProductsService {
       canManage,
     );
     if (!product) throw new NotFoundException('Product not found');
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
+    await invalidatePublicCacheForMutation(this.redis, {
+      kind: 'public-products',
+    });
     return product;
   }
 
@@ -205,10 +198,9 @@ export class AdminProductsService {
       'requiresRestoreConfirmation' in result &&
       result.requiresRestoreConfirmation;
     if (!needsRestoreConfirmation) {
-      await invalidatePublicCachePrefixes(
-        this.redis,
-        CACHE_PREFIXES.PUBLIC_PRODUCTS,
-      );
+      await invalidatePublicCacheForMutation(this.redis, {
+        kind: 'public-products',
+      });
     }
     return result;
   }
@@ -232,10 +224,9 @@ export class AdminProductsService {
       canManage,
     );
     if (!product) throw new NotFoundException('Product not found');
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
+    await invalidatePublicCacheForMutation(this.redis, {
+      kind: 'public-products',
+    });
     return product;
   }
 
@@ -258,10 +249,9 @@ export class AdminProductsService {
       canManage,
     );
     if (!product) throw new NotFoundException('Product not found');
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
+    await invalidatePublicCacheForMutation(this.redis, {
+      kind: 'public-products',
+    });
     return product;
   }
 }

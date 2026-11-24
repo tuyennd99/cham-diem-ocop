@@ -16,6 +16,40 @@ export const CACHE_PREFIXES = {
   PUBLIC_PRODUCTS: 'ocop:cache:v1:public-products:',
 } as const;
 
+export type PublicCacheInvalidationEvent =
+  | { readonly kind: 'public-products' }
+  | { readonly kind: 'categories' }
+  | { readonly kind: 'localities' }
+  | { readonly kind: 'locality-created' }
+  | {
+      readonly kind: 'product-submitted';
+      readonly localityCreated?: boolean;
+    };
+
+export interface PublicCacheMutationEffects {
+  publicStatusChanged?: boolean;
+  localityCreated?: boolean;
+}
+
+export function resolvePublicCachePrefixes(
+  event: PublicCacheInvalidationEvent,
+): readonly string[] {
+  switch (event.kind) {
+    case 'public-products':
+      return [CACHE_PREFIXES.PUBLIC_PRODUCTS];
+    case 'categories':
+      return [CACHE_PREFIXES.CATEGORIES, CACHE_PREFIXES.PUBLIC_PRODUCTS];
+    case 'localities':
+      return [CACHE_PREFIXES.LOCALITIES, CACHE_PREFIXES.PUBLIC_PRODUCTS];
+    case 'locality-created':
+      return [CACHE_PREFIXES.LOCALITIES];
+    case 'product-submitted':
+      return event.localityCreated
+        ? [CACHE_PREFIXES.PUBLIC_PRODUCTS, CACHE_PREFIXES.LOCALITIES]
+        : [CACHE_PREFIXES.PUBLIC_PRODUCTS];
+  }
+}
+
 export function buildPublicProductsListCacheKey(input: {
   page: number;
   limit: number;
@@ -114,5 +148,15 @@ export async function invalidatePublicCachePrefixes(
         );
       }
     }),
+  );
+}
+
+export async function invalidatePublicCacheForMutation(
+  redis: RedisService | undefined,
+  event: PublicCacheInvalidationEvent,
+): Promise<void> {
+  await invalidatePublicCachePrefixes(
+    redis,
+    ...resolvePublicCachePrefixes(event),
   );
 }

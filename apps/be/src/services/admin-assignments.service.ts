@@ -2,10 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { ReplaceAssignmentsDto } from '../dtos/admin.dto';
 import { AdminAssignmentsRepository } from '../repositories/admin/admin-assignments.repository';
 import type { RequestMeta } from '../types/auth';
-import {
-  CACHE_PREFIXES,
-  invalidatePublicCachePrefixes,
-} from '../utils/public-cache';
+import { invalidatePublicCacheForMutation } from '../utils/public-cache';
 import { RedisService } from './redis.service';
 
 @Injectable()
@@ -30,10 +27,9 @@ export class AdminAssignmentsService {
       input.reason,
       meta,
     );
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
+    await invalidatePublicCacheForMutation(this.redis, {
+      kind: 'public-products',
+    });
     return result;
   }
 }

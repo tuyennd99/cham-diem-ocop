@@ -46,8 +46,8 @@ import {
   buildPublicProductDetailCacheKey,
   buildPublicProductsListCacheKey,
   CACHE_KEYS,
-  CACHE_PREFIXES,
-  invalidatePublicCachePrefixes,
+  invalidatePublicCacheForMutation,
+  type PublicCacheMutationEffects,
   readThroughPublicCache,
 } from '../utils/public-cache';
 import { RedisService } from './redis.service';
@@ -325,10 +325,6 @@ export class ProductsService {
         filePath: file.filename,
       });
       if (!attachment) await this.assertDraftAvailable(id, actor);
-      await invalidatePublicCachePrefixes(
-        this.redis,
-        CACHE_PREFIXES.PUBLIC_PRODUCTS,
-      );
       return attachment;
     } catch (error) {
       try {
@@ -389,10 +385,6 @@ export class ProductsService {
         `Failed to unlink removed attachment after DB delete: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
     return { id: attachmentId };
   }
 
@@ -430,6 +422,7 @@ export class ProductsService {
     actor: ProductMutationActor,
     managerRegistrantId?: string,
   ) {
+    const effects: PublicCacheMutationEffects = {};
     const created = await this.repository.create(
       {
         registrantId:
@@ -443,12 +436,13 @@ export class ProductsService {
         localityId: input.localityId ?? null,
       },
       actor,
+      effects,
     );
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-      CACHE_PREFIXES.LOCALITIES,
-    );
+    if (effects.localityCreated) {
+      await invalidatePublicCacheForMutation(this.redis, {
+        kind: 'locality-created',
+      });
+    }
     return created;
   }
 
@@ -472,13 +466,19 @@ export class ProductsService {
       changes.description = input.description?.trim() || null;
     if (input.formData !== undefined)
       changes.formData = input.formData as Prisma.InputJsonValue;
-    const product = await this.repository.updateDraft(id, actor, changes);
-    if (!product) await this.assertDraftAvailable(id, actor);
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-      CACHE_PREFIXES.LOCALITIES,
+    const effects: PublicCacheMutationEffects = {};
+    const product = await this.repository.updateDraft(
+      id,
+      actor,
+      changes,
+      effects,
     );
+    if (!product) await this.assertDraftAvailable(id, actor);
+    if (effects.localityCreated) {
+      await invalidatePublicCacheForMutation(this.redis, {
+        kind: 'locality-created',
+      });
+    }
     return product;
   }
 
@@ -500,21 +500,17 @@ export class ProductsService {
         }
       }),
     );
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
     return { id };
   }
 
   private async submitDraft(id: string, actor: ProductMutationActor) {
-    const product = await this.repository.submitDraft(id, actor);
+    const effects: PublicCacheMutationEffects = {};
+    const product = await this.repository.submitDraft(id, actor, effects);
     if (!product) await this.assertDraftAvailable(id, actor);
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-      CACHE_PREFIXES.LOCALITIES,
-    );
+    await invalidatePublicCacheForMutation(this.redis, {
+      kind: 'product-submitted',
+      localityCreated: effects.localityCreated,
+    });
     return product;
   }
 
