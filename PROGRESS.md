@@ -1,5 +1,18 @@
 # Progress
 
+## 2026-11-24 — Làm sạch vỏ giao diện chết, sửa tầng Tailwind v4 và tách CSS theo miền (#77: #78, #79, #80)
+
+Đặc tả: [2026-11-23-dead-ui-shell-and-tailwind-v4-css-spec.md](docs/superpowers/specs/2026-11-23-dead-ui-shell-and-tailwind-v4-css-spec.md).
+
+### Ticket `#78`: Xóa 41 tệp vỏ giao diện chết và đồng bộ `AGENTS.md` (Đã xong)
+- Xác minh đồ thị import từ toàn bộ điểm vào runtime của `apps/web/src` (269 tệp mã) và xóa đúng 41 tệp không thể chạm tới (`App.tsx`, `config/menu-nav.tsx`, `stores/app-store.ts`, `types/index.ts`, 7 hook cũ, 30 thành phần vỏ/UI cũ) cùng 3 thư mục rỗng phát sinh (`config`, `components/shadcn-studio/radio-group`, `components/shadcn-studio`). Giữ nguyên `api-contract.check.ts`, 8 field controller dùng chung, `tsconfig.form-tests.json`, `package.json` (`cmdk`) và `pnpm-lock.yaml`.
+- Cập nhật mục 5 trong `AGENTS.md` trỏ điều hướng tới `apps/web/src/layouts/workspace/WorkspaceNav.tsx` và làm rõ ranh giới giữa `useAppForm` + 8 controller dùng chung với `form-field.tsx`.
+- Kiểm chứng sau chỉnh sửa cuối:
+  - `pnpm --filter @ocop/web format:check`: PASS.
+  - `pnpm --filter @ocop/web typecheck` & `pnpm --filter @ocop/web exec tsc --noEmit -p tsconfig.form-tests.json`: PASS.
+  - `pnpm --filter @ocop/web build` (client + SSR): PASS.
+  - Web unit tests: 15 suites, 92/92 PASS; 9/9 check scripts (`router`, `proxy`, `api-boundary`, `api-integration`, `home-ssr`, `catalog-ssr`, `product-detail-ssr`, `seo-integration`, `built-server`): PASS.
+
 ## 2026-11-23 — Đặc tả 1: Tách tài khoản Người dùng/Nội bộ & RBAC theo bảng `Role` và 8 quyền chi tiết (#68: #70–#74)
 
 Nhánh tích hợp: `feat/specs-68-69`, đặc tả [2026-11-23-roles-single-source-of-truth-spec.md](docs/superpowers/specs/2026-11-23-roles-single-source-of-truth-spec.md). Đã hoàn tất chuỗi Expand–Contract qua 5 ticket `#70`–`#74` (`#70` `61366c8`, `#71` `8623a53`, `#72` `0409b30`, `#73` `81d4684`, `#74` contract migration `0025_contract_drop_legacy_user_rbac`), xóa mã phân quyền di sản (`staff-permissions.ts`, `roles.decorator.ts`, `USER_ROLE`, `LEGACY_STAFF_PERMISSION`), cập nhật `AGENTS.md` và ghi bằng chứng kiểm chứng lên `#7`.

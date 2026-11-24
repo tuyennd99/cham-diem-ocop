@@ -86,7 +86,7 @@ Ticket quản lý tại GitHub `tuyennd99/cham-diem-ocop` (xem `docs/agents/issu
 - Route theo cấu trúc tệp TanStack Router trong `apps/web/src/routes`; chặn quyền bằng `requireUserKind` / `requirePermission` / `requireAnyPermission` trong `src/lib/route-guards`.
 - Không sửa trực tiếp `routeTree.gen.ts` (tệp sinh tự động).
 - Gọi API qua hàm nghiệp vụ trong `apps/web/src/api` và hook trong `apps/web/src/queries`; endpoint và hằng số trong `apps/web/src/constants`; vai trò và quyền lấy từ `@ocop/shared`. Không gọi HTTP trực tiếp từ trang. Xem `apps/web/README.md`.
-- Form dùng các thành phần form dùng chung (`useAppForm` và controller sẵn có); menu trong `src/config/menu-nav.tsx`.
+- Biểu mẫu mới ưu tiên dùng `useAppForm` và bộ 8 controller dùng chung trong `apps/web/src/components/form/` (`TextField`, `PasswordField`, `TextareaField`, `CheckboxField`, `SelectField`, `ComboboxField`, `MultiComboboxField`, `DateRangeField`); `apps/web/src/components/form-field.tsx` giữ vai trò primitive bố cục nội bộ của bộ controller và của các trang hiện hữu. Điều hướng không gian làm việc nằm trong `apps/web/src/layouts/workspace/WorkspaceNav.tsx`.
 - Trang công khai được render SSR: không dùng API chỉ có ở trình duyệt khi render, và kiểm tra lại bằng các check SSR.
 - Giữ giao diện tiếng Việt, rõ trạng thái tải, lỗi và thành công; bảo đảm thao tác bàn phím và khả năng truy cập cơ bản.
 
