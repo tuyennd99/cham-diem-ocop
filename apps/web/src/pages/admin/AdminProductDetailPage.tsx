@@ -1,19 +1,14 @@
 import { useRef, useState } from 'react';
-import { PageContainer, PageHeader, PageSection } from '@/layouts/PageLayout';
-import type { ProductStatus } from '@ocop/shared';
+import { PageContainer, PageHeader } from '@/layouts/PageLayout';
 import { Link, Outlet, useBlocker, useNavigate } from '@tanstack/react-router';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  RotateCcw,
-} from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import AlertError from '@/components/alert-error';
-import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormField } from '@/components/form-field';
 import PageSpin from '@/components/page-spin';
+import {
+  partitionProductAttachments,
+  PRODUCT_DETAIL_TABS,
+} from '@/components/products/product-display';
 import { ProductReviewDialog } from '@/components/products/ProductReviewDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,7 +27,6 @@ import type { AddProductJudgeAssignmentResponse } from '../../api/admin-products
 import {
   ADMIN_MODAL_ACTION,
   ADMIN_PRODUCT_DETAIL_TAB,
-  ATTACHMENT_TYPE,
   EVALUATION_STATUS,
   PRODUCT_PUBLICATION_STATE,
   PRODUCT_STATUS,
@@ -48,11 +42,7 @@ import {
 } from '../../lib/admin-search';
 import { errorText, messageOf } from '../../lib/api-error';
 import { useSession } from '../../lib/auth';
-import {
-  displayProductCode,
-  formatExactScore,
-  formatStarRatingLabel,
-} from '../../lib/print-format';
+import { displayProductCode } from '../../lib/print-format';
 import { getSavedProductSubmitIssues } from '../../lib/save-product-draft';
 import { hasStaffPermission } from '../../lib/session-contract';
 import { formatFormEntries } from '../../lib/utils';
@@ -62,7 +52,6 @@ import {
   useProductEligibleJudges,
   type AdminProductMode,
 } from '../../queries/admin-products';
-import { useMyProduct, useMyProductMutations } from '../../queries/registrant';
 import { AdminProductResultsPage } from './AdminProductResultsPage';
 import { AssignmentActionDialog } from './product-detail/AssignmentActionDialog';
 import { ProductFilesTab } from './product-detail/ProductFilesTab';
@@ -73,18 +62,10 @@ import { formatStatusLabel, type EligibleManualJudge } from './product-detail/sh
 
 interface AdminProductDetailPageProps {
   productId: string;
-  mode: AdminProductMode | typeof PRODUCT_WORKSPACE_MODE.OWNER;
+  mode: AdminProductMode;
   search?: AdminProductSearch;
   onSearchChange?: (next: AdminProductSearch) => void;
 }
-
-const VALID_TABS: readonly AdminProductDetailTab[] = [
-  ADMIN_PRODUCT_DETAIL_TAB.INFORMATION,
-  ADMIN_PRODUCT_DETAIL_TAB.REGISTRATION,
-  ADMIN_PRODUCT_DETAIL_TAB.FILES,
-  ADMIN_PRODUCT_DETAIL_TAB.PROGRESS,
-  ADMIN_PRODUCT_DETAIL_TAB.RESULTS,
-];
 
 type AdminModalAction = (typeof ADMIN_MODAL_ACTION)[keyof typeof ADMIN_MODAL_ACTION];
 type AdminModalKind = AdminModalAction | null;
@@ -167,34 +148,12 @@ const ADMIN_MODAL_DIALOG_CONFIG: Record<AdminModalAction, AdminModalDialogConfig
   },
 };
 
-function getOwnerPendingResultMessage(flags: {
-  isDraft: boolean;
-  isReturned: boolean;
-  isUpdatingResult: boolean;
-  isCompleted: boolean;
-  returnReason?: string | null;
-}): string {
-  if (flags.isDraft) return 'Hồ sơ chưa được nộp để đánh giá.';
-  if (flags.isReturned) {
-    return `Hồ sơ bị trả lại: ${flags.returnReason ?? 'Vui lòng chỉnh sửa và nộp lại.'}`;
-  }
-  if (flags.isUpdatingResult) {
-    return 'Kết quả đánh giá đang được cập nhật do có phiếu chấm bổ sung và chờ Chủ trì/Quản trị công bố lại.';
-  }
-  if (flags.isCompleted) {
-    return 'Hồ sơ đã hoàn tất chấm điểm và đang chờ Chủ trì/Quản trị công bố kết quả.';
-  }
-  return 'Hồ sơ đang chờ hội đồng hoàn tất đánh giá. Kết quả sẽ hiển thị tại đây sau khi được công bố.';
-}
-
 export function AdminProductDetailPage({
   productId,
   mode,
   search = { page: 1, limit: 20 },
   onSearchChange,
 }: AdminProductDetailPageProps) {
-  const isOwner = mode === PRODUCT_WORKSPACE_MODE.OWNER;
-  const adminMode: AdminProductMode = isOwner ? PRODUCT_WORKSPACE_MODE.REGISTRATIONS : mode;
   const navigate = useNavigate();
   const session = useSession();
   const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
@@ -207,21 +166,17 @@ export function AdminProductDetailPage({
   );
 
   const rawTab = search.tab ?? fallbackTab;
-  const selectedTab: AdminProductDetailTab = VALID_TABS.includes(rawTab)
+  const selectedTab: AdminProductDetailTab = PRODUCT_DETAIL_TABS.includes(rawTab)
     ? rawTab
     : ADMIN_PRODUCT_DETAIL_TAB.INFORMATION;
   const listSearch = toAdminProductApiQuery(search);
   const listPath =
-    mode === PRODUCT_WORKSPACE_MODE.OWNER
-      ? '/my/products'
-      : mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
-        ? '/admin/products'
-        : '/admin/registrations';
-  const printSearch = { ...search, returnMode: adminMode };
+    mode === PRODUCT_WORKSPACE_MODE.PRODUCTS ? '/admin/products' : '/admin/registrations';
+  const printSearch = { ...search, returnMode: mode };
 
   function changeDetailTab(value: string) {
     const nextTab = (
-      VALID_TABS.includes(value as AdminProductDetailTab)
+      PRODUCT_DETAIL_TABS.includes(value as AdminProductDetailTab)
         ? value
         : ADMIN_PRODUCT_DETAIL_TAB.INFORMATION
     ) as AdminProductDetailTab;
@@ -232,19 +187,11 @@ export function AdminProductDetailPage({
     }
   }
 
-  const adminQuery = useAdminProductDetail(adminMode, canManage, productId, !isOwner);
-  const ownerQuery = useMyProduct(isOwner ? productId : undefined);
-  const judgesQuery = useProductEligibleJudges(productId, !isOwner && canAssignJudges);
+  const adminQuery = useAdminProductDetail(mode, canManage, productId, true);
+  const judgesQuery = useProductEligibleJudges(productId, canAssignJudges);
 
-  const adminProduct = !isOwner ? adminQuery.data?.data : undefined;
-  const ownerProduct = isOwner ? ownerQuery.data : undefined;
-  const product = adminProduct ?? ownerProduct;
-  const loadError = isOwner ? ownerQuery.error : adminQuery.error;
-  const isPending = isOwner ? ownerQuery.isPending : adminQuery.isPending;
-  const refetch = isOwner ? ownerQuery.refetch : adminQuery.refetch;
-
-  const actions = useAdminProductMutations(productId, adminMode, canManage);
-  const ownerActions = useMyProductMutations();
+  const product = adminQuery.data?.data;
+  const actions = useAdminProductMutations(productId, mode, canManage);
 
   const [confirmAction, setConfirmAction] = useState<AdminModalKind>(null);
   const [removingAttachment, setRemovingAttachment] = useState<{
@@ -266,7 +213,6 @@ export function AdminProductDetailPage({
   const [busy, setBusy] = useState(false);
   const [addingJudge, setAddingJudge] = useState(false);
 
-  // Manual Judge Assignment state
   const [selectedAddJudgeId, setSelectedAddJudgeId] = useState('');
   const [addJudgeReason, setAddJudgeReason] = useState('');
   const [restoreConfirmPrompt, setRestoreConfirmPrompt] = useState<{
@@ -278,7 +224,6 @@ export function AdminProductDetailPage({
   const savedNavigation = useRef(false);
 
   const hasDirtyReason =
-    !isOwner &&
     (confirmAction !== null || removingAttachment !== null || assignmentModal !== null) &&
     reason.trim().length > 0;
 
@@ -293,7 +238,6 @@ export function AdminProductDetailPage({
   function requestCloseDialog() {
     if (busy) return;
     if (
-      !isOwner &&
       reason.trim().length > 0 &&
       !window.confirm('Bạn đã nhập lý do thao tác. Đóng hộp thoại và bỏ nội dung đã nhập?')
     ) {
@@ -334,7 +278,7 @@ export function AdminProductDetailPage({
           savedNavigation.current = false;
         }
       }
-      await refetch();
+      await adminQuery.refetch();
       setConfirmAction(null);
       setRemovingAttachment(null);
       setAssignmentModal(null);
@@ -370,7 +314,7 @@ export function AdminProductDetailPage({
         });
         return;
       }
-      await refetch();
+      await adminQuery.refetch();
       setRestoreConfirmPrompt(null);
       setSelectedAddJudgeId('');
       setAddJudgeReason('');
@@ -382,66 +326,9 @@ export function AdminProductDetailPage({
     }
   }
 
-  async function submitOwner() {
-    if (busy || !product) return;
-    const issues = getSavedProductSubmitIssues(product);
-    if (issues.length > 0) {
-      setError(issues[0]);
-      return;
-    }
-    setBusy(true);
-    setError('');
-    setStatusNote('');
-    try {
-      await ownerActions.submit(productId);
-      setConfirmAction(null);
-      setStatusNote('Đã nộp hồ sơ tới hội đồng đánh giá.');
-    } catch (cause) {
-      setError(messageOf(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const visibleError = error || errorText(adminQuery.error);
 
-  async function removeOwner() {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    setStatusNote('');
-    try {
-      await ownerActions.remove(productId);
-      savedNavigation.current = true;
-      try {
-        await navigate({ to: '/my/products' });
-      } finally {
-        savedNavigation.current = false;
-      }
-    } catch (cause) {
-      setError(messageOf(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function removeOwnerAttachment(attachmentId: string) {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    setStatusNote('');
-    try {
-      await ownerActions.removeAttachment({ productId, attachmentId });
-      setRemovingAttachment(null);
-      setStatusNote('Đã xóa tệp đính kèm.');
-    } catch (cause) {
-      setError(messageOf(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const visibleError = error || errorText(loadError);
-
-  if (isPending && !product) {
+  if (adminQuery.isPending && !product) {
     return (
       <PageContainer aria-busy='true'>
         <PageSpin />
@@ -457,17 +344,13 @@ export function AdminProductDetailPage({
           errors={[visibleError || 'Không tìm thấy hồ sơ hoặc bạn không có quyền xem.']}
         />
         <div className='admin-actions'>
-          <Button type='button' variant='secondary' onClick={() => void refetch()}>
+          <Button type='button' variant='secondary' onClick={() => void adminQuery.refetch()}>
             Thử lại
           </Button>
           <Button asChild variant='secondary'>
-            {isOwner ? (
-              <Link to='/my/products'>Quay lại danh sách</Link>
-            ) : (
-              <Link to={listPath} search={listSearch}>
-                Quay lại danh sách
-              </Link>
-            )}
+            <Link to={listPath} search={listSearch}>
+              Quay lại danh sách
+            </Link>
           </Button>
         </div>
       </PageContainer>
@@ -485,56 +368,33 @@ export function AdminProductDetailPage({
   const showReopenGuidance =
     canView &&
     product.status === PRODUCT_STATUS.SCORING &&
-    adminProduct?.resultHistory?.some(
-      (item) => item.isCurrent && item.action === 'PRODUCT_REOPENED',
-    );
+    product.resultHistory?.some((item) => item.isCurrent && item.action === 'PRODUCT_REOPENED');
   const isPublished = product.publicationState === PRODUCT_PUBLICATION_STATE.PUBLISHED;
   const isUpdatingResult = product.publicationState === PRODUCT_PUBLICATION_STATE.UPDATING;
-  const resultReady =
-    isCompleted && typeof product.finalScore === 'number' && (!isOwner || isPublished);
+  const resultReady = isCompleted && typeof product.finalScore === 'number';
 
   const formEntries = formatFormEntries(product.formData);
-  const attachmentMode = isOwner ? PRODUCT_WORKSPACE_MODE.OWNER : PRODUCT_WORKSPACE_MODE.ADMIN;
-  const imageAttachments = product.attachments.filter(
-    (file) => file.type === ATTACHMENT_TYPE.IMAGE,
+  const { imageAttachments, documentAttachments } = partitionProductAttachments(
+    product.attachments,
   );
-  const documentAttachments = product.attachments.filter(
-    (file) => file.type !== ATTACHMENT_TYPE.IMAGE,
-  );
-  const activePreviewImage =
-    previewImageIndex !== null ? (imageAttachments[previewImageIndex] ?? null) : null;
   const statusTone = PRODUCT_STATUS_TONE[product.status] ?? 'status-badge';
-  const registrantName = adminProduct
-    ? adminProduct.registrant.fullName
-    : (session?.user.fullName ?? 'Chủ thể đăng ký');
-  const registrantEmail = adminProduct
-    ? adminProduct.registrant.email
-    : (session?.user.email ?? '');
-  const registrantPhone = adminProduct
-    ? adminProduct.registrant.phone
-    : (session?.user.phone ?? null);
-
-  // Eligible judges for manual assignment on this product (filtered on the backend)
+  const registrantName = product.registrant.fullName;
+  const registrantEmail = product.registrant.email;
+  const registrantPhone = product.registrant.phone;
   const eligibleManualJudges = (judgesQuery.data ?? []) as EligibleManualJudge[];
 
   return (
     <PageContainer>
       <PageHeader
         backLink={
-          isOwner ? (
-            <Link className='text-link text-sm' to='/my/products'>
-              <ArrowLeft size={16} aria-hidden='true' /> Quay lại danh sách
-            </Link>
-          ) : (
-            <Link className='text-link text-sm' to={listPath} search={listSearch}>
-              <ArrowLeft size={16} aria-hidden='true' /> Quay lại danh sách
-            </Link>
-          )
+          <Link className='text-link text-sm' to={listPath} search={listSearch}>
+            <ArrowLeft size={16} aria-hidden='true' /> Quay lại danh sách
+          </Link>
         }
         title={product.name}
         badge={
           <Badge variant='outline' className={statusTone}>
-            {formatStatusLabel(product.status, isOwner)}
+            {formatStatusLabel(product.status, false)}
           </Badge>
         }
         description={
@@ -548,73 +408,26 @@ export function AdminProductDetailPage({
         actions={
           <>
             <Button asChild variant='outline'>
-              {isOwner ? (
-                <Link to='/print/products/$id/registration' params={{ id: product.id }}>
-                  In phiếu đăng ký
-                </Link>
-              ) : (
+              <Link
+                to='/print/products/$id/registration'
+                params={{ id: product.id }}
+                search={printSearch}
+              >
+                In phiếu đăng ký
+              </Link>
+            </Button>
+            {!isDraft && (
+              <Button asChild variant='outline'>
                 <Link
-                  to='/print/products/$id/registration'
+                  to='/print/products/$id/results'
                   params={{ id: product.id }}
                   search={printSearch}
                 >
-                  In phiếu đăng ký
+                  In bảng tổng hợp kết quả
                 </Link>
-              )}
-            </Button>
-            {isOwner
-              ? resultReady && (
-                  <Button asChild variant='outline'>
-                    <Link to='/print/products/$id/results' params={{ id: product.id }}>
-                      In kết quả đánh giá
-                    </Link>
-                  </Button>
-                )
-              : !isDraft && (
-                  <Button asChild variant='outline'>
-                    <Link
-                      to='/print/products/$id/results'
-                      params={{ id: product.id }}
-                      search={printSearch}
-                    >
-                      In bảng tổng hợp kết quả
-                    </Link>
-                  </Button>
-                )}
-            {isOwner && isEditable && (
-              <>
-                <Button asChild variant='secondary'>
-                  <Link to='/my/products/$id/edit' params={{ id: product.id }}>
-                    {isReturned ? 'Chỉnh sửa hồ sơ' : 'Sửa bản nháp'}
-                  </Link>
-                </Button>
-                <Button
-                  type='button'
-                  variant='primary'
-                  disabled={busy}
-                  onClick={() => {
-                    setError('');
-                    setConfirmAction(ADMIN_MODAL_ACTION.SUBMIT);
-                  }}
-                >
-                  {isReturned ? 'Nộp lại hồ sơ' : 'Nộp hồ sơ'}
-                </Button>
-                {isDraft && (
-                  <Button
-                    type='button'
-                    variant='destructive-outline'
-                    disabled={busy}
-                    onClick={() => {
-                      setError('');
-                      setConfirmAction(ADMIN_MODAL_ACTION.DELETE);
-                    }}
-                  >
-                    Xóa bản nháp
-                  </Button>
-                )}
-              </>
+              </Button>
             )}
-            {!isOwner && canManage && isEditable && (
+            {canManage && isEditable && (
               <>
                 <Button asChild variant='secondary'>
                   <Link
@@ -651,7 +464,7 @@ export function AdminProductDetailPage({
                 )}
               </>
             )}
-            {!isOwner && canReview && isSubmitted && (
+            {canReview && isSubmitted && (
               <>
                 <Button
                   type='button'
@@ -679,7 +492,7 @@ export function AdminProductDetailPage({
                 </Button>
               </>
             )}
-            {!isOwner && canPublish && isCompleted && (
+            {canPublish && isCompleted && (
               <>
                 {product.finalScore !== null && (!isPublished || isUpdatingResult) && (
                   <Button
@@ -750,9 +563,8 @@ export function AdminProductDetailPage({
         </div>
       )}
 
-      {!isOwner &&
-        adminProduct?.missingAgencyNames &&
-        adminProduct.missingAgencyNames.length > 0 &&
+      {product.missingAgencyNames &&
+        product.missingAgencyNames.length > 0 &&
         (isScoringOrApproved || isCompleted) && (
           <div
             role='alert'
@@ -765,7 +577,7 @@ export function AdminProductDetailPage({
               </p>
               <p className='mt-0.5'>
                 Cơ quan chưa có giám khảo đang phân công:{' '}
-                <strong>{adminProduct.missingAgencyNames.join(', ')}</strong>. Hãy bổ sung giám khảo
+                <strong>{product.missingAgencyNames.join(', ')}</strong>. Hãy bổ sung giám khảo
                 thuộc đơn vị của cơ quan này trong tab Tiến độ.
               </p>
             </div>
@@ -779,8 +591,9 @@ export function AdminProductDetailPage({
       )}
 
       {visibleError &&
-        (isOwner ||
-          (confirmAction === null && removingAttachment === null && assignmentModal === null)) && (
+        confirmAction === null &&
+        removingAttachment === null &&
+        assignmentModal === null && (
           <AlertError title='Không thể thực hiện thao tác' errors={[visibleError]} />
         )}
 
@@ -791,362 +604,298 @@ export function AdminProductDetailPage({
         />
       )}
 
-      {isOwner ? (
-        <>
-          <ConfirmDialog
+      {(() => {
+        if (
+          confirmAction === ADMIN_MODAL_ACTION.APPROVE ||
+          confirmAction === ADMIN_MODAL_ACTION.RETURN
+        ) {
+          const reviewMode = confirmAction;
+          return (
+            <ProductReviewDialog
+              open
+              mode={reviewMode}
+              productName={product.name}
+              product={product}
+              registrantName={registrantName}
+              reason={reason}
+              reasonFieldId='admin-product-action-reason'
+              busy={busy}
+              error={error}
+              onReasonChange={setReason}
+              onClose={requestCloseDialog}
+              onConfirm={() =>
+                void runAdmin(
+                  (confirmedReason) =>
+                    reviewMode === ADMIN_MODAL_ACTION.APPROVE
+                      ? actions.approve(confirmedReason || undefined)
+                      : actions.returnProduct(confirmedReason),
+                  {
+                    requireReason: reviewMode === ADMIN_MODAL_ACTION.RETURN,
+                    successText: ADMIN_MODAL_DIALOG_CONFIG[reviewMode].successText,
+                  },
+                )
+              }
+            />
+          );
+        }
+        const activeAction = confirmAction ?? ADMIN_MODAL_ACTION.REOPEN;
+        const modalConfig = ADMIN_MODAL_DIALOG_CONFIG[activeAction];
+        const actionHandlers: Record<
+          AdminModalAction,
+          (confirmedReason: string) => Promise<unknown>
+        > = {
+          [ADMIN_MODAL_ACTION.SUBMIT]: (confirmedReason) => actions.submit(confirmedReason),
+          [ADMIN_MODAL_ACTION.DELETE]: (confirmedReason) => actions.remove(confirmedReason),
+          [ADMIN_MODAL_ACTION.APPROVE]: (confirmedReason) =>
+            actions.approve(confirmedReason || undefined),
+          [ADMIN_MODAL_ACTION.RETURN]: (confirmedReason) => actions.returnProduct(confirmedReason),
+          [ADMIN_MODAL_ACTION.PUBLISH]: (confirmedReason) =>
+            actions.publishResults(confirmedReason || undefined),
+          [ADMIN_MODAL_ACTION.REOPEN]: (confirmedReason) => actions.reopen(confirmedReason),
+        };
+        const submitBlocked =
+          confirmAction === ADMIN_MODAL_ACTION.SUBMIT && savedSubmitIssues.length > 0;
+        const confirmDisabled =
+          busy || (modalConfig.requireReason && !reason.trim()) || submitBlocked;
+
+        return (
+          <Dialog
             open={confirmAction !== null}
-            onOpenChange={(open) => {
-              if (!open && !busy) setConfirmAction(null);
-            }}
-            title={
-              confirmAction === ADMIN_MODAL_ACTION.SUBMIT
-                ? `${isReturned ? 'Nộp lại hồ sơ' : 'Nộp hồ sơ'}: ${product.name}`
-                : `Xóa bản nháp: ${product.name}`
-            }
-            description={
-              confirmAction === ADMIN_MODAL_ACTION.SUBMIT
-                ? savedSubmitIssues.length > 0
-                  ? 'Hồ sơ hiện chưa đủ các trường bắt buộc đã lưu. Hãy mở trang chỉnh sửa để bổ sung và lưu lại trước khi nộp.'
-                  : 'Sau khi nộp, hồ sơ được chuyển tới Chủ trì / Quản trị xét duyệt trước khi phân công chấm điểm.'
-                : 'Bản nháp sẽ bị xóa vĩnh viễn và không thể khôi phục.'
-            }
-            confirmLabel={
-              confirmAction === ADMIN_MODAL_ACTION.SUBMIT
-                ? isReturned
-                  ? 'Nộp lại hồ sơ'
-                  : 'Nộp hồ sơ'
-                : 'Xóa bản nháp'
-            }
-            destructive={confirmAction === ADMIN_MODAL_ACTION.DELETE}
-            pending={busy}
-            confirmDisabled={
-              confirmAction === ADMIN_MODAL_ACTION.SUBMIT && savedSubmitIssues.length > 0
-            }
-            error={
-              confirmAction === ADMIN_MODAL_ACTION.SUBMIT && savedSubmitIssues.length > 0
-                ? savedSubmitIssues
-                : error
-            }
-            onConfirm={() => {
-              if (confirmAction === ADMIN_MODAL_ACTION.SUBMIT) void submitOwner();
-              else if (confirmAction === ADMIN_MODAL_ACTION.DELETE) void removeOwner();
-            }}
-          />
-
-          <ConfirmDialog
-            open={removingAttachment !== null}
-            onOpenChange={(open) => {
-              if (!open && !busy) setRemovingAttachment(null);
-            }}
-            title={`Xóa tệp đính kèm: ${removingAttachment?.fileName ?? ''}`}
-            description='Tệp sẽ bị xóa khỏi hồ sơ sản phẩm.'
-            confirmLabel='Xóa tệp'
-            destructive
-            pending={busy}
-            onConfirm={() => {
-              if (removingAttachment) void removeOwnerAttachment(removingAttachment.id);
-            }}
-          />
-        </>
-      ) : (
-        <>
-          {(() => {
-            if (
-              confirmAction === ADMIN_MODAL_ACTION.APPROVE ||
-              confirmAction === ADMIN_MODAL_ACTION.RETURN
-            ) {
-              const reviewMode = confirmAction;
-              return (
-                <ProductReviewDialog
-                  open
-                  mode={reviewMode}
-                  productName={product.name}
-                  product={product}
-                  registrantName={registrantName}
-                  reason={reason}
-                  reasonFieldId='admin-product-action-reason'
-                  busy={busy}
-                  error={error}
-                  onReasonChange={setReason}
-                  onClose={requestCloseDialog}
-                  onConfirm={() =>
-                    void runAdmin(
-                      (confirmedReason) =>
-                        reviewMode === ADMIN_MODAL_ACTION.APPROVE
-                          ? actions.approve(confirmedReason || undefined)
-                          : actions.returnProduct(confirmedReason),
-                      {
-                        requireReason: reviewMode === ADMIN_MODAL_ACTION.RETURN,
-                        successText: ADMIN_MODAL_DIALOG_CONFIG[reviewMode].successText,
-                      },
-                    )
-                  }
-                />
-              );
-            }
-            const activeAction = confirmAction ?? ADMIN_MODAL_ACTION.REOPEN;
-            const modalConfig = ADMIN_MODAL_DIALOG_CONFIG[activeAction];
-            const actionHandlers: Record<
-              AdminModalAction,
-              (confirmedReason: string) => Promise<unknown>
-            > = {
-              [ADMIN_MODAL_ACTION.SUBMIT]: (confirmedReason) => actions.submit(confirmedReason),
-              [ADMIN_MODAL_ACTION.DELETE]: (confirmedReason) => actions.remove(confirmedReason),
-              [ADMIN_MODAL_ACTION.APPROVE]: (confirmedReason) =>
-                actions.approve(confirmedReason || undefined),
-              [ADMIN_MODAL_ACTION.RETURN]: (confirmedReason) =>
-                actions.returnProduct(confirmedReason),
-              [ADMIN_MODAL_ACTION.PUBLISH]: (confirmedReason) =>
-                actions.publishResults(confirmedReason || undefined),
-              [ADMIN_MODAL_ACTION.REOPEN]: (confirmedReason) => actions.reopen(confirmedReason),
-            };
-            const submitBlocked =
-              confirmAction === ADMIN_MODAL_ACTION.SUBMIT && savedSubmitIssues.length > 0;
-            const confirmDisabled =
-              busy || (modalConfig.requireReason && !reason.trim()) || submitBlocked;
-
-            return (
-              <Dialog
-                open={confirmAction !== null}
-                onOpenChange={(open) => {
-                  if (!open) requestCloseDialog();
-                }}
-              >
-                <DialogContent className='admin-dialog max-w-lg' data-admin-ui='true'>
-                  <DialogHeader className='pr-6'>
-                    <DialogTitle>{modalConfig.title}</DialogTitle>
-                    <DialogDescription>{modalConfig.description}</DialogDescription>
-                  </DialogHeader>
-                  <div className='border-border bg-secondary/70 rounded-md border px-3.5 py-2.5 text-sm'>
-                    <div className='text-fg font-semibold'>{product.name}</div>
-                    <div className='text-muted mt-0.5 text-xs'>
-                      Mã hồ sơ: {displayProductCode(product)}
-                      {registrantName ? ` · ${registrantName}` : ''}
-                    </div>
-                  </div>
-                  <div className='flex flex-col gap-4'>
-                    <FormField
-                      label={modalConfig.reasonLabel}
-                      htmlFor='admin-product-action-reason'
-                      required={modalConfig.requireReason}
-                    >
-                      {modalConfig.useTextarea ? (
-                        <Textarea
-                          id='admin-product-action-reason'
-                          rows={4}
-                          className='min-h-24 resize-y'
-                          value={reason}
-                          maxLength={255}
-                          disabled={busy}
-                          placeholder='Nhập rõ nội dung cần người đăng ký bổ sung hoặc chỉnh sửa…'
-                          onChange={(event) => setReason(event.target.value)}
-                          required
-                        />
-                      ) : (
-                        <Input
-                          id='admin-product-action-reason'
-                          value={reason}
-                          maxLength={255}
-                          disabled={busy}
-                          placeholder='Nhập lý do hoặc ghi chú…'
-                          onChange={(event) => setReason(event.target.value)}
-                        />
-                      )}
-                    </FormField>
-                    {submitBlocked || error ? (
-                      <AlertError
-                        title='Không thể thực hiện thao tác'
-                        errors={submitBlocked ? savedSubmitIssues : [error]}
-                      />
-                    ) : null}
-                    <DialogFooter className='pt-2'>
-                      <Button
-                        type='button'
-                        variant='outline'
-                        disabled={busy}
-                        onClick={requestCloseDialog}
-                      >
-                        Hủy
-                      </Button>
-                      <Button
-                        type='button'
-                        variant={modalConfig.variant}
-                        loading={busy}
-                        disabled={confirmDisabled}
-                        onClick={() =>
-                          void runAdmin(actionHandlers[activeAction], {
-                            requireReason: modalConfig.requireReason,
-                            successText: modalConfig.successText,
-                            returnToList: modalConfig.returnToList,
-                          })
-                        }
-                      >
-                        {busy ? modalConfig.pendingLabel : modalConfig.confirmLabel}
-                      </Button>
-                    </DialogFooter>
-                  </div>
-                </DialogContent>
-              </Dialog>
-            );
-          })()}
-
-          <Dialog
-            open={restoreConfirmPrompt !== null}
-            onOpenChange={(open) => {
-              if (!open && !busy) setRestoreConfirmPrompt(null);
-            }}
-          >
-            <DialogContent className='admin-dialog' data-admin-ui='true'>
-              <DialogHeader>
-                <DialogTitle>Xác nhận khôi phục phiếu chấm cũ của giám khảo</DialogTitle>
-                <DialogDescription>
-                  Giám khảo này từng chấm hồ sơ trước khi bị gỡ. Nếu giao lại cho cùng giám khảo, hệ
-                  thống sẽ khôi phục toàn bộ điểm, ghi chú và trạng thái nộp cũ của phiếu chấm đó.
-                </DialogDescription>
-              </DialogHeader>
-              {restoreConfirmPrompt && (
-                <div className='admin-form space-y-3 text-sm'>
-                  <dl className='detail-facts'>
-                    <div>
-                      <dt>Trạng thái phiếu trước khi gỡ</dt>
-                      <dd>
-                        {restoreConfirmPrompt.previousEvaluation.previousStatus ===
-                        EVALUATION_STATUS.SUBMITTED
-                          ? 'Đã nộp phiếu chấm'
-                          : 'Đang chấm nháp'}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Tổng điểm đã chấm</dt>
-                      <dd>
-                        {restoreConfirmPrompt.previousEvaluation.total !== null
-                          ? `${restoreConfirmPrompt.previousEvaluation.total} điểm`
-                          : `${restoreConfirmPrompt.previousEvaluation.scoreCount} tiêu chí thành phần đã lưu`}
-                      </dd>
-                    </div>
-                  </dl>
-                  <div className='admin-actions'>
-                    <Button
-                      type='button'
-                      variant='primary'
-                      loading={busy}
-                      disabled={busy}
-                      onClick={() => void handleAddJudge(true)}
-                    >
-                      Xác nhận giao lại &amp; khôi phục phiếu cũ
-                    </Button>
-                    <Button
-                      type='button'
-                      variant='secondary'
-                      disabled={busy}
-                      onClick={() => setRestoreConfirmPrompt(null)}
-                    >
-                      Hủy
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </DialogContent>
-          </Dialog>
-
-          <Dialog
-            open={removingAttachment !== null}
             onOpenChange={(open) => {
               if (!open) requestCloseDialog();
             }}
           >
-            <DialogContent className='admin-dialog' data-admin-ui='true'>
-              <DialogHeader>
-                <DialogTitle>
-                  Xóa tệp đính kèm: {removingAttachment?.fileName ?? ''} ({product.name})
-                </DialogTitle>
-                <DialogDescription>
-                  Nhập lý do xóa tệp khỏi bản nháp hồ sơ sản phẩm.
-                </DialogDescription>
+            <DialogContent className='admin-dialog max-w-lg' data-admin-ui='true'>
+              <DialogHeader className='pr-6'>
+                <DialogTitle>{modalConfig.title}</DialogTitle>
+                <DialogDescription>{modalConfig.description}</DialogDescription>
               </DialogHeader>
-              <div className='admin-form'>
-                <FormField label='Lý do xóa tệp' htmlFor='admin-attachment-remove-reason'>
-                  <Input
-                    id='admin-attachment-remove-reason'
-                    value={reason}
-                    maxLength={255}
-                    disabled={busy}
-                    onChange={(event) => setReason(event.target.value)}
-                    required
-                  />
+              <div className='border-border bg-secondary/70 rounded-md border px-3.5 py-2.5 text-sm'>
+                <div className='text-fg font-semibold'>{product.name}</div>
+                <div className='text-muted mt-0.5 text-xs'>
+                  Mã hồ sơ: {displayProductCode(product)}
+                  {registrantName ? ` · ${registrantName}` : ''}
+                </div>
+              </div>
+              <div className='flex flex-col gap-4'>
+                <FormField
+                  label={modalConfig.reasonLabel}
+                  htmlFor='admin-product-action-reason'
+                  required={modalConfig.requireReason}
+                >
+                  {modalConfig.useTextarea ? (
+                    <Textarea
+                      id='admin-product-action-reason'
+                      rows={4}
+                      className='min-h-24 resize-y'
+                      value={reason}
+                      maxLength={255}
+                      disabled={busy}
+                      placeholder='Nhập rõ nội dung cần người đăng ký bổ sung hoặc chỉnh sửa…'
+                      onChange={(event) => setReason(event.target.value)}
+                      required
+                    />
+                  ) : (
+                    <Input
+                      id='admin-product-action-reason'
+                      value={reason}
+                      maxLength={255}
+                      disabled={busy}
+                      placeholder='Nhập lý do hoặc ghi chú…'
+                      onChange={(event) => setReason(event.target.value)}
+                    />
+                  )}
                 </FormField>
-                {error && <AlertError title='Không thể xóa tệp' errors={[error]} />}
-                <div className='admin-actions'>
+                {submitBlocked || error ? (
+                  <AlertError
+                    title='Không thể thực hiện thao tác'
+                    errors={submitBlocked ? savedSubmitIssues : [error]}
+                  />
+                ) : null}
+                <DialogFooter className='pt-2'>
                   <Button
                     type='button'
-                    variant='destructive'
-                    loading={busy}
-                    disabled={busy || !reason.trim() || !removingAttachment}
-                    onClick={() =>
-                      removingAttachment &&
-                      void runAdmin(
-                        (confirmedReason) =>
-                          actions.removeAttachment(removingAttachment.id, confirmedReason),
-                        {
-                          successText: 'Đã xóa tệp đính kèm.',
-                        },
-                      )
-                    }
-                  >
-                    {busy ? 'Đang xóa tệp…' : 'Xác nhận xóa tệp'}
-                  </Button>
-                  <Button
-                    type='button'
-                    variant='secondary'
+                    variant='outline'
                     disabled={busy}
                     onClick={requestCloseDialog}
                   >
-                    Đóng
+                    Hủy
                   </Button>
-                </div>
+                  <Button
+                    type='button'
+                    variant={modalConfig.variant}
+                    loading={busy}
+                    disabled={confirmDisabled}
+                    onClick={() =>
+                      void runAdmin(actionHandlers[activeAction], {
+                        requireReason: modalConfig.requireReason,
+                        successText: modalConfig.successText,
+                        returnToList: modalConfig.returnToList,
+                      })
+                    }
+                  >
+                    {busy ? modalConfig.pendingLabel : modalConfig.confirmLabel}
+                  </Button>
+                </DialogFooter>
               </div>
             </DialogContent>
           </Dialog>
+        );
+      })()}
 
-          <AssignmentActionDialog
-            open={assignmentModal !== null}
-            kind={assignmentModal?.kind ?? 'reopen-evaluation'}
-            judgeName={assignmentModal?.judgeName ?? ''}
-            contextSummary={`${product.name} · Mã hồ sơ: ${displayProductCode(product)}`}
-            reason={reason}
-            reasonFieldId='admin-assignment-action-reason'
-            error={error}
-            busy={busy}
-            onReasonChange={setReason}
-            onClose={requestCloseDialog}
-            onConfirm={() => {
-              if (!assignmentModal) return;
-              if (assignmentModal.kind === 'reopen-evaluation') {
-                void runAdmin(
-                  (confirmedReason) =>
-                    actions.reopenEvaluation(
-                      assignmentModal.evaluationId,
-                      confirmedReason || undefined,
-                    ),
-                  {
-                    requireReason: false,
-                    successText: 'Đã mở lại phiếu chấm để giám khảo chỉnh sửa.',
-                  },
-                );
-                return;
-              }
-              void runAdmin(
-                (confirmedReason) =>
-                  actions.removeAssignment(assignmentModal.judgeId, confirmedReason || undefined),
-                {
-                  requireReason: false,
-                  successText: 'Đã gỡ giám khảo khỏi hồ sơ.',
-                },
-              );
-            }}
-          />
-        </>
-      )}
+      <Dialog
+        open={restoreConfirmPrompt !== null}
+        onOpenChange={(open) => {
+          if (!open && !busy) setRestoreConfirmPrompt(null);
+        }}
+      >
+        <DialogContent className='admin-dialog' data-admin-ui='true'>
+          <DialogHeader>
+            <DialogTitle>Xác nhận khôi phục phiếu chấm cũ của giám khảo</DialogTitle>
+            <DialogDescription>
+              Giám khảo này từng chấm hồ sơ trước khi bị gỡ. Nếu giao lại cho cùng giám khảo, hệ
+              thống sẽ khôi phục toàn bộ điểm, ghi chú và trạng thái nộp cũ của phiếu chấm đó.
+            </DialogDescription>
+          </DialogHeader>
+          {restoreConfirmPrompt && (
+            <div className='admin-form space-y-3 text-sm'>
+              <dl className='detail-facts'>
+                <div>
+                  <dt>Trạng thái phiếu trước khi gỡ</dt>
+                  <dd>
+                    {restoreConfirmPrompt.previousEvaluation.previousStatus ===
+                    EVALUATION_STATUS.SUBMITTED
+                      ? 'Đã nộp phiếu chấm'
+                      : 'Đang chấm nháp'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Tổng điểm đã chấm</dt>
+                  <dd>
+                    {restoreConfirmPrompt.previousEvaluation.total !== null
+                      ? `${restoreConfirmPrompt.previousEvaluation.total} điểm`
+                      : `${restoreConfirmPrompt.previousEvaluation.scoreCount} tiêu chí thành phần đã lưu`}
+                  </dd>
+                </div>
+              </dl>
+              <div className='admin-actions'>
+                <Button
+                  type='button'
+                  variant='primary'
+                  loading={busy}
+                  disabled={busy}
+                  onClick={() => void handleAddJudge(true)}
+                >
+                  Xác nhận giao lại &amp; khôi phục phiếu cũ
+                </Button>
+                <Button
+                  type='button'
+                  variant='secondary'
+                  disabled={busy}
+                  onClick={() => setRestoreConfirmPrompt(null)}
+                >
+                  Hủy
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={removingAttachment !== null}
+        onOpenChange={(open) => {
+          if (!open) requestCloseDialog();
+        }}
+      >
+        <DialogContent className='admin-dialog' data-admin-ui='true'>
+          <DialogHeader>
+            <DialogTitle>
+              Xóa tệp đính kèm: {removingAttachment?.fileName ?? ''} ({product.name})
+            </DialogTitle>
+            <DialogDescription>Nhập lý do xóa tệp khỏi bản nháp hồ sơ sản phẩm.</DialogDescription>
+          </DialogHeader>
+          <div className='admin-form'>
+            <FormField label='Lý do xóa tệp' htmlFor='admin-attachment-remove-reason'>
+              <Input
+                id='admin-attachment-remove-reason'
+                value={reason}
+                maxLength={255}
+                disabled={busy}
+                onChange={(event) => setReason(event.target.value)}
+                required
+              />
+            </FormField>
+            {error && <AlertError title='Không thể xóa tệp' errors={[error]} />}
+            <div className='admin-actions'>
+              <Button
+                type='button'
+                variant='destructive'
+                loading={busy}
+                disabled={busy || !reason.trim() || !removingAttachment}
+                onClick={() =>
+                  removingAttachment &&
+                  void runAdmin(
+                    (confirmedReason) =>
+                      actions.removeAttachment(removingAttachment.id, confirmedReason),
+                    {
+                      successText: 'Đã xóa tệp đính kèm.',
+                    },
+                  )
+                }
+              >
+                {busy ? 'Đang xóa tệp…' : 'Xác nhận xóa tệp'}
+              </Button>
+              <Button
+                type='button'
+                variant='secondary'
+                disabled={busy}
+                onClick={requestCloseDialog}
+              >
+                Đóng
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <AssignmentActionDialog
+        open={assignmentModal !== null}
+        kind={assignmentModal?.kind ?? 'reopen-evaluation'}
+        judgeName={assignmentModal?.judgeName ?? ''}
+        contextSummary={`${product.name} · Mã hồ sơ: ${displayProductCode(product)}`}
+        reason={reason}
+        reasonFieldId='admin-assignment-action-reason'
+        error={error}
+        busy={busy}
+        onReasonChange={setReason}
+        onClose={requestCloseDialog}
+        onConfirm={() => {
+          if (!assignmentModal) return;
+          if (assignmentModal.kind === 'reopen-evaluation') {
+            void runAdmin(
+              (confirmedReason) =>
+                actions.reopenEvaluation(
+                  assignmentModal.evaluationId,
+                  confirmedReason || undefined,
+                ),
+              {
+                requireReason: false,
+                successText: 'Đã mở lại phiếu chấm để giám khảo chỉnh sửa.',
+              },
+            );
+            return;
+          }
+          void runAdmin(
+            (confirmedReason) =>
+              actions.removeAssignment(assignmentModal.judgeId, confirmedReason || undefined),
+            {
+              requireReason: false,
+              successText: 'Đã gỡ giám khảo khỏi hồ sơ.',
+            },
+          );
+        }}
+      />
 
       <Tabs value={selectedTab} onValueChange={changeDetailTab}>
         <TabsList aria-label='Nội dung hồ sơ'>
@@ -1160,8 +909,8 @@ export function AdminProductDetailPage({
         <TabsContent value={ADMIN_PRODUCT_DETAIL_TAB.INFORMATION}>
           <ProductInformationTab
             product={product}
-            adminProduct={adminProduct}
-            isOwner={isOwner}
+            adminProduct={product}
+            isOwner={false}
             registrantName={registrantName}
             registrantEmail={registrantEmail}
             registrantPhone={registrantPhone}
@@ -1187,8 +936,8 @@ export function AdminProductDetailPage({
             onSetImageDimensions={setImageDimensions}
             previewImageIndex={previewImageIndex}
             onPreviewImageIndexChange={setPreviewImageIndex}
-            attachmentMode={attachmentMode}
-            canDelete={(isOwner || canManage) && isEditable}
+            attachmentMode={PRODUCT_WORKSPACE_MODE.ADMIN}
+            canDelete={canManage && isEditable}
             busy={busy}
             onRequestRemoveAttachment={(attachment) => {
               setError('');
@@ -1200,9 +949,9 @@ export function AdminProductDetailPage({
         <TabsContent value={ADMIN_PRODUCT_DETAIL_TAB.PROGRESS}>
           <ProductProgressTab
             product={product}
-            adminProduct={adminProduct}
-            ownerProduct={ownerProduct}
-            isOwner={isOwner}
+            adminProduct={product}
+            ownerProduct={undefined}
+            isOwner={false}
             isSubmitted={isSubmitted}
             canView={canView}
             canAssignJudges={canAssignJudges}
@@ -1238,48 +987,7 @@ export function AdminProductDetailPage({
         </TabsContent>
 
         <TabsContent value={ADMIN_PRODUCT_DETAIL_TAB.RESULTS}>
-          {isOwner ? (
-            <PageSection>
-              <h2 className='mb-3'>Kết quả đánh giá</h2>
-              {resultReady ? (
-                <div className='space-y-4'>
-                  <dl className='detail-facts'>
-                    <div>
-                      <dt>Điểm tổng hợp</dt>
-                      <dd className='font-semibold'>{formatExactScore(product.finalScore)} điểm</dd>
-                    </div>
-                    <div>
-                      <dt>Phân hạng OCOP</dt>
-                      <dd className='font-semibold'>{formatStarRatingLabel(product.starRating)}</dd>
-                    </div>
-                  </dl>
-                  <div className='admin-actions'>
-                    <Button asChild variant='secondary'>
-                      <Link to='/print/products/$id/results' params={{ id: product.id }}>
-                        In kết quả đánh giá
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <p className='text-muted text-sm' role='status'>
-                  {getOwnerPendingResultMessage({
-                    isDraft,
-                    isReturned,
-                    isUpdatingResult,
-                    isCompleted,
-                    returnReason: product.returnReason,
-                  })}
-                </p>
-              )}
-            </PageSection>
-          ) : (
-            <AdminProductResultsPage
-              productId={product.id}
-              mode={adminMode}
-              printSearch={printSearch}
-            />
-          )}
+          <AdminProductResultsPage productId={product.id} mode={mode} printSearch={printSearch} />
         </TabsContent>
       </Tabs>
       <Outlet />

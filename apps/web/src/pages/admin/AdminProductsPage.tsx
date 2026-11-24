@@ -15,16 +15,20 @@ import {
   Pencil,
   Plus,
   RotateCcw,
-  Send,
   Tag,
-  Trash2,
   Undo2,
 } from 'lucide-react';
 import AlertError from '@/components/alert-error';
-import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormField } from '@/components/form-field';
 import { ImagePreviewDialog, type ImagePreviewItem } from '@/components/image-preview-dialog';
 import PageSpin from '@/components/page-spin';
+import {
+  DEFAULT_PRODUCT_LIST_SEARCH,
+  deriveProductListDateInputs,
+  formatDateBasisLabel,
+  formatProductStatusBadge,
+  formatRegistrationType,
+} from '@/components/products/product-display';
 import {
   ProductReviewDialog,
   type ProductReviewAction,
@@ -60,25 +64,17 @@ import {
   SORT_DIRECTION,
   STAFF_PERMISSION,
 } from '../../constants/consts';
-import {
-  ADMIN_DASHBOARD_STATUS_LABEL,
-  PRODUCT_STATUS_TONE,
-  REGISTRANT_PRODUCT_STATUS_LABEL,
-} from '../../constants/product-status';
+import { ADMIN_DASHBOARD_STATUS_LABEL } from '../../constants/product-status';
 import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
 import { PageContainer, PageHeader } from '../../layouts';
 import {
-  formatDate,
   nextVietnameseDayIso,
-  vietnameseDateInput,
   vietnameseDayRange,
   vietnameseDayStartIso,
-  vietnameseInclusiveEndInput,
 } from '../../lib/admin-date';
 import {
   parseAdminProductSearch,
   toAdminProductApiQuery,
-  toMyProductApiQuery,
   type AdminProductSearch,
 } from '../../lib/admin-search';
 import { errorText, messageOf } from '../../lib/api-error';
@@ -88,7 +84,6 @@ import {
   formatExactScore,
   formatStarRatingLabel,
 } from '../../lib/print-format';
-import { getSavedProductSubmitIssues } from '../../lib/save-product-draft';
 import { hasStaffPermission } from '../../lib/session-contract';
 import { PrivateAttachmentThumbnail } from '../../pages/registrant/AttachmentLink';
 import { useAdminCategories, useAdminCategoryDetail } from '../../queries/admin-catalogs';
@@ -97,72 +92,12 @@ import {
   useAdminProductMutations,
   type AdminProductMode,
 } from '../../queries/admin-products';
-import { useCategories, useLocalities } from '../../queries/common';
-import { useMyProductMutations, useMyProducts } from '../../queries/registrant';
-import type { RegistrantProduct } from '../../types/registrant';
-
-export type ProductListViewMode = AdminProductMode | typeof PRODUCT_WORKSPACE_MODE.OWNER;
-
-type ProductRowItem = AdminProductListItem | RegistrantProduct;
+import { useLocalities } from '../../queries/common';
 
 interface AdminProductsPageProps {
-  mode?: ProductListViewMode;
+  mode?: AdminProductMode;
   search?: AdminProductSearch;
   onSearchChange?: (next: AdminProductSearch) => void;
-}
-
-const DEFAULT_SEARCH: AdminProductSearch = {
-  page: 1,
-  limit: 20,
-};
-
-function formatRegistrationType(type?: unknown) {
-  if (type === PRODUCT_REGISTRATION_TYPE.FIRST) return 'Lần đầu';
-  if (type === PRODUCT_REGISTRATION_TYPE.UPGRADE) return 'Nâng hạng';
-  if (type === PRODUCT_REGISTRATION_TYPE.REASSESSMENT) return 'Đánh giá lại';
-  return typeof type === 'string' && type ? type : 'Chưa khai báo';
-}
-
-function formatDateBasisLabel(
-  basis?: typeof PRODUCT_DATE_BASIS.SUBMITTED_AT | typeof PRODUCT_DATE_BASIS.COMPLETED_AT,
-) {
-  return basis === PRODUCT_DATE_BASIS.COMPLETED_AT ? 'Ngày hoàn tất' : 'Ngày nộp';
-}
-
-function formatStatusBadge(status: ProductStatus, isOwner: boolean) {
-  const label = isOwner
-    ? (REGISTRANT_PRODUCT_STATUS_LABEL[status] ?? status)
-    : (ADMIN_DASHBOARD_STATUS_LABEL[status] ?? status);
-  return (
-    <Badge variant='outline' className={PRODUCT_STATUS_TONE[status]}>
-      {label}
-    </Badge>
-  );
-}
-
-function deriveDateInputs(search: AdminProductSearch): {
-  from: string;
-  to: string;
-  fromTouched: boolean;
-  toTouched: boolean;
-} {
-  let from = '';
-  let to = '';
-  if (search.from) {
-    try {
-      from = vietnameseDateInput(search.from);
-    } catch {
-      from = '';
-    }
-  }
-  if (search.toExclusive) {
-    try {
-      to = vietnameseInclusiveEndInput(search.toExclusive);
-    } catch {
-      to = '';
-    }
-  }
-  return { from, to, fromTouched: false, toTouched: false };
 }
 
 export function AdminProductsPage({
@@ -170,16 +105,10 @@ export function AdminProductsPage({
   search: controlledSearch,
   onSearchChange,
 }: AdminProductsPageProps) {
-  const isOwner = mode === PRODUCT_WORKSPACE_MODE.OWNER;
-  const adminMode: AdminProductMode =
-    mode === PRODUCT_WORKSPACE_MODE.REGISTRATIONS
-      ? PRODUCT_WORKSPACE_MODE.REGISTRATIONS
-      : PRODUCT_WORKSPACE_MODE.PRODUCTS;
   const session = useSession();
   const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
   const canReview = hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_REVIEW);
-  const adminMutations = useAdminProductMutations(undefined, adminMode, canManage);
-  const ownerMutations = useMyProductMutations();
+  const adminMutations = useAdminProductMutations(undefined, mode, canManage);
   const {
     appliedSearch,
     applySearch,
@@ -193,23 +122,18 @@ export function AdminProductsPage({
     search: controlledSearch,
     onSearchChange,
     parseSearch: parseAdminProductSearch,
-    defaultSearch: DEFAULT_SEARCH,
+    defaultSearch: DEFAULT_PRODUCT_LIST_SEARCH,
     defaultSortBy: PRODUCT_SORT_BY.SUBMITTED_AT,
     defaultSortDirection: SORT_DIRECTION.DESC,
   });
 
   const [draftFilters, setDraftFilters] = useState<AdminProductSearch>(appliedSearch);
-  const [dateRange, setDateRange] = useState(() => deriveDateInputs(appliedSearch));
+  const [dateRange, setDateRange] = useState(() => deriveProductListDateInputs(appliedSearch));
   const [filterError, setFilterError] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  // Owner-specific draft actions (submit / delete) and Chair/Admin quick approve / return
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [confirmState, setConfirmState] = useState<{
-    mode: typeof ADMIN_MODAL_ACTION.SUBMIT | typeof ADMIN_MODAL_ACTION.DELETE;
-    product: RegistrantProduct;
-  } | null>(null);
   const [adminActionState, setAdminActionState] = useState<{
     mode: ProductReviewAction;
     product: AdminProductListItem;
@@ -223,7 +147,7 @@ export function AdminProductsPage({
 
   useEffect(() => {
     setDraftFilters(appliedSearch);
-    setDateRange(deriveDateInputs(appliedSearch));
+    setDateRange(deriveProductListDateInputs(appliedSearch));
     setFilterError('');
   }, [appliedSearch]);
 
@@ -232,10 +156,9 @@ export function AdminProductsPage({
   const [localityPage, setLocalityPage] = useState(1);
   const [selectedLocality, setSelectedLocality] = useState<LocalityRecord | null>(null);
 
-  const adminCategoriesQuery = useAdminCategories({}, !isOwner);
-  const publicCategoriesQuery = useCategories(isOwner);
+  const adminCategoriesQuery = useAdminCategories({}, true);
   const selectedCategoryDetail = useAdminCategoryDetail(
-    !isOwner ? (draftFilters.categoryId ?? appliedSearch.categoryId ?? null) : null,
+    draftFilters.categoryId ?? appliedSearch.categoryId ?? null,
   );
   const localityQuery = useLocalities(
     {
@@ -244,71 +167,27 @@ export function AdminProductsPage({
       provinceName: localityProvince || undefined,
       q: localitySearch.trim() || undefined,
     },
-    !isOwner,
+    true,
   );
 
   const apiQuery = toAdminProductApiQuery(appliedSearch);
-  const ownerApiQuery = toMyProductApiQuery(appliedSearch);
-  const adminListQuery = useAdminProductList(adminMode, canManage, apiQuery, !isOwner);
-  const ownerListQuery = useMyProducts(ownerApiQuery, isOwner);
+  const adminListQuery = useAdminProductList(mode, canManage, apiQuery, true);
 
-  const loadError = isOwner ? ownerListQuery.error : adminListQuery.error;
-  const loading = isOwner ? ownerListQuery.isPending : adminListQuery.isPending;
-  const isFetching = isOwner ? ownerListQuery.isFetching : adminListQuery.isFetching;
-  const refetch = isOwner ? ownerListQuery.refetch : adminListQuery.refetch;
+  const loadError = adminListQuery.error;
+  const loading = adminListQuery.isPending;
+  const isFetching = adminListQuery.isFetching;
+  const refetch = adminListQuery.refetch;
   const error = errorText(loadError);
 
-  const categories = isOwner
-    ? (publicCategoriesQuery.data ?? [])
-    : (adminCategoriesQuery.data?.data ?? []);
+  const categories = adminCategoriesQuery.data?.data ?? [];
   const localities = localityQuery.data?.data ?? [];
   const localityMeta = localityQuery.data?.meta;
 
-  const ownerStatusCounts = ownerListQuery.data?.meta?.statusCounts ?? {
-    total: 0,
-    DRAFT: 0,
-    SUBMITTED: 0,
-    RETURNED: 0,
-    APPROVED: 0,
-    SCORING: 0,
-    COMPLETED: 0,
-  };
-
-  const data: ProductRowItem[] = isOwner
-    ? (ownerListQuery.data?.data ?? [])
-    : (adminListQuery.data?.data ?? []);
-  const totalCount = isOwner
-    ? (ownerListQuery.data?.meta?.total ?? data.length)
-    : (adminListQuery.data?.meta?.total ?? data.length);
-  const currentPage = isOwner
-    ? (ownerListQuery.data?.meta?.page ?? requestedPage)
-    : (adminListQuery.data?.meta?.page ?? requestedPage);
+  const data = adminListQuery.data?.data ?? [];
+  const totalCount = adminListQuery.data?.meta?.total ?? data.length;
+  const currentPage = adminListQuery.data?.meta?.page ?? requestedPage;
 
   useClampPage(requestedPage, Math.max(1, Math.ceil(totalCount / pageSize)), loading, changePage);
-
-  async function executeOwnerConfirm() {
-    if (!confirmState || busy) return;
-    const { mode: confirmMode, product } = confirmState;
-    setBusy(true);
-    setActionError('');
-    try {
-      if (confirmMode === ADMIN_MODAL_ACTION.DELETE) {
-        await ownerMutations.remove(product.id);
-      } else {
-        const issues = getSavedProductSubmitIssues(product);
-        if (issues.length > 0) {
-          setActionError(issues[0]);
-          return;
-        }
-        await ownerMutations.submit(product.id);
-      }
-      setConfirmState(null);
-    } catch (cause) {
-      setActionError(messageOf(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function executeAdminTableAction() {
     if (!adminActionState || busy) return;
@@ -335,33 +214,23 @@ export function AdminProductsPage({
     }
   }
 
-  const statusOptions: Array<{ value: ProductStatus | undefined; label: string }> = isOwner
-    ? [
-        { value: undefined, label: 'Tất cả hồ sơ' },
-        { value: PRODUCT_STATUS.DRAFT, label: REGISTRANT_PRODUCT_STATUS_LABEL.DRAFT },
-        { value: PRODUCT_STATUS.SUBMITTED, label: REGISTRANT_PRODUCT_STATUS_LABEL.SUBMITTED },
-        { value: PRODUCT_STATUS.RETURNED, label: REGISTRANT_PRODUCT_STATUS_LABEL.RETURNED },
-        { value: PRODUCT_STATUS.APPROVED, label: REGISTRANT_PRODUCT_STATUS_LABEL.APPROVED },
-        { value: PRODUCT_STATUS.SCORING, label: REGISTRANT_PRODUCT_STATUS_LABEL.SCORING },
-        { value: PRODUCT_STATUS.COMPLETED, label: REGISTRANT_PRODUCT_STATUS_LABEL.COMPLETED },
-      ]
-    : [
-        {
-          value: undefined,
-          label: mode === PRODUCT_WORKSPACE_MODE.PRODUCTS ? 'Tất cả sản phẩm' : 'Tất cả phiếu',
-        },
-        ...(canManage
-          ? [{ value: PRODUCT_STATUS.DRAFT, label: ADMIN_DASHBOARD_STATUS_LABEL.DRAFT }]
-          : []),
-        { value: PRODUCT_STATUS.SUBMITTED, label: ADMIN_DASHBOARD_STATUS_LABEL.SUBMITTED },
-        { value: PRODUCT_STATUS.RETURNED, label: ADMIN_DASHBOARD_STATUS_LABEL.RETURNED },
-        { value: PRODUCT_STATUS.APPROVED, label: ADMIN_DASHBOARD_STATUS_LABEL.APPROVED },
-        { value: PRODUCT_STATUS.SCORING, label: ADMIN_DASHBOARD_STATUS_LABEL.SCORING },
-        { value: PRODUCT_STATUS.COMPLETED, label: ADMIN_DASHBOARD_STATUS_LABEL.COMPLETED },
-      ];
+  const statusOptions: Array<{ value: ProductStatus | undefined; label: string }> = [
+    {
+      value: undefined,
+      label: mode === PRODUCT_WORKSPACE_MODE.PRODUCTS ? 'Tất cả sản phẩm' : 'Tất cả phiếu',
+    },
+    ...(canManage
+      ? [{ value: PRODUCT_STATUS.DRAFT, label: ADMIN_DASHBOARD_STATUS_LABEL.DRAFT }]
+      : []),
+    { value: PRODUCT_STATUS.SUBMITTED, label: ADMIN_DASHBOARD_STATUS_LABEL.SUBMITTED },
+    { value: PRODUCT_STATUS.RETURNED, label: ADMIN_DASHBOARD_STATUS_LABEL.RETURNED },
+    { value: PRODUCT_STATUS.APPROVED, label: ADMIN_DASHBOARD_STATUS_LABEL.APPROVED },
+    { value: PRODUCT_STATUS.SCORING, label: ADMIN_DASHBOARD_STATUS_LABEL.SCORING },
+    { value: PRODUCT_STATUS.COMPLETED, label: ADMIN_DASHBOARD_STATUS_LABEL.COMPLETED },
+  ];
 
-  const productColumns = useMemo<DataTableColumnDef<ProductRowItem>[]>(() => {
-    const columns: DataTableColumnDef<ProductRowItem>[] = [
+  const productColumns = useMemo<DataTableColumnDef<AdminProductListItem>[]>(
+    () => [
       {
         accessorKey: 'name',
         header: 'Sản phẩm / Mã hồ sơ',
@@ -371,9 +240,6 @@ export function AdminProductsPage({
             (file) => file.type === ATTACHMENT_TYPE.IMAGE,
           );
           const image = imageAttachments[0];
-          const attachmentMode = isOwner
-            ? PRODUCT_WORKSPACE_MODE.OWNER
-            : PRODUCT_WORKSPACE_MODE.ADMIN;
           return (
             <div className='product-cell'>
               {image ? (
@@ -390,7 +256,7 @@ export function AdminProductsPage({
                           'fileName' in file && typeof file.fileName === 'string' && file.fileName
                             ? file.fileName
                             : `${product.name} — Ảnh ${idx + 1}`,
-                        mode: attachmentMode,
+                        mode: PRODUCT_WORKSPACE_MODE.ADMIN,
                         productId: product.id,
                       })),
                       index: 0,
@@ -399,7 +265,7 @@ export function AdminProductsPage({
                   }
                 >
                   <PrivateAttachmentThumbnail
-                    mode={attachmentMode}
+                    mode={PRODUCT_WORKSPACE_MODE.ADMIN}
                     productId={product.id}
                     attachmentId={image.id}
                     name={product.name}
@@ -427,15 +293,12 @@ export function AdminProductsPage({
           );
         },
       },
-    ];
-
-    if (!isOwner) {
-      columns.push({
+      {
         id: 'registrant',
         header: 'Người đăng ký',
         enableSorting: false,
         cell: ({ row }) => {
-          const product = row.original as AdminProductListItem;
+          const product = row.original;
           return (
             <div>
               <div className='registrant-name'>{product.registrant.fullName}</div>
@@ -443,14 +306,11 @@ export function AdminProductsPage({
             </div>
           );
         },
-      });
-    }
-
-    columns.push(
+      },
       {
         id: PRODUCT_SORT_BY.SUBMITTED_AT,
-        accessorFn: (row) => row.submittedAt ?? ('updatedAt' in row ? row.updatedAt : '') ?? '',
-        header: isOwner ? 'Địa bàn / Cập nhật' : 'Địa bàn / Năm',
+        accessorFn: (row) => row.submittedAt ?? '',
+        header: 'Địa bàn / Năm',
         cell: ({ row }) => {
           const product = row.original;
           const year = product.formData?.assessmentYear as string | number | undefined;
@@ -463,13 +323,6 @@ export function AdminProductsPage({
               </div>
               <div className='text-muted mt-0.5 text-xs'>
                 Năm {year ?? '—'} · {formatRegistrationType(registrationType)}
-                {isOwner && 'updatedAt' in product
-                  ? ` · ${
-                      product.submittedAt
-                        ? `Đã nộp ${formatDate(product.submittedAt)}`
-                        : `Cập nhật ${formatDate(product.updatedAt)}`
-                    }`
-                  : ''}
               </div>
             </div>
           );
@@ -480,7 +333,7 @@ export function AdminProductsPage({
         header: 'Trạng thái',
         enableSorting: false,
         meta: { align: 'center' },
-        cell: ({ row }) => formatStatusBadge(row.original.status, isOwner),
+        cell: ({ row }) => formatProductStatusBadge(row.original.status, false),
       },
       {
         id: PRODUCT_SORT_BY.FINAL_SCORE,
@@ -492,29 +345,16 @@ export function AdminProductsPage({
         },
         cell: ({ row }) => {
           const product = row.original;
-          if (isOwner) {
-            if (product.publicationState === PRODUCT_PUBLICATION_STATE.UPDATING) {
-              return <span className='text-muted text-xs'>Đang cập nhật kết quả</span>;
-            }
-            if (
-              product.status === PRODUCT_STATUS.COMPLETED &&
-              product.publicationState !== PRODUCT_PUBLICATION_STATE.PUBLISHED
-            ) {
-              return <span className='text-muted text-xs'>Chờ công bố kết quả</span>;
-            }
-          }
           return product.status === PRODUCT_STATUS.COMPLETED && product.finalScore !== null ? (
             <div>
               <div className='score-val'>{formatExactScore(product.finalScore)} điểm</div>
               <div className='text-muted mt-0.5 text-xs'>
                 {formatStarRatingLabel(product.starRating)}
-                {!isOwner && product.publicationState === PRODUCT_PUBLICATION_STATE.PUBLISHED
+                {product.publicationState === PRODUCT_PUBLICATION_STATE.PUBLISHED
                   ? ' · Đã công bố'
-                  : !isOwner && product.publicationState === PRODUCT_PUBLICATION_STATE.UPDATING
+                  : product.publicationState === PRODUCT_PUBLICATION_STATE.UPDATING
                     ? ' · Chờ công bố lại'
-                    : !isOwner
-                      ? ' · Chưa công bố'
-                      : ''}
+                    : ' · Chưa công bố'}
               </div>
             </div>
           ) : (
@@ -529,105 +369,6 @@ export function AdminProductsPage({
         meta: { align: 'center' },
         cell: ({ row }) => {
           const product = row.original;
-          if (isOwner) {
-            const ownerProduct = product as RegistrantProduct;
-            return (
-              <div className='admin-table-actions admin-table-actions--icons min-w-24'>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button asChild variant='secondary' size='icon-sm'>
-                      <Link
-                        to='/my/products/$id'
-                        params={{ id: ownerProduct.id }}
-                        aria-label={`Mở hồ sơ ${ownerProduct.name}`}
-                      >
-                        <Eye className='size-4' aria-hidden='true' />
-                      </Link>
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Mở hồ sơ</TooltipContent>
-                </Tooltip>
-                {(ownerProduct.status === PRODUCT_STATUS.DRAFT ||
-                  ownerProduct.status === PRODUCT_STATUS.RETURNED) && (
-                  <>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button asChild variant='secondary' size='icon-sm'>
-                          <Link
-                            to='/my/products/$id/edit'
-                            params={{ id: ownerProduct.id }}
-                            aria-label={
-                              ownerProduct.status === PRODUCT_STATUS.RETURNED
-                                ? `Chỉnh sửa hồ sơ bị trả lại ${ownerProduct.name}`
-                                : `Sửa bản nháp ${ownerProduct.name}`
-                            }
-                          >
-                            <Pencil className='size-4' aria-hidden='true' />
-                          </Link>
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        {ownerProduct.status === PRODUCT_STATUS.RETURNED
-                          ? 'Chỉnh sửa hồ sơ'
-                          : 'Sửa bản nháp'}
-                      </TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type='button'
-                          variant='primary'
-                          size='icon-sm'
-                          disabled={busy}
-                          aria-label={
-                            ownerProduct.status === PRODUCT_STATUS.RETURNED
-                              ? `Nộp lại hồ sơ ${ownerProduct.name}`
-                              : `Nộp hồ sơ ${ownerProduct.name}`
-                          }
-                          onClick={() =>
-                            setConfirmState({
-                              mode: ADMIN_MODAL_ACTION.SUBMIT,
-                              product: ownerProduct,
-                            })
-                          }
-                        >
-                          <Send className='size-4' aria-hidden='true' />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        {ownerProduct.status === PRODUCT_STATUS.RETURNED
-                          ? 'Nộp lại hồ sơ'
-                          : 'Nộp hồ sơ'}
-                      </TooltipContent>
-                    </Tooltip>
-                  </>
-                )}
-                {ownerProduct.status === PRODUCT_STATUS.DRAFT && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type='button'
-                        variant='destructive'
-                        size='icon-sm'
-                        disabled={busy}
-                        aria-label={`Xóa bản nháp ${ownerProduct.name}`}
-                        onClick={() =>
-                          setConfirmState({
-                            mode: ADMIN_MODAL_ACTION.DELETE,
-                            product: ownerProduct,
-                          })
-                        }
-                      >
-                        <Trash2 className='size-4' aria-hidden='true' />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Xóa bản nháp</TooltipContent>
-                  </Tooltip>
-                )}
-              </div>
-            );
-          }
-
           return (
             <div className='admin-table-actions admin-table-actions--icons min-w-24'>
               <Tooltip>
@@ -664,7 +405,7 @@ export function AdminProductsPage({
                           setAdminActionReason('');
                           setAdminActionState({
                             mode: ADMIN_MODAL_ACTION.APPROVE,
-                            product: product as AdminProductListItem,
+                            product,
                           });
                         }}
                       >
@@ -686,7 +427,7 @@ export function AdminProductsPage({
                           setAdminActionReason('');
                           setAdminActionState({
                             mode: ADMIN_MODAL_ACTION.RETURN,
-                            product: product as AdminProductListItem,
+                            product,
                           });
                         }}
                       >
@@ -720,10 +461,9 @@ export function AdminProductsPage({
           );
         },
       },
-    );
-
-    return columns;
-  }, [appliedSearch, busy, canManage, canReview, isOwner, mode]);
+    ],
+    [appliedSearch, busy, canManage, canReview, mode],
+  );
 
   function handleStatusSelect(status: ProductStatus | undefined) {
     applySearch({
@@ -737,7 +477,7 @@ export function AdminProductsPage({
     event.preventDefault();
     setFilterError('');
 
-    if (!isOwner && draftFilters.localityId && draftFilters.unmappedLocality) {
+    if (draftFilters.localityId && draftFilters.unmappedLocality) {
       setFilterError('Chỉ chọn một điều kiện: Địa bàn cụ thể hoặc Chưa gắn địa bàn.');
       return;
     }
@@ -805,7 +545,7 @@ export function AdminProductsPage({
         : appliedSearch.categoryId);
     appliedChips.push({ key: 'categoryId', label: `Phân loại: ${catLabel}` });
   }
-  if (!isOwner && appliedSearch.registrantQ) {
+  if (appliedSearch.registrantQ) {
     appliedChips.push({ key: 'registrantQ', label: `Người đăng ký: ${appliedSearch.registrantQ}` });
   }
   if (appliedSearch.registrationType) {
@@ -826,7 +566,7 @@ export function AdminProductsPage({
       label: formatStarRatingLabel(appliedSearch.starRating),
     });
   }
-  if (!isOwner && appliedSearch.localityId) {
+  if (appliedSearch.localityId) {
     const locLabel =
       localities.find((item) => item.id === appliedSearch.localityId)?.name ??
       (selectedLocality?.id === appliedSearch.localityId
@@ -834,7 +574,7 @@ export function AdminProductsPage({
         : appliedSearch.localityId);
     appliedChips.push({ key: 'localityId', label: `Địa bàn: ${locLabel}` });
   }
-  if (!isOwner && appliedSearch.unmappedLocality) {
+  if (appliedSearch.unmappedLocality) {
     appliedChips.push({ key: 'unmappedLocality', label: 'Chưa gắn địa bàn' });
   }
   if (appliedSearch.from || appliedSearch.toExclusive) {
@@ -856,29 +596,16 @@ export function AdminProductsPage({
     Boolean(draftFilters.categoryId) &&
     !categories.some((item) => item.id === draftFilters.categoryId);
   const currentLocalityOptionMissing =
-    !isOwner &&
     Boolean(draftFilters.localityId) &&
     !localities.some((item) => item.id === draftFilters.localityId);
 
-  const pageTitle = isOwner
-    ? 'Hồ sơ của tôi'
-    : mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
-      ? 'Sản phẩm OCOP'
-      : 'Phiếu đăng ký';
-  const pageDescription = isOwner
-    ? 'Theo dõi hồ sơ sản phẩm, tiến độ chấm điểm và mức sao đạt được.'
-    : mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
+  const pageTitle = mode === PRODUCT_WORKSPACE_MODE.PRODUCTS ? 'Sản phẩm OCOP' : 'Phiếu đăng ký';
+  const pageDescription =
+    mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
       ? 'Theo dõi hồ sơ, tiến độ chấm và mức sao theo điểm.'
       : 'Nhập và quản lý phiếu đăng ký cho người đăng ký.';
 
-  const headerActions = isOwner ? (
-    <Button asChild>
-      <Link to='/my/products/new'>
-        <Plus className='size-4' aria-hidden='true' />
-        <span>Tạo hồ sơ</span>
-      </Link>
-    </Button>
-  ) : canManage ? (
+  const headerActions = canManage ? (
     <Button asChild>
       <Link to='/admin/registrations/new' search={appliedSearch}>
         <Plus className='size-4' aria-hidden='true' />
@@ -893,101 +620,9 @@ export function AdminProductsPage({
     <PageContainer>
       <PageHeader title={pageTitle} description={pageDescription} actions={headerActions} />
 
-      {isOwner && !loading && !error && ownerStatusCounts.RETURNED > 0 && (
-        <div className='registrant-returned-banner' role='status'>
-          <div>
-            <strong>
-              Có {ownerStatusCounts.RETURNED} hồ sơ bị trả lại cần bổ sung hoặc chỉnh sửa
-            </strong>
-            <p>
-              Vui lòng mở hồ sơ để xem lý do trả lại, cập nhật thông tin minh chứng và nộp lại cho
-              hội đồng.
-            </p>
-          </div>
-          {appliedSearch.status !== PRODUCT_STATUS.RETURNED && (
-            <Button
-              type='button'
-              variant='secondary'
-              size='sm'
-              onClick={() => handleStatusSelect(PRODUCT_STATUS.RETURNED)}
-            >
-              Xem hồ sơ bị trả lại ({ownerStatusCounts.RETURNED})
-            </Button>
-          )}
-        </div>
-      )}
-
-      {isOwner && !loading && !error && ownerStatusCounts.total > 0 && (
-        <div
-          className='registrant-summary-strip'
-          role='group'
-          aria-label='Tóm tắt số lượng hồ sơ theo trạng thái'
-        >
-          <button
-            type='button'
-            className='registrant-summary-card'
-            aria-pressed={!appliedSearch.status}
-            onClick={() => handleStatusSelect(undefined)}
-          >
-            <span>Tất cả hồ sơ</span>
-            <strong>{ownerStatusCounts.total}</strong>
-          </button>
-          <button
-            type='button'
-            className='registrant-summary-card'
-            aria-pressed={appliedSearch.status === PRODUCT_STATUS.DRAFT}
-            onClick={() => handleStatusSelect(PRODUCT_STATUS.DRAFT)}
-          >
-            <span>{REGISTRANT_PRODUCT_STATUS_LABEL.DRAFT}</span>
-            <strong>{ownerStatusCounts.DRAFT}</strong>
-          </button>
-          <button
-            type='button'
-            className='registrant-summary-card'
-            aria-pressed={appliedSearch.status === PRODUCT_STATUS.SUBMITTED}
-            onClick={() => handleStatusSelect(PRODUCT_STATUS.SUBMITTED)}
-          >
-            <span>{REGISTRANT_PRODUCT_STATUS_LABEL.SUBMITTED}</span>
-            <strong>{ownerStatusCounts.SUBMITTED}</strong>
-          </button>
-          <button
-            type='button'
-            className='registrant-summary-card'
-            aria-pressed={appliedSearch.status === PRODUCT_STATUS.RETURNED}
-            onClick={() => handleStatusSelect(PRODUCT_STATUS.RETURNED)}
-          >
-            <span>{REGISTRANT_PRODUCT_STATUS_LABEL.RETURNED}</span>
-            <strong>{ownerStatusCounts.RETURNED}</strong>
-          </button>
-          <button
-            type='button'
-            className='registrant-summary-card'
-            aria-pressed={appliedSearch.status === PRODUCT_STATUS.SCORING}
-            onClick={() => handleStatusSelect(PRODUCT_STATUS.SCORING)}
-          >
-            <span>{REGISTRANT_PRODUCT_STATUS_LABEL.SCORING}</span>
-            <strong>{ownerStatusCounts.SCORING}</strong>
-          </button>
-          <button
-            type='button'
-            className='registrant-summary-card'
-            aria-pressed={appliedSearch.status === PRODUCT_STATUS.COMPLETED}
-            onClick={() => handleStatusSelect(PRODUCT_STATUS.COMPLETED)}
-          >
-            <span>{REGISTRANT_PRODUCT_STATUS_LABEL.COMPLETED}</span>
-            <strong>{ownerStatusCounts.COMPLETED}</strong>
-          </button>
-        </div>
-      )}
-
       <div className='status-tabs' role='group' aria-label='Lọc nhanh theo trạng thái hồ sơ'>
         {statusOptions.map((option) => {
           const pressed = (appliedSearch.status ?? undefined) === option.value;
-          const count = isOwner
-            ? option.value
-              ? ownerStatusCounts[option.value]
-              : ownerStatusCounts.total
-            : undefined;
           return (
             <button
               key={option.value ?? ALL}
@@ -997,7 +632,6 @@ export function AdminProductsPage({
               onClick={() => handleStatusSelect(option.value)}
             >
               {option.label}
-              {count !== undefined && !loading ? ` (${count})` : ''}
             </button>
           );
         })}
@@ -1085,25 +719,23 @@ export function AdminProductsPage({
         </div>
 
         <div id='admin-product-advanced' hidden={!showAdvanced} className='advanced-filter-grid'>
-          {!isOwner && (
-            <FormField
-              label='Từ khóa người đăng ký (tên hoặc email)'
-              htmlFor='admin-product-registrant-q'
-            >
-              <Input
-                id='admin-product-registrant-q'
-                placeholder='Nhập tên hoặc email người đăng ký…'
-                value={draftFilters.registrantQ ?? ''}
-                maxLength={100}
-                onChange={(event) =>
-                  setDraftFilters((old) => ({
-                    ...old,
-                    registrantQ: event.target.value || undefined,
-                  }))
-                }
-              />
-            </FormField>
-          )}
+          <FormField
+            label='Từ khóa người đăng ký (tên hoặc email)'
+            htmlFor='admin-product-registrant-q'
+          >
+            <Input
+              id='admin-product-registrant-q'
+              placeholder='Nhập tên hoặc email người đăng ký…'
+              value={draftFilters.registrantQ ?? ''}
+              maxLength={100}
+              onChange={(event) =>
+                setDraftFilters((old) => ({
+                  ...old,
+                  registrantQ: event.target.value || undefined,
+                }))
+              }
+            />
+          </FormField>
 
           <FormField label='Loại đăng ký' htmlFor='admin-product-registration-type'>
             <Combobox
@@ -1181,148 +813,144 @@ export function AdminProductsPage({
             </Combobox>
           </FormField>
 
-          {!isOwner && (
-            <div className='form-group'>
-              <Label htmlFor='admin-product-locality-province'>Tỉnh / Thành phố</Label>
-              <ProvinceCombobox
-                id='admin-product-locality-province'
-                value={localityProvince}
-                disabled={Boolean(draftFilters.unmappedLocality)}
-                allLabel='Tất cả tỉnh / thành phố'
-                placeholder='Chọn tỉnh / thành phố trước'
-                onValueChange={(nextProvince) => {
-                  setLocalityProvince(nextProvince);
-                  setLocalitySearch('');
-                  setLocalityPage(1);
-                  setSelectedLocality(null);
-                  setDraftFilters((old) => ({
-                    ...old,
-                    localityId: undefined,
-                  }));
-                }}
-              />
-              <Label htmlFor='admin-product-locality-select' className='mt-2'>
-                Địa bàn hành chính (xã / phường)
-              </Label>
-              <Combobox
-                value={draftFilters.localityId ?? ALL}
-                disabled={
-                  Boolean(draftFilters.unmappedLocality) ||
-                  (!localityProvince && !draftFilters.localityId)
+          <div className='form-group'>
+            <Label htmlFor='admin-product-locality-province'>Tỉnh / Thành phố</Label>
+            <ProvinceCombobox
+              id='admin-product-locality-province'
+              value={localityProvince}
+              disabled={Boolean(draftFilters.unmappedLocality)}
+              allLabel='Tất cả tỉnh / thành phố'
+              placeholder='Chọn tỉnh / thành phố trước'
+              onValueChange={(nextProvince) => {
+                setLocalityProvince(nextProvince);
+                setLocalitySearch('');
+                setLocalityPage(1);
+                setSelectedLocality(null);
+                setDraftFilters((old) => ({
+                  ...old,
+                  localityId: undefined,
+                }));
+              }}
+            />
+            <Label htmlFor='admin-product-locality-select' className='mt-2'>
+              Địa bàn hành chính (xã / phường)
+            </Label>
+            <Combobox
+              value={draftFilters.localityId ?? ALL}
+              disabled={
+                Boolean(draftFilters.unmappedLocality) ||
+                (!localityProvince && !draftFilters.localityId)
+              }
+              onValueChange={(value) => {
+                const id = value === ALL ? '' : value;
+                const found = localities.find((loc) => loc.id === id) ?? null;
+                setSelectedLocality(found);
+                if (found && !localityProvince) {
+                  setLocalityProvince(found.provinceName);
                 }
-                onValueChange={(value) => {
-                  const id = value === ALL ? '' : value;
-                  const found = localities.find((loc) => loc.id === id) ?? null;
-                  setSelectedLocality(found);
-                  if (found && !localityProvince) {
-                    setLocalityProvince(found.provinceName);
+                setDraftFilters((old) => ({
+                  ...old,
+                  localityId: id || undefined,
+                  unmappedLocality: id ? undefined : old.unmappedLocality,
+                }));
+              }}
+            >
+              <ComboboxAnchor>
+                <ComboboxInput
+                  id='admin-product-locality-select'
+                  placeholder={
+                    localityProvince
+                      ? 'Tất cả xã / phường trong tỉnh'
+                      : 'Chọn tỉnh / thành phố trước'
                   }
-                  setDraftFilters((old) => ({
-                    ...old,
-                    localityId: id || undefined,
-                    unmappedLocality: id ? undefined : old.unmappedLocality,
-                  }));
-                }}
+                />
+                <ComboboxTrigger aria-label='Mở danh sách địa bàn' />
+              </ComboboxAnchor>
+              <ComboboxContent>
+                <ComboboxEmpty>Không tìm thấy địa bàn phù hợp.</ComboboxEmpty>
+                <ComboboxItem value={ALL}>Tất cả địa bàn</ComboboxItem>
+                {currentLocalityOptionMissing && draftFilters.localityId && (
+                  <ComboboxItem value={draftFilters.localityId}>
+                    {selectedLocality?.id === draftFilters.localityId
+                      ? `${selectedLocality.name} · ${selectedLocality.provinceName}`
+                      : `Mã địa bàn: ${draftFilters.localityId}`}
+                  </ComboboxItem>
+                )}
+                {localities.map((locality) => (
+                  <ComboboxItem key={locality.id} value={locality.id}>
+                    {locality.name} · {locality.provinceName}
+                  </ComboboxItem>
+                ))}
+              </ComboboxContent>
+            </Combobox>
+            <Label htmlFor='admin-product-locality-search' className='mt-2'>
+              Tìm nhanh xã / phường
+            </Label>
+            <Input
+              id='admin-product-locality-search'
+              placeholder={
+                localityProvince ? 'Nhập tên hoặc mã xã / phường…' : 'Chọn tỉnh / thành phố trước…'
+              }
+              value={localitySearch}
+              disabled={!localityProvince || Boolean(draftFilters.unmappedLocality)}
+              maxLength={100}
+              onChange={(event) => {
+                setLocalitySearch(event.target.value);
+                setLocalityPage(1);
+              }}
+            />
+            {localityQuery.error && (
+              <AlertError
+                title='Không tải được danh mục địa bàn'
+                errors={[errorText(localityQuery.error)]}
+              />
+            )}
+            <div className='admin-actions mt-1'>
+              <Button
+                type='button'
+                variant='secondary'
+                size='sm'
+                disabled={localityPage <= 1 || localityQuery.isPending}
+                onClick={() => setLocalityPage((p) => Math.max(1, p - 1))}
               >
-                <ComboboxAnchor>
-                  <ComboboxInput
-                    id='admin-product-locality-select'
-                    placeholder={
-                      localityProvince
-                        ? 'Tất cả xã / phường trong tỉnh'
-                        : 'Chọn tỉnh / thành phố trước'
-                    }
-                  />
-                  <ComboboxTrigger aria-label='Mở danh sách địa bàn' />
-                </ComboboxAnchor>
-                <ComboboxContent>
-                  <ComboboxEmpty>Không tìm thấy địa bàn phù hợp.</ComboboxEmpty>
-                  <ComboboxItem value={ALL}>Tất cả địa bàn</ComboboxItem>
-                  {currentLocalityOptionMissing && draftFilters.localityId && (
-                    <ComboboxItem value={draftFilters.localityId}>
-                      {selectedLocality?.id === draftFilters.localityId
-                        ? `${selectedLocality.name} · ${selectedLocality.provinceName}`
-                        : `Mã địa bàn: ${draftFilters.localityId}`}
-                    </ComboboxItem>
-                  )}
-                  {localities.map((locality) => (
-                    <ComboboxItem key={locality.id} value={locality.id}>
-                      {locality.name} · {locality.provinceName}
-                    </ComboboxItem>
-                  ))}
-                </ComboboxContent>
-              </Combobox>
-              <Label htmlFor='admin-product-locality-search' className='mt-2'>
-                Tìm nhanh xã / phường
-              </Label>
-              <Input
-                id='admin-product-locality-search'
-                placeholder={
-                  localityProvince
-                    ? 'Nhập tên hoặc mã xã / phường…'
-                    : 'Chọn tỉnh / thành phố trước…'
+                Trang địa bàn trước
+              </Button>
+              <span className='text-muted text-xs'>
+                {(localityMeta?.totalPages ?? 0) > 0
+                  ? `Trang ${localityMeta?.page ?? localityPage} / ${localityMeta?.totalPages ?? 1}`
+                  : 'Chưa có địa bàn phù hợp'}
+              </span>
+              <Button
+                type='button'
+                variant='secondary'
+                size='sm'
+                disabled={
+                  localityQuery.isPending ||
+                  (localityMeta?.totalPages ?? 0) === 0 ||
+                  localityPage >= (localityMeta?.totalPages ?? 1)
                 }
-                value={localitySearch}
-                disabled={!localityProvince || Boolean(draftFilters.unmappedLocality)}
-                maxLength={100}
-                onChange={(event) => {
-                  setLocalitySearch(event.target.value);
-                  setLocalityPage(1);
-                }}
-              />
-              {localityQuery.error && (
-                <AlertError
-                  title='Không tải được danh mục địa bàn'
-                  errors={[errorText(localityQuery.error)]}
-                />
-              )}
-              <div className='admin-actions mt-1'>
-                <Button
-                  type='button'
-                  variant='secondary'
-                  size='sm'
-                  disabled={localityPage <= 1 || localityQuery.isPending}
-                  onClick={() => setLocalityPage((p) => Math.max(1, p - 1))}
-                >
-                  Trang địa bàn trước
-                </Button>
-                <span className='text-muted text-xs'>
-                  {(localityMeta?.totalPages ?? 0) > 0
-                    ? `Trang ${localityMeta?.page ?? localityPage} / ${localityMeta?.totalPages ?? 1}`
-                    : 'Chưa có địa bàn phù hợp'}
-                </span>
-                <Button
-                  type='button'
-                  variant='secondary'
-                  size='sm'
-                  disabled={
-                    localityQuery.isPending ||
-                    (localityMeta?.totalPages ?? 0) === 0 ||
-                    localityPage >= (localityMeta?.totalPages ?? 1)
-                  }
-                  onClick={() => setLocalityPage((p) => p + 1)}
-                >
-                  Trang địa bàn sau
-                </Button>
-              </div>
-              <div className='inline-flex items-center gap-2'>
-                <Checkbox
-                  id='admin-product-unmapped-locality'
-                  checked={draftFilters.unmappedLocality ?? false}
-                  onCheckedChange={(checked) =>
-                    setDraftFilters((old) => ({
-                      ...old,
-                      unmappedLocality: checked === true ? true : undefined,
-                      localityId: checked === true ? undefined : old.localityId,
-                    }))
-                  }
-                />
-                <Label htmlFor='admin-product-unmapped-locality' className='cursor-pointer'>
-                  Chỉ hồ sơ chưa gắn địa bàn
-                </Label>
-              </div>
+                onClick={() => setLocalityPage((p) => p + 1)}
+              >
+                Trang địa bàn sau
+              </Button>
             </div>
-          )}
+            <div className='inline-flex items-center gap-2'>
+              <Checkbox
+                id='admin-product-unmapped-locality'
+                checked={draftFilters.unmappedLocality ?? false}
+                onCheckedChange={(checked) =>
+                  setDraftFilters((old) => ({
+                    ...old,
+                    unmappedLocality: checked === true ? true : undefined,
+                    localityId: checked === true ? undefined : old.localityId,
+                  }))
+                }
+              />
+              <Label htmlFor='admin-product-unmapped-locality' className='cursor-pointer'>
+                Chỉ hồ sơ chưa gắn địa bàn
+              </Label>
+            </div>
+          </div>
 
           <FormField label='Căn cứ lọc ngày' htmlFor='admin-product-date-basis'>
             <Combobox
@@ -1453,11 +1081,9 @@ export function AdminProductsPage({
         <div className='space-y-2'>
           <AlertError
             title={
-              isOwner
-                ? 'Không thể tải hồ sơ'
-                : mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
-                  ? 'Không tải được danh sách sản phẩm'
-                  : 'Không tải được danh sách phiếu đăng ký'
+              mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
+                ? 'Không tải được danh sách sản phẩm'
+                : 'Không tải được danh sách phiếu đăng ký'
             }
             errors={[error]}
           />
@@ -1483,11 +1109,9 @@ export function AdminProductsPage({
               className='admin-table-region'
               role='region'
               aria-label={
-                isOwner
-                  ? 'Bảng hồ sơ của tôi'
-                  : mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
-                    ? 'Bảng sản phẩm OCOP'
-                    : 'Bảng phiếu đăng ký OCOP'
+                mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
+                  ? 'Bảng sản phẩm OCOP'
+                  : 'Bảng phiếu đăng ký OCOP'
               }
               tabIndex={0}
               aria-busy={isFetching}
@@ -1531,43 +1155,28 @@ export function AdminProductsPage({
               ) : (
                 <>
                   <h2 className='text-fg mb-1 text-lg font-semibold'>
-                    {isOwner
-                      ? 'Chưa có hồ sơ'
-                      : mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
-                        ? 'Chưa có hồ sơ sản phẩm nào'
-                        : 'Chưa có phiếu đăng ký nào'}
+                    {mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
+                      ? 'Chưa có hồ sơ sản phẩm nào'
+                      : 'Chưa có phiếu đăng ký nào'}
                   </h2>
                   <p className='text-muted text-sm'>
-                    {isOwner
-                      ? 'Tạo bản nháp để bắt đầu đăng ký sản phẩm OCOP.'
-                      : mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
-                        ? 'Khi người đăng ký nộp hồ sơ hoặc quản trị viên nhập hộ phiếu đăng ký, sản phẩm sẽ hiển thị tại đây.'
-                        : 'Bắt đầu bằng cách nhập phiếu đăng ký mới cho người đăng ký.'}
+                    {mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
+                      ? 'Khi người đăng ký nộp hồ sơ hoặc quản trị viên nhập hộ phiếu đăng ký, sản phẩm sẽ hiển thị tại đây.'
+                      : 'Bắt đầu bằng cách nhập phiếu đăng ký mới cho người đăng ký.'}
                   </p>
-                  {isOwner ? (
+                  {canManage && (
                     <div className='admin-actions mt-4 justify-center'>
                       <Button asChild>
-                        <Link to='/my/products/new'>
+                        <Link to='/admin/registrations/new' search={appliedSearch}>
                           <Plus className='size-4' aria-hidden='true' />
-                          <span>Tạo hồ sơ</span>
+                          <span>
+                            {mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
+                              ? 'Thêm phiếu đăng ký'
+                              : 'Nhập phiếu đăng ký'}
+                          </span>
                         </Link>
                       </Button>
                     </div>
-                  ) : (
-                    canManage && (
-                      <div className='admin-actions mt-4 justify-center'>
-                        <Button asChild>
-                          <Link to='/admin/registrations/new' search={appliedSearch}>
-                            <Plus className='size-4' aria-hidden='true' />
-                            <span>
-                              {mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
-                                ? 'Thêm phiếu đăng ký'
-                                : 'Nhập phiếu đăng ký'}
-                            </span>
-                          </Link>
-                        </Button>
-                      </div>
-                    )
                   )}
                 </>
               )}
@@ -1576,47 +1185,7 @@ export function AdminProductsPage({
         </>
       )}
 
-      {isOwner &&
-        (() => {
-          const confirmSubmitIssues =
-            confirmState?.mode === ADMIN_MODAL_ACTION.SUBMIT
-              ? getSavedProductSubmitIssues(confirmState.product)
-              : [];
-          return (
-            <ConfirmDialog
-              open={confirmState !== null}
-              onOpenChange={(open) => {
-                if (!open && !busy) {
-                  setConfirmState(null);
-                  setActionError('');
-                }
-              }}
-              title={
-                confirmState?.mode === ADMIN_MODAL_ACTION.DELETE
-                  ? `Xóa bản nháp: ${confirmState.product.name}`
-                  : `Nộp hồ sơ: ${confirmState?.product.name ?? ''}`
-              }
-              description={
-                confirmState?.mode === ADMIN_MODAL_ACTION.DELETE
-                  ? 'Bản nháp sản phẩm sẽ bị xóa vĩnh viễn và không thể khôi phục.'
-                  : confirmSubmitIssues.length > 0
-                    ? 'Hồ sơ chưa đủ thông tin đã lưu. Hãy mở trang sửa bản nháp để bổ sung và lưu trước khi nộp.'
-                    : 'Nộp hồ sơ này để bắt đầu đánh giá? Sau khi nộp, không thể sửa bản nháp.'
-              }
-              confirmLabel={
-                confirmState?.mode === ADMIN_MODAL_ACTION.DELETE ? 'Xóa bản nháp' : 'Nộp hồ sơ'
-              }
-              destructive={confirmState?.mode === ADMIN_MODAL_ACTION.DELETE}
-              pending={busy}
-              confirmDisabled={
-                confirmState?.mode === ADMIN_MODAL_ACTION.SUBMIT && confirmSubmitIssues.length > 0
-              }
-              error={confirmSubmitIssues.length > 0 ? confirmSubmitIssues : actionError}
-              onConfirm={() => void executeOwnerConfirm()}
-            />
-          );
-        })()}
-      {!isOwner && adminActionState && (
+      {adminActionState && (
         <ProductReviewDialog
           open
           mode={adminActionState.mode}
@@ -1636,6 +1205,7 @@ export function AdminProductsPage({
           onConfirm={() => void executeAdminTableAction()}
         />
       )}
+
       <ImagePreviewDialog
         items={previewGallery?.items ?? []}
         activeIndex={previewGallery ? previewGallery.index : null}
