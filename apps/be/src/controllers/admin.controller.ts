@@ -21,10 +21,10 @@ import {
   ReplaceAssignmentsDto,
   ResetJudgePasswordDto,
   UpdateJudgeDto,
-  UpdateStaffAccessDto,
 } from '../dtos/admin.dto';
 import { AdminDashboardQueryDto } from '../dtos/admin-reports.dto';
 import { AdminService } from '../services/admin.service';
+import { AdminUsersService } from '../services/admin-users.service';
 import type { AccessTokenPayload, AuthenticatedPrincipal } from '../types/auth';
 import { requestMeta } from '../utils/request-meta';
 
@@ -33,7 +33,10 @@ import { requestMeta } from '../utils/request-meta';
 @Permissions(STAFF_PERMISSION.USER_MANAGE)
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly adminUsers: AdminUsersService,
+  ) {}
 
   @Get('dashboard')
   @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
@@ -51,7 +54,7 @@ export class AdminController {
 
   @Get('judges')
   listJudges() {
-    return this.admin.listJudges();
+    return this.adminUsers.listJudges();
   }
 
   @Post('judges')
@@ -61,7 +64,11 @@ export class AdminController {
     @CurrentUser() principal: AccessTokenPayload,
     @Req() request: Request,
   ) {
-    return this.admin.createJudge(body, principal.sub, requestMeta(request));
+    return this.adminUsers.createJudge(
+      body,
+      principal.sub,
+      requestMeta(request),
+    );
   }
 
   @Put('judges/:id')
@@ -72,7 +79,7 @@ export class AdminController {
     @CurrentUser() principal: AccessTokenPayload,
     @Req() request: Request,
   ) {
-    return this.admin.updateJudge(
+    return this.adminUsers.updateJudge(
       id,
       body,
       principal.sub,
@@ -88,7 +95,7 @@ export class AdminController {
     @CurrentUser() principal: AccessTokenPayload,
     @Req() request: Request,
   ) {
-    return this.admin.deactivateJudge(
+    return this.adminUsers.deactivateJudge(
       id,
       body.reason,
       principal.sub,
@@ -104,7 +111,7 @@ export class AdminController {
     @CurrentUser() principal: AccessTokenPayload,
     @Req() request: Request,
   ) {
-    return this.admin.resetJudgePassword(
+    return this.adminUsers.resetJudgePassword(
       id,
       body,
       principal.sub,
@@ -126,21 +133,6 @@ export class AdminController {
     @Req() request: Request,
   ) {
     return this.admin.replaceAssignments(
-      body,
-      principal.sub,
-      requestMeta(request),
-    );
-  }
-
-  @Put('users/:id/staff-access')
-  updateStaffAccess(
-    @Param('id') id: string,
-    @Body() body: UpdateStaffAccessDto,
-    @CurrentUser() principal: AccessTokenPayload,
-    @Req() request: Request,
-  ) {
-    return this.admin.updateStaffAccess(
-      id,
       body,
       principal.sub,
       requestMeta(request),

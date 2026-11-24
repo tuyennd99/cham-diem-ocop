@@ -4,24 +4,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  EvaluationStatus,
-  Prisma,
-  ProductStatus,
-  StaffPermission,
-  UserKind,
-} from '@prisma/client';
+import { EvaluationStatus, Prisma, ProductStatus } from '@prisma/client';
 import {
   EVALUATION_HISTORY_ACTION,
   PRODUCT_RESULT_HISTORY_ACTION,
 } from '../../constants/products';
 import type { AddProductJudgeAssignmentDto } from '../../dtos/admin-products.dto';
-import type { UpdateStaffAccessDto } from '../../dtos/admin.dto';
 import { PrismaService } from '../../prisma/prisma.service';
-import {
-  ACTIVE_JUDGE_WHERE,
-  USER_ROLE_LINK_SELECT,
-} from '../../prisma/selects';
+import { ACTIVE_JUDGE_WHERE } from '../../prisma/selects';
 import { databaseObject } from '../../prisma/sql';
 import {
   assertOpenProductsCoveredByAssignments,
@@ -38,12 +28,6 @@ import {
   assertJudgeEligibleForProduct,
   listEligibleJudges,
 } from '../../utils/judge-assignment';
-import {
-  applyStaffAccess,
-  createStaff,
-  extractRoleIds,
-  lockStaffMutation,
-} from '../../utils/staff-access';
 import { writeAudit, type AuditInput } from '../../utils/audit-log';
 import { AdminProductsRepository } from './admin-products.repository';
 import type { AdminRequestMeta } from './admin-shared';
@@ -55,283 +39,12 @@ export class AdminAssignmentsRepository {
     private readonly adminProducts: AdminProductsRepository,
   ) {}
 
-  listJudges() {
-    return this.prisma.user.findMany({
-      where: {
-        kind: UserKind.STAFF,
-        userRoles: {
-          some: {
-            role: {
-              is: {
-                isActive: true,
-                permissions: { has: StaffPermission.PRODUCT_SCORE },
-              },
-            },
-          },
-        },
-      },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        phone: true,
-        verified: true,
-        isActive: true,
-        createdAt: true,
-        organizationUnit: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            managingAgencyId: true,
-            managingAgency: {
-              select: {
-                id: true,
-                code: true,
-                name: true,
-                order: true,
-                isActive: true,
-              },
-            },
-          },
-        },
-      },
-      orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
-    });
-  }
-
   async listEligibleJudgesForProduct(productId: string) {
     const { judges } = await listEligibleJudges(this.prisma, {
       mode: 'manual',
       productId,
     });
     return judges;
-  }
-
-  createJudge(
-    input: {
-      email: string;
-      fullName: string;
-      phone: string | null;
-      password: string;
-      organizationUnitId: string;
-      reason: string;
-    },
-    actorId: string,
-    meta: AdminRequestMeta,
-  ) {
-    return this.prisma.$transaction(async (tx) => {
-      const judgeRole = await tx.staffRole.findUnique({
-        where: { code: 'JUDGE' },
-        select: { id: true, isActive: true },
-      });
-      if (!judgeRole?.isActive) {
-        throw new BadRequestException(
-          'Vai trò hệ thống Giám khảo (JUDGE) không tồn tại hoặc đang bị tắt',
-        );
-      }
-      const judge = await createStaff(
-        tx,
-        { ...input, roleIds: [judgeRole.id] },
-        actorId,
-        meta,
-        'judge.create',
-      );
-      return {
-        id: judge.id,
-        email: judge.email,
-        fullName: judge.fullName,
-        phone: judge.phone,
-        verified: judge.verified,
-        isActive: judge.isActive,
-        createdAt: judge.createdAt,
-      };
-    });
-  }
-
-  async updateJudge(args: {
-    id: string;
-    input: { fullName?: string; phone?: string | null; reason: string };
-    actorId: string;
-    meta: AdminRequestMeta;
-  }) {
-    const { id, input, actorId, meta } = args;
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(
-        Prisma.sql`SELECT "id" FROM ${databaseObject('users')} WHERE "id" = ${id} FOR UPDATE`,
-      );
-      const before = await tx.user.findFirst({
-        where: {
-          id,
-          kind: UserKind.STAFF,
-          userRoles: {
-            some: {
-              role: {
-                is: {
-                  isActive: true,
-                  permissions: { has: StaffPermission.PRODUCT_SCORE },
-                },
-              },
-            },
-          },
-        },
-        select: {
-          id: true,
-          email: true,
-          fullName: true,
-          phone: true,
-          isActive: true,
-        },
-      });
-      if (!before) return null;
-      const { reason, ...changes } = input;
-      const after = await tx.user.update({
-        where: { id },
-        data: changes,
-        select: {
-          id: true,
-          email: true,
-          fullName: true,
-          phone: true,
-          verified: true,
-          isActive: true,
-          createdAt: true,
-        },
-      });
-      await this.audit(tx, {
-        actorId,
-        action: 'judge.update',
-        entityType: 'User',
-        entityId: id,
-        beforeData: before,
-        afterData: after,
-        reason,
-        ...meta,
-      });
-      return after;
-    });
-  }
-
-  async deactivateJudge(
-    id: string,
-    reason: string,
-    actorId: string,
-    meta: AdminRequestMeta,
-  ) {
-    return this.prisma.$transaction(async (tx) => {
-      await lockStaffMutation(tx);
-      const before = await tx.user.findFirst({
-        where: {
-          id,
-          kind: UserKind.STAFF,
-          userRoles: {
-            some: {
-              role: {
-                is: {
-                  isActive: true,
-                  permissions: { has: StaffPermission.PRODUCT_SCORE },
-                },
-              },
-            },
-          },
-        },
-        select: {
-          id: true,
-          email: true,
-          fullName: true,
-          organizationUnitId: true,
-          userRoles: USER_ROLE_LINK_SELECT,
-        },
-      });
-      if (!before) return null;
-      const changed = await applyStaffAccess(
-        tx,
-        id,
-        {
-          roleIds: extractRoleIds(before.userRoles),
-          organizationUnitId: before.organizationUnitId,
-          isActive: false,
-          reason,
-        },
-        actorId,
-        meta,
-        'judge.deactivate',
-      );
-      if (!changed) return null;
-      return {
-        id: changed.id,
-        email: before.email,
-        fullName: before.fullName,
-        isActive: changed.isActive,
-      };
-    });
-  }
-
-  async resetJudgePassword(
-    id: string,
-    password: string,
-    reason: string,
-    actorId: string,
-    meta: AdminRequestMeta,
-  ) {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(
-        Prisma.sql`SELECT "id" FROM ${databaseObject('users')} WHERE "id" = ${id} FOR UPDATE`,
-      );
-      const judge = await tx.user.findFirst({
-        where: {
-          id,
-          kind: UserKind.STAFF,
-          userRoles: {
-            some: {
-              role: {
-                is: {
-                  isActive: true,
-                  permissions: { has: StaffPermission.PRODUCT_SCORE },
-                },
-              },
-            },
-          },
-        },
-        select: { id: true, email: true },
-      });
-      if (!judge) return false;
-      const after = await tx.user.update({
-        where: { id },
-        data: { password, tokenVersion: { increment: 1 } },
-        select: { email: true, verified: true },
-      });
-      await this.audit(tx, {
-        actorId,
-        action: 'judge.password_reset',
-        entityType: 'User',
-        entityId: id,
-        beforeData: { email: judge.email },
-        afterData: {
-          email: after.email,
-          verified: after.verified,
-          passwordReset: true,
-        },
-        reason,
-        ...meta,
-      });
-      return true;
-    });
-  }
-
-  async updateStaffAccess(
-    id: string,
-    input: UpdateStaffAccessDto,
-    actorId: string,
-    meta: AdminRequestMeta,
-  ) {
-    return this.prisma.$transaction(
-      async (tx) => {
-        await lockStaffMutation(tx);
-        return applyStaffAccess(tx, id, input, actorId, meta);
-      },
-      { timeout: 15000, maxWait: 10000 },
-    );
   }
 
   listAssignments() {

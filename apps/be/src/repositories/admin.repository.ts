@@ -8,7 +8,6 @@ import type {
   AdminCriteriaSetsQueryDto,
   AdminEvaluationsQueryDto,
 } from '../dtos/admin-scoring.dto';
-import type { UpdateStaffAccessDto } from '../dtos/admin.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminAnalyticsRepository } from './admin/admin-analytics.repository';
 import { AdminAssignmentsRepository } from './admin/admin-assignments.repository';
@@ -35,74 +34,12 @@ export class AdminRepository {
     this.analytics = new AdminAnalyticsRepository(this.prisma);
   }
 
-  listJudges() {
-    return this.assignments.listJudges();
-  }
-
   listEligibleJudgesForProduct(productId: string) {
     return this.assignments.listEligibleJudgesForProduct(productId);
   }
 
   dashboardData(canManage = true, queuePage?: number, queueSearch = '') {
     return this.analytics.dashboardData(canManage, queuePage, queueSearch);
-  }
-
-  createJudge(
-    input: {
-      email: string;
-      fullName: string;
-      phone: string | null;
-      password: string;
-      organizationUnitId: string;
-      reason: string;
-    },
-    actorId: string,
-    meta: AdminRequestMeta,
-  ) {
-    return this.assignments.createJudge(input, actorId, meta);
-  }
-
-  updateJudge(args: {
-    id: string;
-    input: { fullName?: string; phone?: string | null; reason: string };
-    actorId: string;
-    meta: AdminRequestMeta;
-  }) {
-    return this.assignments.updateJudge(args);
-  }
-
-  deactivateJudge(
-    id: string,
-    reason: string,
-    actorId: string,
-    meta: AdminRequestMeta,
-  ) {
-    return this.assignments.deactivateJudge(id, reason, actorId, meta);
-  }
-
-  resetJudgePassword(
-    id: string,
-    password: string,
-    reason: string,
-    actorId: string,
-    meta: AdminRequestMeta,
-  ) {
-    return this.assignments.resetJudgePassword(
-      id,
-      password,
-      reason,
-      actorId,
-      meta,
-    );
-  }
-
-  updateStaffAccess(
-    id: string,
-    input: UpdateStaffAccessDto,
-    actorId: string,
-    meta: AdminRequestMeta,
-  ) {
-    return this.assignments.updateStaffAccess(id, input, actorId, meta);
   }
 
   listAssignments() {

@@ -6,6 +6,12 @@ import {
 } from '@nestjs/common';
 import { UserKind } from '@prisma/client';
 import {
+  CreateJudgeDto,
+  ResetJudgePasswordDto,
+  UpdateJudgeDto,
+  UpdateStaffAccessDto,
+} from '../dtos/admin.dto';
+import {
   AdminUsersQueryDto,
   CreateAdminUserDto,
   CreateOrganizationUnitDto,
@@ -174,6 +180,120 @@ export class AdminUsersService {
     meta: RequestMeta,
   ) {
     return this.repository.updateOrganizationUnit(id, input, actorId, meta);
+  }
+
+  listJudges() {
+    return this.repository.listJudges();
+  }
+
+  async updateStaffAccess(
+    id: string,
+    input: UpdateStaffAccessDto,
+    actorId: string,
+    meta: RequestMeta,
+  ) {
+    if (!input.reason.trim())
+      throw new BadRequestException('Reason is required');
+    const user = await this.repository.updateStaffAccess(
+      id,
+      { ...input, reason: input.reason.trim() },
+      actorId,
+      meta,
+    );
+    if (!user) throw new NotFoundException('Staff user not found');
+    return user;
+  }
+
+  async createJudge(input: CreateJudgeDto, actorId: string, meta: RequestMeta) {
+    const email = input.email.trim().toLowerCase();
+    const fullName = input.fullName.trim();
+    if (!fullName) throw new BadRequestException('Full name is required');
+    const password = await this.hashPassword(input.password);
+    try {
+      return await this.repository.createJudge(
+        {
+          email,
+          fullName,
+          phone: input.phone?.trim() || null,
+          password,
+          organizationUnitId: input.organizationUnitId,
+          reason: input.reason.trim(),
+        },
+        actorId,
+        meta,
+      );
+    } catch (error) {
+      if (this.isUniqueConstraint(error))
+        throw new ConflictException('Email is already registered');
+      throw error;
+    }
+  }
+
+  async updateJudge(
+    id: string,
+    input: UpdateJudgeDto,
+    actorId: string,
+    meta: RequestMeta,
+  ) {
+    if (!input.reason.trim())
+      throw new BadRequestException('Reason is required');
+    if (input.fullName !== undefined && !input.fullName.trim()) {
+      throw new BadRequestException('Full name is required');
+    }
+    const judge = await this.repository.updateJudge({
+      id,
+      input: {
+        ...input,
+        ...(input.fullName === undefined
+          ? {}
+          : { fullName: input.fullName.trim() }),
+        ...(input.phone === undefined
+          ? {}
+          : { phone: input.phone?.trim() || null }),
+        reason: input.reason.trim(),
+      },
+      actorId,
+      meta,
+    });
+    if (!judge) throw new NotFoundException('Judge not found');
+    return judge;
+  }
+
+  async deactivateJudge(
+    id: string,
+    reason: string,
+    actorId: string,
+    meta: RequestMeta,
+  ) {
+    if (!reason.trim()) throw new BadRequestException('Reason is required');
+    const judge = await this.repository.deactivateJudge(
+      id,
+      reason.trim(),
+      actorId,
+      meta,
+    );
+    if (!judge) throw new NotFoundException('Judge not found');
+    return judge;
+  }
+
+  async resetJudgePassword(
+    id: string,
+    input: ResetJudgePasswordDto,
+    actorId: string,
+    meta: RequestMeta,
+  ) {
+    if (!input.reason.trim())
+      throw new BadRequestException('Reason is required');
+    const password = await this.hashPassword(input.password);
+    const found = await this.repository.resetJudgePassword(
+      id,
+      password,
+      input.reason.trim(),
+      actorId,
+      meta,
+    );
+    if (!found) throw new NotFoundException('Judge not found');
+    return { id };
   }
 
   private async hashPassword(password: string) {

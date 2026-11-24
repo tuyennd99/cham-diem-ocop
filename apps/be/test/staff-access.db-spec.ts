@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { JWT_AUDIENCE, JWT_ISSUER } from '../src/constants/auth';
-import { AdminRepository } from '../src/repositories/admin.repository';
+import { AdminUsersRepository } from '../src/repositories/admin-users.repository';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { databaseObject } from '../src/prisma/sql';
 import { apiRequest, withTestApp } from './support/db-app';
@@ -494,7 +494,7 @@ describe('H3 database permissions and staff access (#72)', () => {
         where: { id: target.id },
       });
       const auditCount = await prisma.auditLog.count();
-      const repository = app.get(AdminRepository);
+      const repository = app.get(AdminUsersRepository);
       await prisma.$executeRaw(
         Prisma.sql`ALTER TABLE ${databaseObject('audit_logs')}
         ADD CONSTRAINT test_reject_staff_access_audit CHECK ("action" <> 'user.staff_access_update') NOT VALID`,

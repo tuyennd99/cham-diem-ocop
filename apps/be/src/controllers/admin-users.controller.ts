@@ -20,6 +20,7 @@ import {
   DeleteStaffRoleDto,
   UpdateStaffRoleDto,
 } from '../dtos/admin-roles.dto';
+import { UpdateStaffAccessDto } from '../dtos/admin.dto';
 import {
   CreateOrganizationUnitDto,
   AdminUsersQueryDto,
@@ -107,6 +108,21 @@ export class AdminUsersController {
     @Req() request: Request,
   ) {
     return this.adminUsers.resetUserPassword(
+      id,
+      body,
+      principal.sub,
+      requestMeta(request),
+    );
+  }
+
+  @Put('users/:id/staff-access')
+  updateStaffAccess(
+    @Param('id') id: string,
+    @Body() body: UpdateStaffAccessDto,
+    @CurrentUser() principal: AccessTokenPayload,
+    @Req() request: Request,
+  ) {
+    return this.adminUsers.updateStaffAccess(
       id,
       body,
       principal.sub,

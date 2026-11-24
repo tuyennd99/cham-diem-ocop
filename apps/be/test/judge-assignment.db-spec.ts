@@ -10,6 +10,7 @@ import { STAFF_PERMISSION } from '@ocop/shared';
 import { randomUUID } from 'node:crypto';
 import { JWT_AUDIENCE, JWT_ISSUER } from '../src/constants/auth';
 import { AdminRepository } from '../src/repositories/admin.repository';
+import { AdminUsersRepository } from '../src/repositories/admin-users.repository';
 import { EvaluationsRepository } from '../src/repositories/evaluations.repository';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { databaseObject } from '../src/prisma/sql';
@@ -461,6 +462,7 @@ describe('judge-assignment module policy & regressions (#82)', () => {
       const f = await adminFixture(app, prisma, baseUrl);
       const suffix = randomUUID();
       const adminRepo = app.get(AdminRepository);
+      const adminUsersRepo = app.get(AdminUsersRepository);
       const evaluationsRepo = app.get(EvaluationsRepository);
 
       const agency = await prisma.managingAgency.create({
@@ -552,7 +554,7 @@ describe('judge-assignment module policy & regressions (#82)', () => {
       const opt = sub.options[0];
 
       const outcomes = await Promise.allSettled([
-        adminRepo.updateStaffAccess(
+        adminUsersRepo.updateStaffAccess(
           judge.id,
           {
             roleIds: ['role-viewer'],
@@ -1241,6 +1243,7 @@ describe('judge-assignment module policy & regressions (#82)', () => {
       const f = await adminFixture(app, prisma, baseUrl);
       const suffix = randomUUID();
       const adminRepo = app.get(AdminRepository);
+      const adminUsersRepo = app.get(AdminUsersRepository);
 
       const agency = await prisma.managingAgency.create({
         data: {
@@ -1295,7 +1298,7 @@ describe('judge-assignment module policy & regressions (#82)', () => {
           {},
           false,
         ),
-        adminRepo.updateStaffAccess(
+        adminUsersRepo.updateStaffAccess(
           judge.id,
           {
             roleIds: ['role-viewer'],

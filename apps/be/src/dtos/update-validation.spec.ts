@@ -17,16 +17,19 @@ import { EvaluationScoreDto } from './evaluations.dto';
 import { AdminController } from '../controllers/admin.controller';
 import { MyProductsController } from '../controllers/my-products.controller';
 import { AdminService } from '../services/admin.service';
+import { AdminUsersService } from '../services/admin-users.service';
 import { PrintDataService } from '../services/print-data.service';
 import { ProductsService } from '../services/products.service';
 
-const adminService = { updateJudge: jest.fn(), replaceAssignments: jest.fn() };
+const adminService = { replaceAssignments: jest.fn() };
+const adminUsersService = { updateJudge: jest.fn() };
 const productsService = { update: jest.fn() };
 
 @Module({
   controllers: [AdminController, MyProductsController],
   providers: [
     { provide: AdminService, useValue: adminService },
+    { provide: AdminUsersService, useValue: adminUsersService },
     { provide: PrintDataService, useValue: {} },
     { provide: ProductsService, useValue: productsService },
   ],
@@ -146,12 +149,12 @@ describe('update DTO validation', () => {
         [
           '/api/admin/judges/judge-id',
           { fullName: null },
-          adminService.updateJudge,
+          adminUsersService.updateJudge,
         ],
         [
           '/api/admin/judges/judge-id',
           { reason: null },
-          adminService.updateJudge,
+          adminUsersService.updateJudge,
         ],
         [
           '/api/admin/assignments',
