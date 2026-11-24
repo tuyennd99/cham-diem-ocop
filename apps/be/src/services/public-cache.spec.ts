@@ -8,12 +8,14 @@ import type {
 } from '../dtos/admin-catalogs.dto';
 import { RedisModule } from '../modules/redis.module';
 import { AdminCatalogsRepository } from '../repositories/admin-catalogs.repository';
-import { AdminRepository } from '../repositories/admin.repository';
+import { AdminAssignmentsRepository } from '../repositories/admin/admin-assignments.repository';
+import { AdminProductsRepository } from '../repositories/admin/admin-products.repository';
 import { EvaluationsRepository } from '../repositories/evaluations.repository';
 import { ProductsRepository } from '../repositories/products.repository';
 import type { AccessTokenPayload, AuthenticatedPrincipal } from '../types/auth';
+import { AdminAssignmentsService } from './admin-assignments.service';
 import { AdminCatalogsService } from './admin-catalogs.service';
-import { AdminService } from './admin.service';
+import { AdminProductsService } from './admin-products.service';
 import { EvaluationsService } from './evaluations.service';
 import { ProductsService } from './products.service';
 import { RedisService } from './redis.service';
@@ -387,11 +389,11 @@ describe('Public Redis caching & mutation invalidation (#63)', () => {
   });
 
   describe('Cache invalidation on product, scoring, publication, reopen, and evaluation mutations', () => {
-    it('invalidates public-products on publish, reopen, approve, return, assignments, and evaluation reopen in AdminService', async () => {
+    it('invalidates public-products on publish, reopen, approve, return, assignments, and evaluation reopen in AdminProductsService & AdminAssignmentsService', async () => {
       const addProductJudgeAssignment = jest
         .fn()
         .mockResolvedValue({ id: 'prod-1' });
-      const repository = {
+      const productsRepository = {
         approveProduct: jest
           .fn()
           .mockResolvedValue({ id: 'prod-1', status: ProductStatus.APPROVED }),
@@ -407,61 +409,71 @@ describe('Public Redis caching & mutation invalidation (#63)', () => {
           status: ProductStatus.SCORING,
           publicationState: ProductPublicationState.UPDATING,
         }),
+      } as unknown as AdminProductsRepository;
+      const assignmentsRepository = {
         addProductJudgeAssignment,
         removeProductJudgeAssignment: jest
           .fn()
           .mockResolvedValue({ id: 'prod-1' }),
         reopenEvaluation: jest.fn().mockResolvedValue({ id: 'prod-1' }),
         replaceAssignments: jest.fn().mockResolvedValue([]),
-      } as unknown as AdminRepository;
+      } as unknown as AdminAssignmentsRepository;
       const { redis, mocks } = createMockRedis(true);
-      const service = new AdminService(repository, redis);
+      const productsService = new AdminProductsService(
+        productsRepository,
+        assignmentsRepository,
+        redis,
+      );
+      const assignmentsService = new AdminAssignmentsService(
+        assignmentsRepository,
+        redis,
+      );
 
-      await service.approveProduct(
+      await productsService.approveProduct(
         'prod-1',
         { reason: 'ok' },
         adminPrincipal,
         requestMeta,
       );
-      await service.returnProduct(
+      await productsService.returnProduct(
         'prod-1',
         { reason: 'thiếu hồ sơ' },
         adminPrincipal,
         requestMeta,
       );
-      await service.publishProductResults(
+      await productsService.publishProductResults(
         'prod-1',
         { reason: 'công bố' },
         adminPrincipal,
         requestMeta,
       );
-      await service.reopenProduct(
+      await productsService.reopenProduct(
         'prod-1',
         { reason: 'mở lại' },
         adminPrincipal,
         requestMeta,
       );
-      await service.addProductJudgeAssignment(
+      await productsService.addProductJudgeAssignment(
         'prod-1',
         { judgeId: 'judge-1', reason: 'bổ sung' },
         adminPrincipal,
         requestMeta,
       );
-      await service.removeProductJudgeAssignment(
+      await productsService.removeProductJudgeAssignment(
         'prod-1',
         'judge-1',
         { reason: 'gỡ' },
         adminPrincipal,
         requestMeta,
       );
-      await service.reopenEvaluation(
+      await productsService.reopenEvaluation(
         'prod-1',
         'eval-1',
         { reason: 'chấm lại' },
         adminPrincipal,
         requestMeta,
       );
-      await service.replaceAssignments(
+      await assignmentsService.replaceAssignments(
         { assignments: [], reason: 'sync' },
         adminPrincipal.sub,
         requestMeta,
@@ -478,7 +490,7 @@ describe('Public Redis caching & mutation invalidation (#63)', () => {
         requiresRestoreConfirmation: true,
         previousEvaluation: { id: 'eval-1' },
       });
-      await service.addProductJudgeAssignment(
+      await productsService.addProductJudgeAssignment(
         'prod-1',
         { judgeId: 'judge-1', reason: 'bổ sung' },
         adminPrincipal,
@@ -595,7 +607,7 @@ describe('Public Redis caching & mutation invalidation (#63)', () => {
         findPublicById: jest.fn(() => Promise.resolve({ ...dbState })),
       } as unknown as ProductsRepository;
 
-      const adminRepo = {
+      const adminProductsRepo = {
         publishProductResults: jest.fn(() => {
           dbState = {
             ...dbState,
@@ -615,10 +627,14 @@ describe('Public Redis caching & mutation invalidation (#63)', () => {
           };
           return Promise.resolve({ ...dbState });
         }),
-      } as unknown as AdminRepository;
+      } as unknown as AdminProductsRepository;
 
       const productsService = new ProductsService(productsRepo, inMemoryRedis);
-      const adminService = new AdminService(adminRepo, inMemoryRedis);
+      const adminProductsService = new AdminProductsService(
+        adminProductsRepo,
+        {} as AdminAssignmentsRepository,
+        inMemoryRedis,
+      );
 
       // 1. Prime cache before publication (scores hidden)
       const beforePublishList = await productsService.listPublic({
@@ -631,7 +647,7 @@ describe('Public Redis caching & mutation invalidation (#63)', () => {
       expect(store.size).toBe(2);
 
       // 2. Publish results -> cache invalidated immediately -> public reads see 91.5 / 5 stars
-      await adminService.publishProductResults(
+      await adminProductsService.publishProductResults(
         'prod-1',
         { reason: 'Công bố' },
         adminPrincipal,
@@ -648,7 +664,7 @@ describe('Public Redis caching & mutation invalidation (#63)', () => {
       expect(store.size).toBe(2);
 
       // 3. Reopen product -> cache invalidated immediately -> public reads reflect SCORING & cleared scores
-      await adminService.reopenProduct(
+      await adminProductsService.reopenProduct(
         'prod-1',
         { reason: 'Mở lại chấm bổ sung' },
         adminPrincipal,
@@ -661,7 +677,7 @@ describe('Public Redis caching & mutation invalidation (#63)', () => {
       expect(afterReopenDetail.starRating).toBeNull();
     });
 
-    it('injects RedisService into all four services via NestJS RedisModule DI', async () => {
+    it('injects RedisService into all five cache-invalidating services via NestJS RedisModule DI', async () => {
       const originalRedisUrl = process.env.REDIS_URL;
       delete process.env.REDIS_URL;
 
@@ -670,11 +686,13 @@ describe('Public Redis caching & mutation invalidation (#63)', () => {
         providers: [
           { provide: ProductsRepository, useValue: {} },
           { provide: AdminCatalogsRepository, useValue: {} },
-          { provide: AdminRepository, useValue: {} },
+          { provide: AdminProductsRepository, useValue: {} },
+          { provide: AdminAssignmentsRepository, useValue: {} },
           { provide: EvaluationsRepository, useValue: {} },
           ProductsService,
           AdminCatalogsService,
-          AdminService,
+          AdminProductsService,
+          AdminAssignmentsService,
           EvaluationsService,
         ],
       })
@@ -689,7 +707,8 @@ describe('Public Redis caching & mutation invalidation (#63)', () => {
         for (const ServiceClass of [
           ProductsService,
           AdminCatalogsService,
-          AdminService,
+          AdminProductsService,
+          AdminAssignmentsService,
           EvaluationsService,
         ]) {
           const instance = app.get<{ redis?: RedisService }>(ServiceClass);

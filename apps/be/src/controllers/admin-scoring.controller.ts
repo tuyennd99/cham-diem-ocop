@@ -7,7 +7,7 @@ import {
   AdminCriteriaSetsQueryDto,
   AdminEvaluationsQueryDto,
 } from '../dtos/admin-scoring.dto';
-import { AdminService } from '../services/admin.service';
+import { AdminScoringService } from '../services/admin-scoring.service';
 import { PrintDataService } from '../services/print-data.service';
 import type { AuthenticatedPrincipal } from '../types/auth';
 
@@ -18,7 +18,7 @@ import type { AuthenticatedPrincipal } from '../types/auth';
 @Controller('admin')
 export class AdminScoringController {
   constructor(
-    private readonly admin: AdminService,
+    private readonly scoring: AdminScoringService,
     private readonly printData: PrintDataService,
   ) {}
 
@@ -27,7 +27,7 @@ export class AdminScoringController {
     @Query() query: AdminCriteriaSetsQueryDto,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.listCriteriaSets(query, principal);
+    return this.scoring.listCriteriaSets(query, principal);
   }
 
   @Get('criteria-sets/:id')
@@ -35,7 +35,7 @@ export class AdminScoringController {
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.getCriteriaSet(id, principal);
+    return this.scoring.getCriteriaSet(id, principal);
   }
 
   @Get('criteria-sets/:id/print-data')
@@ -51,7 +51,7 @@ export class AdminScoringController {
     @Query() query: AdminEvaluationsQueryDto,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.listEvaluations(query, principal);
+    return this.scoring.listEvaluations(query, principal);
   }
 
   @Get('evaluations/:id/print-data')

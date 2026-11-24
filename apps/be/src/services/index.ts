@@ -1,7 +1,10 @@
-import { AdminRolesService } from './admin-roles.service';
-import { AdminUsersService } from './admin-users.service';
+import { AdminAnalyticsService } from './admin-analytics.service';
+import { AdminAssignmentsService } from './admin-assignments.service';
 import { AdminCatalogsService } from './admin-catalogs.service';
-import { AdminService } from './admin.service';
+import { AdminProductsService } from './admin-products.service';
+import { AdminRolesService } from './admin-roles.service';
+import { AdminScoringService } from './admin-scoring.service';
+import { AdminUsersService } from './admin-users.service';
 import { AuthService } from './auth.service';
 import { EvaluationsService } from './evaluations.service';
 import { HealthService } from './health.service';
@@ -14,10 +17,13 @@ import { RegistrationUnitsService } from './registration-units.service';
 export { RedisService } from './redis.service';
 
 export const appServices = [
-  AdminRolesService,
-  AdminUsersService,
+  AdminAnalyticsService,
+  AdminAssignmentsService,
   AdminCatalogsService,
-  AdminService,
+  AdminProductsService,
+  AdminRolesService,
+  AdminScoringService,
+  AdminUsersService,
   AuthService,
   EvaluationsService,
   HealthService,

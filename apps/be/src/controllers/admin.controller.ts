@@ -23,7 +23,8 @@ import {
   UpdateJudgeDto,
 } from '../dtos/admin.dto';
 import { AdminDashboardQueryDto } from '../dtos/admin-reports.dto';
-import { AdminService } from '../services/admin.service';
+import { AdminAnalyticsService } from '../services/admin-analytics.service';
+import { AdminAssignmentsService } from '../services/admin-assignments.service';
 import { AdminUsersService } from '../services/admin-users.service';
 import type { AccessTokenPayload, AuthenticatedPrincipal } from '../types/auth';
 import { requestMeta } from '../utils/request-meta';
@@ -34,7 +35,8 @@ import { requestMeta } from '../utils/request-meta';
 @Controller('admin')
 export class AdminController {
   constructor(
-    private readonly admin: AdminService,
+    private readonly analytics: AdminAnalyticsService,
+    private readonly assignmentsService: AdminAssignmentsService,
     private readonly adminUsers: AdminUsersService,
   ) {}
 
@@ -44,7 +46,7 @@ export class AdminController {
     @Query() query: AdminDashboardQueryDto,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.dashboard(
+    return this.analytics.dashboard(
       principal.staffPermissions.includes(
         STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
       ),
@@ -122,7 +124,7 @@ export class AdminController {
   @Get('assignments')
   @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   assignments() {
-    return this.admin.listAssignments();
+    return this.assignmentsService.listAssignments();
   }
 
   @Put('assignments')
@@ -132,7 +134,7 @@ export class AdminController {
     @CurrentUser() principal: AccessTokenPayload,
     @Req() request: Request,
   ) {
-    return this.admin.replaceAssignments(
+    return this.assignmentsService.replaceAssignments(
       body,
       principal.sub,
       requestMeta(request),

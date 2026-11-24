@@ -2,7 +2,8 @@ import { ConflictException } from '@nestjs/common';
 import { EvaluationStatus, ProductStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
-import { AdminRepository } from '../src/repositories/admin.repository';
+import { AdminAssignmentsRepository } from '../src/repositories/admin/admin-assignments.repository';
+import { AdminProductsRepository } from '../src/repositories/admin/admin-products.repository';
 import { EvaluationsRepository } from '../src/repositories/evaluations.repository';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { withTestApp } from './support/db-app';
@@ -203,8 +204,12 @@ describe('assignment persistence', () => {
   it('rejects changing a submitted judge scope on open work and leaves assignments intact', async () => {
     await withTestApp(async ({ app, prisma }) =>
       withFixture(prisma, async (fixture) => {
-        const admin = new AdminRepository(app.get(PrismaService));
-        const evaluations = new EvaluationsRepository(app.get(PrismaService));
+        const prismaService = app.get(PrismaService);
+        const admin = new AdminAssignmentsRepository(
+          prismaService,
+          new AdminProductsRepository(prismaService),
+        );
+        const evaluations = new EvaluationsRepository(prismaService);
         const [criterionA, criterionB] = fixture.criteria;
         await prisma.judgeAssignment.createMany({
           data: [
@@ -280,8 +285,12 @@ describe('assignment persistence', () => {
   it('recomputes open results after removing a pending judge and never changes completed results', async () => {
     await withTestApp(async ({ app, prisma }) =>
       withFixture(prisma, async (fixture) => {
-        const admin = new AdminRepository(app.get(PrismaService));
-        const evaluations = new EvaluationsRepository(app.get(PrismaService));
+        const prismaService = app.get(PrismaService);
+        const admin = new AdminAssignmentsRepository(
+          prismaService,
+          new AdminProductsRepository(prismaService),
+        );
+        const evaluations = new EvaluationsRepository(prismaService);
         await prisma.judgeAssignment.createMany({
           data: fixture.judgeIds.map((judgeId) => ({
             judgeId,
@@ -350,7 +359,11 @@ describe('assignment persistence', () => {
   it('keeps drafts for unchanged scopes, treats order and []/all as equivalent, and resets drafts on a real scope change', async () => {
     await withTestApp(async ({ app, prisma }) =>
       withFixture(prisma, async (fixture) => {
-        const admin = new AdminRepository(app.get(PrismaService));
+        const prismaService = app.get(PrismaService);
+        const admin = new AdminAssignmentsRepository(
+          prismaService,
+          new AdminProductsRepository(prismaService),
+        );
         const [criterionA, criterionB] = fixture.criteria;
         const both = [criterionA.id, criterionB.id];
         await admin.replaceAssignments(
@@ -481,8 +494,12 @@ describe('assignment persistence', () => {
   it('preserves draft scores and notes when replacing with an equivalent criterion set or reordered list (ASG-07)', async () => {
     await withTestApp(async ({ app, prisma }) =>
       withFixture(prisma, async (fixture) => {
-        const admin = new AdminRepository(app.get(PrismaService));
-        const evaluations = new EvaluationsRepository(app.get(PrismaService));
+        const prismaService = app.get(PrismaService);
+        const admin = new AdminAssignmentsRepository(
+          prismaService,
+          new AdminProductsRepository(prismaService),
+        );
+        const evaluations = new EvaluationsRepository(prismaService);
         const [criterionA, criterionB] = fixture.criteria;
 
         // 1. GK1 assigned criterionIds: [] (all), saves draft scores + note on criterion A
@@ -586,8 +603,12 @@ describe('assignment persistence', () => {
   it('allows partial coverage when no open products exist, keeps product in SCORING when uncovered criteria remain, and preserves other categories on replace (ASG-01, ASG-02)', async () => {
     await withTestApp(async ({ app, prisma }) =>
       withFixture(prisma, async (fixture) => {
-        const admin = new AdminRepository(app.get(PrismaService));
-        const evaluations = new EvaluationsRepository(app.get(PrismaService));
+        const prismaService = app.get(PrismaService);
+        const admin = new AdminAssignmentsRepository(
+          prismaService,
+          new AdminProductsRepository(prismaService),
+        );
+        const evaluations = new EvaluationsRepository(prismaService);
         const [criterionA] = fixture.criteria;
 
         // Move fixture product back to DRAFT so category has no open products (ASG-01 precondition)
@@ -664,7 +685,11 @@ describe('assignment persistence', () => {
   it('rolls back when replacement leaves an open category without criterion coverage', async () => {
     await withTestApp(async ({ app, prisma }) =>
       withFixture(prisma, async (fixture) => {
-        const admin = new AdminRepository(app.get(PrismaService));
+        const prismaService = app.get(PrismaService);
+        const admin = new AdminAssignmentsRepository(
+          prismaService,
+          new AdminProductsRepository(prismaService),
+        );
         const [criterionA] = fixture.criteria;
         await prisma.judgeAssignment.create({
           data: {
@@ -704,7 +729,11 @@ describe('assignment persistence', () => {
   it('revalidates active judge and criterion membership inside the locked transaction', async () => {
     await withTestApp(async ({ app, prisma }) =>
       withFixture(prisma, async (fixture) => {
-        const admin = new AdminRepository(app.get(PrismaService));
+        const prismaService = app.get(PrismaService);
+        const admin = new AdminAssignmentsRepository(
+          prismaService,
+          new AdminProductsRepository(prismaService),
+        );
         const judgeId = fixture.judgeIds[0];
         await prisma.user.update({
           where: { id: judgeId },
@@ -744,8 +773,12 @@ describe('assignment persistence', () => {
   it('serializes a scope replacement ahead of a concurrent submit', async () => {
     await withTestApp(async ({ app, prisma }) =>
       withFixture(prisma, async (fixture) => {
-        const admin = new AdminRepository(app.get(PrismaService));
-        const evaluations = new EvaluationsRepository(app.get(PrismaService));
+        const prismaService = app.get(PrismaService);
+        const admin = new AdminAssignmentsRepository(
+          prismaService,
+          new AdminProductsRepository(prismaService),
+        );
+        const evaluations = new EvaluationsRepository(prismaService);
         const [criterionA, criterionB] = fixture.criteria;
         await prisma.judgeAssignment.createMany({
           data: [

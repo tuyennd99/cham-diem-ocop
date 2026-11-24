@@ -1,7 +1,6 @@
 import { AdminRolesRepository } from './admin-roles.repository';
 import { AdminUsersRepository } from './admin-users.repository';
 import { AdminCatalogsRepository } from './admin-catalogs.repository';
-import { AdminRepository } from './admin.repository';
 import { AdminAnalyticsRepository } from './admin/admin-analytics.repository';
 import { AdminAssignmentsRepository } from './admin/admin-assignments.repository';
 import { AdminProductsRepository } from './admin/admin-products.repository';
@@ -19,7 +18,6 @@ export const appRepositories = [
   AdminAssignmentsRepository,
   AdminProductsRepository,
   AdminScoringRepository,
-  AdminRepository,
   AuthRepository,
   EvaluationsRepository,
   ProductsRepository,

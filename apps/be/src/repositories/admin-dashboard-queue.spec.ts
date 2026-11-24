@@ -1,5 +1,5 @@
 import { PrismaService } from '../prisma/prisma.service';
-import { AdminRepository } from './admin.repository';
+import { AdminAnalyticsRepository } from './admin/admin-analytics.repository';
 
 it('pages the whole dashboard queue and filters before paging', async () => {
   const products = Array.from({ length: 12 }, (_, index) => ({
@@ -42,7 +42,9 @@ it('pages the whole dashboard queue and filters before paging', async () => {
     judgeAssignment: { findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn().mockResolvedValue([]),
   };
-  const repository = new AdminRepository(prisma as unknown as PrismaService);
+  const repository = new AdminAnalyticsRepository(
+    prisma as unknown as PrismaService,
+  );
   const previousDatabaseUrl = process.env.DATABASE_URL;
   process.env.DATABASE_URL = 'postgresql://127.0.0.1/ocop_test?schema=public';
   try {

@@ -1,10 +1,7 @@
 import { AttachmentType, Prisma } from '@prisma/client';
+import type { RequestMeta } from '../../types/auth';
 
-export type AdminRequestMeta = {
-  ipAddress?: string;
-  userAgent?: string;
-  requestId?: string;
-};
+export type AdminRequestMeta = RequestMeta;
 
 export const adminProductSelect = {
   id: true,

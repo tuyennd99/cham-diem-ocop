@@ -1,10 +1,19 @@
+import { BadRequestException, Module } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
 import { EvaluationStatus, ProductStatus } from '@prisma/client';
-import { BadRequestException } from '@nestjs/common';
 import { AdminProductQueryDto } from '../dtos/admin-products.dto';
-import { AdminRepository } from '../repositories/admin.repository';
-import { AdminService } from './admin.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { AdminAnalyticsRepository } from '../repositories/admin/admin-analytics.repository';
+import { AdminAssignmentsRepository } from '../repositories/admin/admin-assignments.repository';
+import { AdminProductsRepository } from '../repositories/admin/admin-products.repository';
+import { AdminScoringRepository } from '../repositories/admin/admin-scoring.repository';
+import { AdminAnalyticsService } from './admin-analytics.service';
+import { AdminAssignmentsService } from './admin-assignments.service';
+import { AdminProductsService } from './admin-products.service';
+import { AdminScoringService } from './admin-scoring.service';
+import { PrintDataService } from './print-data.service';
 
-describe('AdminService dashboard', () => {
+describe('AdminAnalyticsService dashboard', () => {
   it('returns real status counts and judge/product work progress', async () => {
     const repository = {
       dashboardData: jest.fn().mockResolvedValue({
@@ -40,7 +49,9 @@ describe('AdminService dashboard', () => {
       }),
       reportingSnapshot: jest.fn().mockResolvedValue(null),
     };
-    const service = new AdminService(repository as unknown as AdminRepository);
+    const service = new AdminAnalyticsService(
+      repository as unknown as AdminAnalyticsRepository,
+    );
 
     await expect(service.dashboard()).resolves.toEqual({
       productsByStatus: {
@@ -79,14 +90,17 @@ describe('AdminService dashboard', () => {
   });
 });
 
-describe('AdminService product filters', () => {
+describe('AdminProductsService product filters', () => {
   it('passes the complete query through and returns filtered page metadata', async () => {
     const repository = {
       listProducts: jest
         .fn()
         .mockResolvedValue({ data: [{ id: 'p-1' }], total: 3 }),
     };
-    const service = new AdminService(repository as unknown as AdminRepository);
+    const service = new AdminProductsService(
+      repository as unknown as AdminProductsRepository,
+      {} as AdminAssignmentsRepository,
+    );
     const query = Object.assign(new AdminProductQueryDto(), {
       page: 2,
       limit: 1,
@@ -119,7 +133,10 @@ describe('AdminService product filters', () => {
     }),
   ])('rejects inconsistent or unsafe filter input', async (query) => {
     const repository = { listProducts: jest.fn() };
-    const service = new AdminService(repository as unknown as AdminRepository);
+    const service = new AdminProductsService(
+      repository as unknown as AdminProductsRepository,
+      {} as AdminAssignmentsRepository,
+    );
     await expect(service.listProducts(query)).rejects.toBeInstanceOf(
       BadRequestException,
     );
@@ -127,7 +144,7 @@ describe('AdminService product filters', () => {
   });
 });
 
-describe('AdminService server-side dashboard judge pagination & eligible judges', () => {
+describe('AdminAnalyticsService & AdminProductsService server-side dashboard judge pagination & eligible judges', () => {
   it('filters and paginates dashboard judges on the server when judgePage or judgeSearch is provided', async () => {
     const repository = {
       dashboardData: jest.fn().mockResolvedValue({
@@ -155,7 +172,9 @@ describe('AdminService server-side dashboard judge pagination & eligible judges'
       }),
       reportingSnapshot: jest.fn().mockResolvedValue(null),
     };
-    const service = new AdminService(repository as unknown as AdminRepository);
+    const service = new AdminAnalyticsService(
+      repository as unknown as AdminAnalyticsRepository,
+    );
 
     const page2 = await service.dashboard(true, { judgePage: 2 });
     expect(page2.judges).toEqual([
@@ -183,19 +202,74 @@ describe('AdminService server-side dashboard judge pagination & eligible judges'
     ]);
   });
 
-  it('delegates product eligible judges filtering to repository.listEligibleJudgesForProduct', async () => {
-    const repository = {
+  it('delegates product eligible judges filtering to assignments.listEligibleJudgesForProduct', async () => {
+    const assignments = {
       listEligibleJudgesForProduct: jest
         .fn()
         .mockResolvedValue([{ id: 'judge-eligible-1' }]),
     };
-    const service = new AdminService(repository as unknown as AdminRepository);
+    const service = new AdminProductsService(
+      {} as AdminProductsRepository,
+      assignments as unknown as AdminAssignmentsRepository,
+    );
 
     await expect(
       service.listEligibleJudgesForProduct('prod-123'),
     ).resolves.toEqual([{ id: 'judge-eligible-1' }]);
-    expect(repository.listEligibleJudgesForProduct).toHaveBeenCalledWith(
+    expect(assignments.listEligibleJudgesForProduct).toHaveBeenCalledWith(
       'prod-123',
     );
+  });
+});
+
+describe('Admin DI singleton sub-repositories (#92)', () => {
+  it('shares a single DI instance per admin sub-repository across all admin domain services and PrintDataService', async () => {
+    @Module({
+      providers: [
+        { provide: PrismaService, useValue: {} },
+        AdminProductsRepository,
+        AdminAssignmentsRepository,
+        AdminScoringRepository,
+        AdminAnalyticsRepository,
+        AdminProductsService,
+        AdminAssignmentsService,
+        AdminScoringService,
+        AdminAnalyticsService,
+        PrintDataService,
+      ],
+    })
+    class AdminDiTestModule {}
+
+    const app = await NestFactory.createApplicationContext(AdminDiTestModule, {
+      logger: false,
+    });
+    try {
+      const productsRepo = app.get(AdminProductsRepository);
+      const assignmentsRepo = app.get(AdminAssignmentsRepository);
+      const scoringRepo = app.get(AdminScoringRepository);
+      const analyticsRepo = app.get(AdminAnalyticsRepository);
+
+      const productsService = app.get<{
+        products: unknown;
+        assignments: unknown;
+      }>(AdminProductsService);
+      const assignmentsService = app.get<{ assignments: unknown }>(
+        AdminAssignmentsService,
+      );
+      const scoringService = app.get<{ scoring: unknown }>(AdminScoringService);
+      const analyticsService = app.get<{ analytics: unknown }>(
+        AdminAnalyticsService,
+      );
+      const printDataService = app.get<{ scoring: unknown }>(PrintDataService);
+
+      expect(productsService.products).toBe(productsRepo);
+      expect(productsService.assignments).toBe(assignmentsRepo);
+      expect(assignmentsService.assignments).toBe(assignmentsRepo);
+      expect(scoringService.scoring).toBe(scoringRepo);
+      expect(analyticsService.analytics).toBe(analyticsRepo);
+      expect(printDataService.scoring).toBe(scoringRepo);
+    } finally {
+      await app.close();
+    }
   });
 });

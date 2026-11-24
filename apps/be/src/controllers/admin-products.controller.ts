@@ -33,7 +33,7 @@ import {
   ReopenProductDto,
   ReturnProductDto,
 } from '../dtos/admin-products.dto';
-import { AdminService } from '../services/admin.service';
+import { AdminProductsService } from '../services/admin-products.service';
 import { PrintDataService } from '../services/print-data.service';
 import { ProductsService } from '../services/products.service';
 import { CleanupRejectedUploadInterceptor } from '../interceptors/cleanup-rejected-upload.interceptor';
@@ -48,7 +48,7 @@ import { requestMeta } from '../utils/request-meta';
 @Controller('admin/products')
 export class AdminProductsController {
   constructor(
-    private readonly admin: AdminService,
+    private readonly adminProducts: AdminProductsService,
     private readonly products: ProductsService,
     private readonly printData: PrintDataService,
   ) {}
@@ -59,7 +59,7 @@ export class AdminProductsController {
     @Query() query: AdminProductQueryDto,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.listProducts(
+    return this.adminProducts.listProducts(
       query,
       principal.staffPermissions.includes(
         STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
@@ -73,7 +73,7 @@ export class AdminProductsController {
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.productDetail(
+    return this.adminProducts.productDetail(
       id,
       principal.staffPermissions.includes(
         STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
@@ -87,7 +87,7 @@ export class AdminProductsController {
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.productResults(
+    return this.adminProducts.productResults(
       id,
       principal.staffPermissions.includes(
         STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
@@ -119,7 +119,7 @@ export class AdminProductsController {
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.productAttachments(
+    return this.adminProducts.productAttachments(
       id,
       principal.staffPermissions.includes(
         STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
@@ -148,7 +148,12 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Req() request: Request,
   ) {
-    return this.admin.approveProduct(id, body, principal, requestMeta(request));
+    return this.adminProducts.approveProduct(
+      id,
+      body,
+      principal,
+      requestMeta(request),
+    );
   }
 
   @Post(':id/return')
@@ -160,7 +165,12 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Req() request: Request,
   ) {
-    return this.admin.returnProduct(id, body, principal, requestMeta(request));
+    return this.adminProducts.returnProduct(
+      id,
+      body,
+      principal,
+      requestMeta(request),
+    );
   }
 
   @Post(':id/publish-results')
@@ -172,7 +182,7 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Req() request: Request,
   ) {
-    return this.admin.publishProductResults(
+    return this.adminProducts.publishProductResults(
       id,
       body,
       principal,
@@ -189,13 +199,18 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Req() request: Request,
   ) {
-    return this.admin.reopenProduct(id, body, principal, requestMeta(request));
+    return this.adminProducts.reopenProduct(
+      id,
+      body,
+      principal,
+      requestMeta(request),
+    );
   }
 
   @Get(':id/eligible-judges')
   @Permissions(STAFF_PERMISSION.JUDGE_ASSIGN)
   eligibleJudges(@Param('id') id: string) {
-    return this.admin.listEligibleJudgesForProduct(id);
+    return this.adminProducts.listEligibleJudgesForProduct(id);
   }
 
   @Post(':id/assignments')
@@ -207,7 +222,7 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Req() request: Request,
   ) {
-    return this.admin.addProductJudgeAssignment(
+    return this.adminProducts.addProductJudgeAssignment(
       id,
       body,
       principal,
@@ -225,7 +240,7 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Req() request: Request,
   ) {
-    return this.admin.removeProductJudgeAssignment(
+    return this.adminProducts.removeProductJudgeAssignment(
       id,
       judgeId,
       body,
@@ -244,7 +259,7 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Req() request: Request,
   ) {
-    return this.admin.reopenEvaluation(
+    return this.adminProducts.reopenEvaluation(
       id,
       evaluationId,
       body,

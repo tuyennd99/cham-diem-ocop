@@ -16,19 +16,21 @@ import { computePaginationSkip } from './common.dto';
 import { EvaluationScoreDto } from './evaluations.dto';
 import { AdminController } from '../controllers/admin.controller';
 import { MyProductsController } from '../controllers/my-products.controller';
-import { AdminService } from '../services/admin.service';
+import { AdminAnalyticsService } from '../services/admin-analytics.service';
+import { AdminAssignmentsService } from '../services/admin-assignments.service';
 import { AdminUsersService } from '../services/admin-users.service';
 import { PrintDataService } from '../services/print-data.service';
 import { ProductsService } from '../services/products.service';
 
-const adminService = { replaceAssignments: jest.fn() };
+const adminAssignmentsService = { replaceAssignments: jest.fn() };
 const adminUsersService = { updateJudge: jest.fn() };
 const productsService = { update: jest.fn() };
 
 @Module({
   controllers: [AdminController, MyProductsController],
   providers: [
-    { provide: AdminService, useValue: adminService },
+    { provide: AdminAnalyticsService, useValue: {} },
+    { provide: AdminAssignmentsService, useValue: adminAssignmentsService },
     { provide: AdminUsersService, useValue: adminUsersService },
     { provide: PrintDataService, useValue: {} },
     { provide: ProductsService, useValue: productsService },
@@ -159,7 +161,7 @@ describe('update DTO validation', () => {
         [
           '/api/admin/assignments',
           { assignments: [], reason: null },
-          adminService.replaceAssignments,
+          adminAssignmentsService.replaceAssignments,
         ],
       ] as const) {
         jest.clearAllMocks();

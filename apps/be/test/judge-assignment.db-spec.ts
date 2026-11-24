@@ -9,7 +9,8 @@ import {
 import { STAFF_PERMISSION } from '@ocop/shared';
 import { randomUUID } from 'node:crypto';
 import { JWT_AUDIENCE, JWT_ISSUER } from '../src/constants/auth';
-import { AdminRepository } from '../src/repositories/admin.repository';
+import { AdminAssignmentsRepository } from '../src/repositories/admin/admin-assignments.repository';
+import { AdminProductsRepository } from '../src/repositories/admin/admin-products.repository';
 import { AdminUsersRepository } from '../src/repositories/admin-users.repository';
 import { EvaluationsRepository } from '../src/repositories/evaluations.repository';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -461,7 +462,7 @@ describe('judge-assignment module policy & regressions (#82)', () => {
     await withTestApp(async ({ app, prisma, baseUrl }) => {
       const f = await adminFixture(app, prisma, baseUrl);
       const suffix = randomUUID();
-      const adminRepo = app.get(AdminRepository);
+      const adminProductsRepo = app.get(AdminProductsRepository);
       const adminUsersRepo = app.get(AdminUsersRepository);
       const evaluationsRepo = app.get(EvaluationsRepository);
 
@@ -565,7 +566,7 @@ describe('judge-assignment module policy & regressions (#82)', () => {
           f.manager.id,
           {},
         ),
-        adminRepo.approveProduct(
+        adminProductsRepo.approveProduct(
           product.id,
           'Concurrent approve',
           f.viewer.id,
@@ -1242,7 +1243,7 @@ describe('judge-assignment module policy & regressions (#82)', () => {
     await withTestApp(async ({ app, prisma, baseUrl }) => {
       const f = await adminFixture(app, prisma, baseUrl);
       const suffix = randomUUID();
-      const adminRepo = app.get(AdminRepository);
+      const adminAssignmentsRepo = app.get(AdminAssignmentsRepository);
       const adminUsersRepo = app.get(AdminUsersRepository);
 
       const agency = await prisma.managingAgency.create({
@@ -1291,7 +1292,7 @@ describe('judge-assignment module policy & regressions (#82)', () => {
       });
 
       const outcomes = await Promise.allSettled([
-        adminRepo.addProductJudgeAssignment(
+        adminAssignmentsRepo.addProductJudgeAssignment(
           product.id,
           { judgeId: judge.id, reason: 'Manual add concurrent with revoke' },
           f.viewer.id,
