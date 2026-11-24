@@ -7,8 +7,21 @@ it('pages the whole dashboard queue and filters before paging', async () => {
     name: `Hồ sơ ${index + 1}`,
     category: { name: 'Thực phẩm' },
   }));
-  type MockWhere = { OR?: Array<{ name?: { contains?: string } }> };
+  type MockWhere = {
+    id?: { in?: string[] };
+    OR?: Array<{ name?: { contains?: string } }>;
+  };
   const matching = (where?: MockWhere) => {
+    if (where?.id?.in) {
+      return products
+        .filter((item) => where.id!.in!.includes(item.id))
+        .map((item) => ({
+          ...item,
+          categoryId: 'cat-1',
+          _count: { judgeAssignments: 0 },
+          judgeAssignments: [],
+        }));
+    }
     const term = where?.OR?.[0]?.name?.contains?.toLowerCase() ?? '';
     return products.filter((item) => item.name.toLowerCase().includes(term));
   };
@@ -26,6 +39,7 @@ it('pages the whole dashboard queue and filters before paging', async () => {
         Promise.resolve(matching(where).length),
       ),
     },
+    judgeAssignment: { findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn().mockResolvedValue([]),
   };
   const repository = new AdminRepository(prisma as unknown as PrismaService);

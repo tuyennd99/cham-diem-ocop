@@ -2,8 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { EvaluationStatus, Prisma, ProductStatus } from '@prisma/client';
 import type { AdminReportFilterQuery } from '@ocop/shared';
 import { PrismaService } from '../../prisma/prisma.service';
-import { ACTIVE_JUDGE_WHERE, activeJudgeUserSql } from '../../prisma/selects';
-import { databaseObject } from '../../prisma/sql';
+import {
+  loadCoveredCategoryIds,
+  queryJudgeProgress,
+  resolveProductRosters,
+} from '../../utils/judge-assignment';
 import { extractSafeApplicationForm } from '../../utils/registration-snapshot';
 import {
   formatVnBoundaryIso,
@@ -38,52 +41,14 @@ export class AdminAnalyticsRepository {
           }
         : {}),
     };
-    const [productStatuses, judgeProgress, nextProducts, nextProductsCount] =
+    const [productStatuses, judgeProgress, rawNextProducts, nextProductsCount] =
       await Promise.all([
         this.prisma.product.groupBy({
           by: ['status'],
           where: canManage ? {} : { status: { not: ProductStatus.DRAFT } },
           _count: { _all: true },
         }),
-        this.prisma.$queryRaw<
-          Array<{
-            judgeId: string;
-            fullName: string;
-            assigned: number;
-            submitted: number;
-          }>
-        >(Prisma.sql`
-        WITH active_judges AS (
-          SELECT u."id", u."fullName"
-          FROM ${databaseObject('users')} u
-          WHERE ${activeJudgeUserSql('u')}
-        ),
-        assigned_products AS (
-          SELECT pja."judgeId", p."id" AS "productId"
-          FROM ${databaseObject('product_judge_assignments')} pja
-          JOIN ${databaseObject('products')} p ON p."id" = pja."productId"
-          WHERE pja."isActive" = true
-            AND p."status" IN (${ProductStatus.APPROVED}::${databaseObject('ProductStatus')}, ${ProductStatus.SCORING}::${databaseObject('ProductStatus')})
-          UNION
-          SELECT ja."judgeId", p."id" AS "productId"
-          FROM ${databaseObject('judge_assignments')} ja
-          JOIN ${databaseObject('products')} p ON p."categoryId" = ja."categoryId"
-          WHERE p."status" IN (${ProductStatus.SUBMITTED}::${databaseObject('ProductStatus')}, ${ProductStatus.APPROVED}::${databaseObject('ProductStatus')}, ${ProductStatus.SCORING}::${databaseObject('ProductStatus')})
-            AND NOT EXISTS (
-              SELECT 1
-              FROM ${databaseObject('product_judge_assignments')} pja2
-              WHERE pja2."productId" = p."id"
-            )
-        )
-        SELECT j."id" AS "judgeId", j."fullName",
-          COUNT(ap."productId")::int AS "assigned",
-          COUNT(ap."productId") FILTER (WHERE e."status" = ${EvaluationStatus.SUBMITTED}::${databaseObject('EvaluationStatus')})::int AS "submitted"
-        FROM active_judges j
-        LEFT JOIN assigned_products ap ON ap."judgeId" = j."id"
-        LEFT JOIN ${databaseObject('evaluations')} e ON e."judgeId" = j."id" AND e."productId" = ap."productId"
-        GROUP BY j."id", j."fullName"
-        ORDER BY j."fullName" ASC, j."id" ASC
-      `),
+        queryJudgeProgress(this.prisma),
         this.prisma.product.findMany({
           where: queueWhere,
           select: {
@@ -96,21 +61,12 @@ export class AdminAnalyticsRepository {
               select: {
                 id: true,
                 name: true,
-                assignments: {
-                  where: {
-                    judge: {
-                      is: ACTIVE_JUDGE_WHERE,
-                    },
-                  },
-                  select: { judgeId: true },
-                },
               },
             },
-            judgeAssignments: {
-              where: { isActive: true },
-              select: { judgeId: true },
+            evaluations: {
+              where: { status: EvaluationStatus.SUBMITTED },
+              select: { judgeId: true, status: true },
             },
-            evaluations: { select: { judgeId: true, status: true } },
           },
           orderBy: [
             { submittedAt: { sort: 'asc', nulls: 'last' } },
@@ -121,6 +77,15 @@ export class AdminAnalyticsRepository {
         }),
         this.prisma.product.count({ where: queueWhere }),
       ]);
+    const rosters = await resolveProductRosters(
+      this.prisma,
+      rawNextProducts.map((product) => product.id),
+      'active-judges',
+    );
+    const nextProducts = rawNextProducts.map((product) => ({
+      ...product,
+      roster: rosters.get(product.id),
+    }));
     return { productStatuses, judgeProgress, nextProducts, nextProductsCount };
   }
 
@@ -197,32 +162,6 @@ export class AdminAnalyticsRepository {
     return { AND: productConditions };
   }
 
-  private isCategoryCoveredNow(cat: {
-    criteriaSet: { criteria: Array<{ id: string }> } | null;
-    agencyLinks: Array<{
-      agency: { organizationUnits: Array<{ users: Array<{ id: string }> }> };
-    }>;
-    assignments: Array<{ criterionIds: string[] }>;
-  }): boolean {
-    const allCriterionIds = cat.criteriaSet?.criteria.map((c) => c.id) ?? [];
-    if (!allCriterionIds.length) return false;
-    if (
-      cat.agencyLinks.length > 0 &&
-      cat.agencyLinks.every((link) =>
-        link.agency.organizationUnits.some((u) => u.users.length > 0),
-      )
-    ) {
-      return true;
-    }
-    if (!cat.assignments.length) return false;
-    const covered = new Set(
-      cat.assignments.flatMap((a) =>
-        a.criterionIds.length ? a.criterionIds : allCriterionIds,
-      ),
-    );
-    return allCriterionIds.every((id) => covered.has(id));
-  }
-
   async reportingSnapshot(filters?: AdminReportFilterQuery) {
     return this.prisma.$transaction(
       async (tx) => {
@@ -282,37 +221,6 @@ export class AdminAnalyticsRepository {
           select: {
             id: true,
             name: true,
-            criteriaSet: {
-              select: {
-                criteria: { select: { id: true } },
-              },
-            },
-            agencyLinks: {
-              select: {
-                agency: {
-                  select: {
-                    id: true,
-                    organizationUnits: {
-                      where: { isActive: true },
-                      select: {
-                        users: {
-                          where: ACTIVE_JUDGE_WHERE,
-                          select: { id: true },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-            assignments: {
-              where: {
-                judge: {
-                  is: ACTIVE_JUDGE_WHERE,
-                },
-              },
-              select: { judgeId: true, criterionIds: true },
-            },
           },
           orderBy: [{ order: 'asc' }, { id: 'asc' }],
         });
@@ -325,13 +233,7 @@ export class AdminAnalyticsRepository {
           },
           orderBy: [{ provinceName: 'asc' }, { name: 'asc' }, { id: 'asc' }],
         });
-
-        const coveredCategoryIdsAtNow = new Set<string>();
-        for (const cat of categories) {
-          if (this.isCategoryCoveredNow(cat)) {
-            coveredCategoryIdsAtNow.add(cat.id);
-          }
-        }
+        const coveredCategoryIdsAtNow = await loadCoveredCategoryIds(tx);
 
         const products: ReportingProductRecord[] = rawProducts.map((p) => {
           const safeForm = extractSafeApplicationForm(p.formData);
@@ -365,14 +267,7 @@ export class AdminAnalyticsRepository {
         return {
           generatedAt,
           products,
-          categories: categories.map(
-            ({
-              criteriaSet: _cs,
-              assignments: _as,
-              agencyLinks: _al,
-              ...cat
-            }) => cat,
-          ),
+          categories,
           localities,
           coveredCategoryIdsAtNow,
           historyAvailableFrom: earliestEvent?.createdAt ?? null,

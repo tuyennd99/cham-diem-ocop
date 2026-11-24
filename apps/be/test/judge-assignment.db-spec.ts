@@ -13,7 +13,12 @@ import { AdminRepository } from '../src/repositories/admin.repository';
 import { EvaluationsRepository } from '../src/repositories/evaluations.repository';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { databaseObject } from '../src/prisma/sql';
-import { judgeQueueFilter } from '../src/utils/judge-assignment';
+import {
+  judgeQueueFilter,
+  loadCoveredCategoryIds,
+  queryJudgeProgress,
+  resolveProductRosters,
+} from '../src/utils/judge-assignment';
 import { adminFixture, draftPayload } from './support/admin-fixture';
 import { apiRequest, withTestApp } from './support/db-app';
 
@@ -976,6 +981,357 @@ describe('judge-assignment module policy & regressions (#82)', () => {
       await expect(
         evaluationsRepo.findAttachment(judge2.id, legacyCompleted.id, legacyAtt.id),
       ).resolves.toBeNull();
+    });
+  });
+
+  it('aligns queryJudgeProgress with needsAttention, prevents fallback when all per-product judges are removed, and ignores inactive agencies in loadCoveredCategoryIds (Bug #5, #6, #7)', async () => {
+    await withTestApp(async ({ app, prisma, baseUrl }) => {
+      const f = await adminFixture(app, prisma, baseUrl);
+      const suffix = randomUUID();
+
+      const agencyCovered = await prisma.managingAgency.create({
+        data: {
+          code: `COV-ACT-${suffix.slice(0, 6)}`,
+          name: `Covered Active ${suffix}`,
+          isActive: true,
+        },
+      });
+      const agencyDisabled = await prisma.managingAgency.create({
+        data: {
+          code: `COV-OFF-${suffix.slice(0, 6)}`,
+          name: `Disabled Agency ${suffix}`,
+          isActive: false,
+        },
+      });
+      const unitCovered = await prisma.organizationUnit.create({
+        data: {
+          code: `COV-U-${suffix.slice(0, 6)}`,
+          name: 'Covered Unit',
+          isActive: true,
+          managingAgencyId: agencyCovered.id,
+        },
+      });
+
+      const judgeActive = await prisma.user.create({
+        data: {
+          email: `dash-act-${suffix}@example.invalid`,
+          fullName: 'Dashboard Active Judge',
+          kind: UserKind.STAFF,
+          verified: true,
+          isActive: true,
+          organizationUnitId: unitCovered.id,
+          userRoles: { create: [{ roleId: 'role-judge' }] },
+        },
+      });
+      const judgeDisabled = await prisma.user.create({
+        data: {
+          email: `dash-dis-${suffix}@example.invalid`,
+          fullName: 'Dashboard Disabled Judge',
+          kind: UserKind.STAFF,
+          verified: true,
+          isActive: true,
+          organizationUnitId: unitCovered.id,
+          userRoles: { create: [{ roleId: 'role-judge' }] },
+        },
+      });
+
+      const catCoveredWithDisabledAgency = await prisma.productCategory.create({
+        data: {
+          name: `Dash Cat Covered ${suffix}`,
+          isActive: true,
+          agencyLinks: {
+            create: [
+              { agencyId: agencyCovered.id },
+              { agencyId: agencyDisabled.id },
+            ],
+          },
+          criteriaSet: {
+            create: {
+              name: `Dash Set ${suffix}`,
+              isActive: true,
+              criteria: {
+                create: {
+                  code: 'A',
+                  name: 'Criterion A',
+                  maxScore: 100,
+                  sectionCode: 'A',
+                  sectionName: 'A',
+                  order: 1,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      const catLegacy = await prisma.productCategory.create({
+        data: {
+          name: `Dash Cat Legacy ${suffix}`,
+          isActive: true,
+        },
+      });
+
+      await prisma.judgeAssignment.createMany({
+        data: [
+          { judgeId: judgeActive.id, categoryId: catLegacy.id },
+          { judgeId: judgeDisabled.id, categoryId: catLegacy.id },
+        ],
+      });
+
+      const prodPer = await prisma.product.create({
+        data: {
+          registrantId: f.owner.id,
+          categoryId: catCoveredWithDisabledAgency.id,
+          localityId: f.locality.id,
+          name: `Dash PerProd ${suffix}`,
+          status: ProductStatus.SCORING,
+          submittedAt: new Date(),
+          formData: {},
+        },
+      });
+      await prisma.productJudgeAssignment.createMany({
+        data: [
+          { productId: prodPer.id, judgeId: judgeActive.id, isActive: true },
+          { productId: prodPer.id, judgeId: judgeDisabled.id, isActive: true },
+        ],
+      });
+      await prisma.evaluation.create({
+        data: {
+          judgeId: judgeActive.id,
+          productId: prodPer.id,
+          status: EvaluationStatus.SUBMITTED,
+          total: 90,
+          submittedAt: new Date(),
+        },
+      });
+
+      // Product in catLegacy that moved to per-product and had ALL judges removed (isActive = false)
+      const prodAllRemoved = await prisma.product.create({
+        data: {
+          registrantId: f.owner.id,
+          categoryId: catLegacy.id,
+          localityId: f.locality.id,
+          name: `Dash All Removed ${suffix}`,
+          status: ProductStatus.APPROVED,
+          submittedAt: new Date(),
+          formData: {},
+        },
+      });
+      await prisma.productJudgeAssignment.create({
+        data: {
+          productId: prodAllRemoved.id,
+          judgeId: judgeActive.id,
+          isActive: false,
+        },
+      });
+
+      // Pure legacy product in catLegacy
+      const prodLegacy = await prisma.product.create({
+        data: {
+          registrantId: f.owner.id,
+          categoryId: catLegacy.id,
+          localityId: f.locality.id,
+          name: `Dash Legacy ${suffix}`,
+          status: ProductStatus.SUBMITTED,
+          submittedAt: new Date(),
+          formData: {},
+        },
+      });
+
+      // Deactivate judgeDisabled after assignment (Bug #5)
+      await prisma.user.update({
+        where: { id: judgeDisabled.id },
+        data: { isActive: false },
+      });
+
+      const dashRes = await f.call('viewer', '/admin/dashboard?queuePage=1');
+      expect(dashRes.status).toBe(200);
+      const { judges, needsAttention } = dashRes.body.data as {
+        judges: Array<{
+          judgeId: string;
+          assigned: number;
+          submitted: number;
+          pending: number;
+        }>;
+        needsAttention: Array<{
+          id: string;
+          assignedJudgeCount: number;
+          submittedEvaluationCount: number;
+          pendingEvaluationCount: number;
+          missingCriteriaCount: number;
+        }>;
+      };
+
+      // Bug #5: judgeDisabled is excluded from both judges and needsAttention
+      expect(judges.find((j) => j.judgeId === judgeDisabled.id)).toBeUndefined();
+      expect(judges.find((j) => j.judgeId === judgeActive.id)).toMatchObject({
+        assigned: 2,
+        submitted: 1,
+        pending: 1,
+      });
+
+      const itemPer = needsAttention.find((p) => p.id === prodPer.id)!;
+      expect(itemPer).toMatchObject({
+        assignedJudgeCount: 1,
+        submittedEvaluationCount: 1,
+        pendingEvaluationCount: 0,
+        // Bug #6: disabled agency ignored, active agency covered -> missingCriteriaCount = 0
+        missingCriteriaCount: 0,
+      });
+
+      // Bug #7: all-removed per-product does NOT fall back to legacy JudgeAssignment
+      const itemRemoved = needsAttention.find((p) => p.id === prodAllRemoved.id)!;
+      expect(itemRemoved).toMatchObject({
+        assignedJudgeCount: 0,
+        submittedEvaluationCount: 0,
+        pendingEvaluationCount: 0,
+      });
+
+      const itemLegacy = needsAttention.find((p) => p.id === prodLegacy.id)!;
+      expect(itemLegacy).toMatchObject({
+        assignedJudgeCount: 1,
+        submittedEvaluationCount: 0,
+        pendingEvaluationCount: 1,
+      });
+
+      // Cross-check total assigned from queryJudgeProgress === resolveProductRosters(..., 'active-judges')
+      const progressRows = await queryJudgeProgress(prisma);
+      const openProducts = await prisma.product.findMany({
+        where: {
+          status: {
+            in: [
+              ProductStatus.SUBMITTED,
+              ProductStatus.APPROVED,
+              ProductStatus.SCORING,
+            ],
+          },
+        },
+        select: { id: true, status: true },
+      });
+      const rosters = await resolveProductRosters(
+        prisma,
+        openProducts.map((p) => p.id),
+        'active-judges',
+      );
+      const totalAssignedFromProgress = progressRows.reduce(
+        (sum, row) => sum + row.assigned,
+        0,
+      );
+      const totalAssignedFromRosters = openProducts.reduce((sum, p) => {
+        const roster = rosters.get(p.id);
+        if (!roster) return sum;
+        if (
+          roster.mode === 'per-product' &&
+          p.status === ProductStatus.SUBMITTED
+        ) {
+          return sum;
+        }
+        return sum + roster.activeJudgeIds.length;
+      }, 0);
+      expect(totalAssignedFromProgress).toBe(totalAssignedFromRosters);
+
+      // Bug #6 direct check on loadCoveredCategoryIds
+      const coveredSet = await loadCoveredCategoryIds(prisma);
+      expect(coveredSet.has(catCoveredWithDisabledAgency.id)).toBe(true);
+    });
+  });
+
+  it('prevents assigning a concurrently revoked non-legacy judge without deadlock', async () => {
+    await withTestApp(async ({ app, prisma, baseUrl }) => {
+      const f = await adminFixture(app, prisma, baseUrl);
+      const suffix = randomUUID();
+      const adminRepo = app.get(AdminRepository);
+
+      const agency = await prisma.managingAgency.create({
+        data: {
+          code: `NL-CONC-${suffix.slice(0, 6)}`,
+          name: `Non-Legacy Conc Agency ${suffix}`,
+          isActive: true,
+        },
+      });
+      const unit = await prisma.organizationUnit.create({
+        data: {
+          code: `NL-U-${suffix.slice(0, 6)}`,
+          name: 'Non-Legacy Conc Unit',
+          isActive: true,
+          managingAgencyId: agency.id,
+        },
+      });
+      const judge = await prisma.user.create({
+        data: {
+          email: `nl-conc-${suffix}@example.invalid`,
+          fullName: 'Non-Legacy Judge',
+          kind: UserKind.STAFF,
+          verified: true,
+          isActive: true,
+          organizationUnitId: unit.id,
+          userRoles: { create: [{ roleId: 'role-judge' }] },
+        },
+      });
+      const category = await prisma.productCategory.create({
+        data: {
+          name: `NL Conc Cat ${suffix}`,
+          isActive: true,
+          agencyLinks: { create: [{ agencyId: agency.id }] },
+        },
+      });
+      const product = await prisma.product.create({
+        data: {
+          registrantId: f.owner.id,
+          categoryId: category.id,
+          localityId: f.locality.id,
+          name: `NL Conc Product ${suffix}`,
+          status: ProductStatus.APPROVED,
+          submittedAt: new Date(),
+          formData: {},
+        },
+      });
+
+      const outcomes = await Promise.allSettled([
+        adminRepo.addProductJudgeAssignment(
+          product.id,
+          { judgeId: judge.id, reason: 'Manual add concurrent with revoke' },
+          f.viewer.id,
+          {},
+          false,
+        ),
+        adminRepo.updateStaffAccess(
+          judge.id,
+          {
+            roleIds: ['role-viewer'],
+            organizationUnitId: unit.id,
+            isActive: true,
+            reason: 'Concurrent revoke without legacy JudgeAssignment',
+          },
+          f.manager.id,
+          {},
+        ),
+      ]);
+
+      for (const outcome of outcomes) {
+        if (outcome.status === 'rejected') {
+          const msg =
+            outcome.reason instanceof Error
+              ? outcome.reason.message
+              : String(outcome.reason);
+          expect(msg).not.toMatch(/deadlock/i);
+        }
+      }
+
+      const [updatedJudge, activeAssignments] = await Promise.all([
+        prisma.user.findUniqueOrThrow({
+          where: { id: judge.id },
+          include: { userRoles: { include: { role: true } } },
+        }),
+        prisma.productJudgeAssignment.count({
+          where: { productId: product.id, judgeId: judge.id, isActive: true },
+        }),
+      ]);
+      const stillHasScore = updatedJudge.userRoles.some((ur) =>
+        ur.role.permissions.includes(STAFF_PERMISSION.PRODUCT_SCORE),
+      );
+      // Invariant: never end up with an active assignment for a judge stripped of PRODUCT_SCORE
+      expect(activeAssignments > 0 && !stillHasScore).toBe(false);
     });
   });
 });

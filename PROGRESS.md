@@ -1,5 +1,20 @@
 # Progress
 
+## 2026-11-24 — Đóng gói module Phân công và Quyền chấm của Giám khảo (#81: #82, #83, #84)
+
+Đặc tả: [2026-11-24-judge-assignment-policy-spec.md](docs/superpowers/specs/2026-11-24-judge-assignment-policy-spec.md). Không phát sinh migration cơ sở dữ liệu.
+
+- **Ticket `#82`** (commit `6173172`): Xây dựng deep module `apps/be/src/utils/judge-assignment.ts` theo interface Hybrid C+B (nhóm thuần `in-process` và nhóm thao tác DB `local-substitutable`), bổ sung unit test `in-process` tại `apps/be/src/utils/judge-assignment.spec.ts`, thay thế 3 điểm kiểm tra hồ sơ mở (`staff-access.ts`, `admin-roles.repository.ts`, `admin-users.repository.ts`) bằng `assertNoOpenScoringWork` (vá Lỗi #1, #2 và giữ thứ tự khóa `product_categories ORDER BY id` trước `users ORDER BY id`), thay thế 4 điểm phân giải Cơ quan chủ trì quản lý và chọn Giám khảo (`findAdminProduct`, `approveProduct`, `listEligibleJudgesForProduct`, `addProductJudgeAssignment`, vá Lỗi #3), xóa export `parseSnapshotAgencies` khỏi `admin-shared.ts`, và thêm `apps/be/test/judge-assignment.db-spec.ts`.
+- **Ticket `#83`** (commit `4520272`): Thay thế 4 bản sao phân công kép ở `evaluations.repository.ts` (`listQueue` Prisma và raw SQL, `findAttachment`, `getAssignedProduct`) bằng `judgeQueueFilter` và `resolveJudgeProductAccess`, thay thế 2 bản sao lọc bộ tiêu chí ở `admin-scoring.repository.ts` (`listCriteriaSets`, `findCriteriaSetDetail`) bằng `judgeVisibleCategoryWhere` (vá Lỗi #4), chuyển `recomputeProductResult` (`evaluation-result.ts`) sang `resolveProductRosters(tx, [productId], 'scoring')`, dọn kiểm tra AST Prisma nông ở `evaluations.repository.spec.ts`, và bổ sung kiểm thử PostgreSQL đối chiếu tương đương `judgeQueueFilter().prisma` với `judgeQueueFilter().sql('p')`.
+- **Ticket `#84`**: Chuyển `judgeProgress`, `needsAttention` và `isCategoryCoveredNow` ở `admin-analytics.repository.ts` + `admin.service.ts` sang `queryJudgeProgress`, `resolveProductRosters(..., 'active-judges')` + `summarizeProductScoring`, và `loadCoveredCategoryIds` (vá Lỗi #5, #6, #7), đồng thời bổ sung khóa hàng `users FOR UPDATE` cho ứng viên phi-di-sản ở `assertJudgeEligibleForProduct` / `approveProduct` và `lockStaffMutation` khi tắt đơn vị công tác (sau rà soát độc lập `4d18fb8c-63f9-4194-ad1b-410d7c1f39c0`), kèm kiểm thử khớp số liệu `queryJudgeProgress` với `needsAttention` và đồng thời khóa trong `apps/be/test/judge-assignment.db-spec.ts`.
+
+Đã xác minh sau chỉnh sửa mã nguồn cuối trên PostgreSQL cục bộ cô lập (`127.0.0.1:5432/ocop_agent_test`, schema tạm):
+- `pnpm typecheck`: PASS (`@ocop/web` + `@ocop/api`).
+- `pnpm --filter @ocop/api lint:check`: PASS (0 errors, 0 warnings).
+- `pnpm build`: PASS (`@ocop/web` client/SSR + `@ocop/api`).
+- `pnpm --filter @ocop/api test -- --runInBand`: PASS — 36 suites, 285/285 tests (gồm `judge-assignment.spec.ts`).
+- `pnpm --filter @ocop/api test:db` (10 suites liên quan: `judge-assignment`, `staff-access`, `admin-roles`, `admin-users`, `admin-products`, `admin-scoring-print`, `admin-reports-dashboard`, `evaluation`, `assignment`, `workflow-issues-6-to-13`): PASS — 10/10 suites, 75/75 tests.
+
 ## 2026-11-24 — Làm sạch vỏ giao diện chết, sửa tầng Tailwind v4 và tách CSS theo miền (#77: #78, #79, #80)
 
 Đặc tả: [2026-11-23-dead-ui-shell-and-tailwind-v4-css-spec.md](docs/superpowers/specs/2026-11-23-dead-ui-shell-and-tailwind-v4-css-spec.md).

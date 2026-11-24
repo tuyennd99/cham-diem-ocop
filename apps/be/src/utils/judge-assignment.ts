@@ -762,6 +762,10 @@ export async function assertJudgeEligibleForProduct(
   const { requiredAgencies, hasConfiguredAgencies } =
     await resolveLiveProductAgencyScope(tx, productId, false);
 
+  await tx.$queryRaw(
+    Prisma.sql`SELECT "id" FROM ${databaseObject('users')} WHERE "id" = ${judgeId} FOR UPDATE`,
+  );
+
   const judge = await tx.user.findUnique({
     where: { id: judgeId },
     select: {

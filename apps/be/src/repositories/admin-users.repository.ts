@@ -556,6 +556,9 @@ export class AdminUsersRepository {
   ) {
     const { reason, ...changes } = input;
     return this.prisma.$transaction(async (tx) => {
+      if (changes.isActive === false) {
+        await lockStaffMutation(tx);
+      }
       await tx.$queryRaw(
         Prisma.sql`SELECT "id" FROM ${databaseObject('organization_units')} WHERE "id" = ${id} FOR UPDATE`,
       );

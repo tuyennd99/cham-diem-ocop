@@ -41,6 +41,7 @@ import {
 import { isUniqueConstraint } from '../prisma/errors';
 import type { AuthenticatedPrincipal } from '../types/auth';
 import { assertPasswordLength, hashPassword } from '../utils/password';
+import { summarizeProductScoring } from '../utils/judge-assignment';
 import {
   buildAnalyticsDashboard,
   buildRegistrationReport,
@@ -98,43 +99,87 @@ export class AdminService {
           resolvedJudgePage * judgeLimit,
         )
       : filteredJudges;
-    const needsAttention = nextProducts.map((product) => {
-      const assignedJudgeIds = new Set(
-        product.judgeAssignments?.length
-          ? product.judgeAssignments.map(({ judgeId }) => judgeId)
-          : product.category.assignments.map(({ judgeId }) => judgeId),
-      );
-      const submitted = new Set(
-        product.evaluations
-          .filter(
-            (evaluation) =>
-              evaluation.status === EvaluationStatus.SUBMITTED &&
-              assignedJudgeIds.has(evaluation.judgeId),
-          )
-          .map(({ judgeId }) => judgeId),
-      );
-      const code =
-        typeof product.codeNumber === 'number'
-          ? formatProductCode(product.codeNumber)
-          : undefined;
-      return {
-        id: product.id,
-        ...(typeof product.codeNumber === 'number'
-          ? { codeNumber: product.codeNumber }
-          : {}),
-        ...(code ? { code } : {}),
-        name: product.name,
-        status: product.status as 'SUBMITTED' | 'APPROVED' | 'SCORING',
-        submittedAt: product.submittedAt,
-        category: {
-          id: product.category.id,
-          name: product.category.name,
-        },
-        assignedJudgeCount: assignedJudgeIds.size,
-        submittedEvaluationCount: submitted.size,
-        pendingEvaluationCount: assignedJudgeIds.size - submitted.size,
+    type QueueProductItem = {
+      readonly id: string;
+      readonly codeNumber?: number | null;
+      readonly name: string;
+      readonly status: ProductStatus;
+      readonly submittedAt: Date | null;
+      readonly category: {
+        readonly id: string;
+        readonly name: string;
+        readonly assignments?: ReadonlyArray<{ readonly judgeId: string }>;
       };
-    });
+      readonly roster?: {
+        readonly mode: 'per-product' | 'legacy';
+        readonly totalPerProductAssignments: number;
+        readonly activeJudgeIds: readonly string[];
+      };
+      readonly judgeAssignments?: ReadonlyArray<{ readonly judgeId: string }>;
+      readonly _count?: { readonly judgeAssignments?: number };
+      readonly evaluations: ReadonlyArray<{
+        readonly judgeId: string;
+        readonly status: EvaluationStatus;
+      }>;
+    };
+    const needsAttention = (nextProducts as QueueProductItem[]).map(
+      (product) => {
+        const submittedJudgeIds = product.evaluations
+          .filter(
+            (evaluation) => evaluation.status === EvaluationStatus.SUBMITTED,
+          )
+          .map(({ judgeId }) => judgeId);
+        const summary = summarizeProductScoring(
+          product.roster
+            ? {
+                totalPerProductAssignments:
+                  product.roster.totalPerProductAssignments,
+                activePerProductJudgeIds:
+                  product.roster.mode === 'per-product'
+                    ? product.roster.activeJudgeIds
+                    : [],
+                legacyJudgeIds:
+                  product.roster.mode === 'legacy'
+                    ? product.roster.activeJudgeIds
+                    : [],
+                submittedJudgeIds,
+              }
+            : {
+                totalPerProductAssignments:
+                  product._count?.judgeAssignments ??
+                  product.judgeAssignments?.length ??
+                  0,
+                activePerProductJudgeIds:
+                  product.judgeAssignments?.map(({ judgeId }) => judgeId) ?? [],
+                legacyJudgeIds:
+                  product.category.assignments?.map(({ judgeId }) => judgeId) ??
+                  [],
+                submittedJudgeIds,
+              },
+        );
+        const code =
+          typeof product.codeNumber === 'number'
+            ? formatProductCode(product.codeNumber)
+            : undefined;
+        return {
+          id: product.id,
+          ...(typeof product.codeNumber === 'number'
+            ? { codeNumber: product.codeNumber }
+            : {}),
+          ...(code ? { code } : {}),
+          name: product.name,
+          status: product.status as 'SUBMITTED' | 'APPROVED' | 'SCORING',
+          submittedAt: product.submittedAt,
+          category: {
+            id: product.category.id,
+            name: product.category.name,
+          },
+          assignedJudgeCount: summary.assignedJudgeCount,
+          submittedEvaluationCount: summary.submittedEvaluationCount,
+          pendingEvaluationCount: summary.pendingEvaluationCount,
+        };
+      },
+    );
 
     if (!snap) {
       return {

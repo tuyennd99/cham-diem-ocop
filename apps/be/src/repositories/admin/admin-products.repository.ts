@@ -275,11 +275,24 @@ export class AdminProductsRepository {
           );
         }
 
-        const { requiredAgencies, judges: eligibleJudges } =
+        let { requiredAgencies, judges: eligibleJudges } =
           await listEligibleJudges(tx, {
             mode: 'auto',
             categoryId: product.categoryId,
           });
+        if (eligibleJudges.length > 0) {
+          const sortedJudgeIds = eligibleJudges.map((j) => j.id).sort();
+          await tx.$queryRaw(
+            Prisma.sql`SELECT "id" FROM ${databaseObject('users')}
+              WHERE "id" IN (${Prisma.join(sortedJudgeIds)})
+              ORDER BY "id" FOR UPDATE`,
+          );
+          ({ requiredAgencies, judges: eligibleJudges } =
+            await listEligibleJudges(tx, {
+              mode: 'auto',
+              categoryId: product.categoryId,
+            }));
+        }
 
         const approvedAt = new Date();
         await tx.product.update({
