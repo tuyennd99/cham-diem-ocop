@@ -142,33 +142,34 @@ async function lockActiveUnit(tx: Prisma.TransactionClient, id: string) {
   if (!unit) throw new BadRequestException('Organization unit must be active');
 }
 
-async function resolveAssignedStaffRoles(
-  tx: Prisma.TransactionClient,
+export function normalizeRequestedRoleIds(
   rawRoleIds: readonly string[],
-  existingRoleIds: ReadonlySet<string> = new Set(),
-): Promise<StaffRoleSummary[]> {
+): string[] {
   const roleIds = [
     ...new Set(rawRoleIds.map((id) => id.trim()).filter(Boolean)),
   ];
   if (roleIds.length === 0 || roleIds.length !== rawRoleIds.length) {
     throw new BadRequestException('Vui lòng chọn ít nhất một vai trò hợp lệ');
   }
+  return roleIds;
+}
 
-  const rows = await tx.staffRole.findMany({
-    where: { id: { in: roleIds } },
-    orderBy: [{ order: 'asc' }, { code: 'asc' }],
-  });
-  if (rows.length !== roleIds.length) {
+export function validateResolvedStaffRoles(
+  requestedRoleIds: readonly string[],
+  fetchedRoles: readonly StaffRoleSummary[],
+  existingRoleIds: ReadonlySet<string> = new Set(),
+): StaffRoleSummary[] {
+  if (fetchedRoles.length !== requestedRoleIds.length) {
     throw new BadRequestException('Vai trò nội bộ được chọn không tồn tại');
   }
-  for (const row of rows) {
+  for (const row of fetchedRoles) {
     if (!row.isActive && !existingRoleIds.has(row.id)) {
       throw new BadRequestException(
         `Không thể gán vai trò đã ngừng hoạt động (${row.code})`,
       );
     }
   }
-  return rows.map((row) => ({
+  return fetchedRoles.map((row) => ({
     id: row.id,
     code: row.code,
     name: row.name,
@@ -176,6 +177,126 @@ async function resolveAssignedStaffRoles(
     isActive: row.isActive,
     permissions: row.permissions,
   }));
+}
+
+export function planStaffCreation(input: {
+  readonly selectedRoles: readonly StaffRoleSummary[];
+}): { readonly permissions: StaffPermission[] } {
+  const access = accessOf({
+    kind: USER_KIND.STAFF,
+    roles: [...input.selectedRoles],
+  });
+  if (!access.permissions.length) {
+    throw new BadRequestException(
+      'Active staff must have at least one permission',
+    );
+  }
+  return { permissions: access.permissions as StaffPermission[] };
+}
+
+export interface StaffAccessUpdatePlan {
+  readonly changed: boolean;
+  readonly nextIsActive: boolean;
+  readonly nextOrganizationUnitId: string | null;
+  readonly needsLockOrganizationUnit: boolean;
+  readonly requiresLastManagerCheck: boolean;
+  readonly revokesScoringAccess: boolean;
+}
+
+export function planStaffAccessUpdate(input: {
+  readonly before: {
+    readonly kind: UserKind;
+    readonly isActive: boolean;
+    readonly verified: boolean;
+    readonly organizationUnitId: string | null;
+    readonly roles: readonly StaffRoleSummary[];
+  };
+  readonly nextRoles: readonly StaffRoleSummary[];
+  readonly nextIsActive: boolean;
+  readonly nextOrganizationUnitId: string | null;
+}): StaffAccessUpdatePlan {
+  const { before, nextRoles, nextIsActive, nextOrganizationUnitId } = input;
+  if (before.kind !== UserKind.STAFF) {
+    throw new BadRequestException(
+      'Không thể gán vai trò nội bộ cho tài khoản người đăng ký',
+    );
+  }
+
+  const beforeAccess = accessOf({
+    kind: USER_KIND.STAFF,
+    roles: [...before.roles],
+  });
+  const afterAccess = accessOf({
+    kind: USER_KIND.STAFF,
+    roles: [...nextRoles],
+  });
+
+  if (nextIsActive && !afterAccess.permissions.length) {
+    throw new BadRequestException(
+      'Active staff must have at least one permission',
+    );
+  }
+  if (before.organizationUnitId && nextOrganizationUnitId === null) {
+    throw new BadRequestException('Organization unit cannot be cleared');
+  }
+
+  const needsLockOrganizationUnit =
+    nextOrganizationUnitId !== null &&
+    nextOrganizationUnitId !== before.organizationUnitId;
+
+  const requiresLastManagerCheck =
+    before.isActive &&
+    before.verified &&
+    beforeAccess.can(STAFF_PERMISSION.USER_MANAGE) &&
+    (!nextIsActive || !afterAccess.can(STAFF_PERMISSION.USER_MANAGE));
+
+  const beforeSortedRoleIds = [...new Set(before.roles.map((r) => r.id))]
+    .sort()
+    .join(',');
+  const nextSortedRoleIds = [...new Set(nextRoles.map((r) => r.id))]
+    .sort()
+    .join(',');
+  const changed =
+    before.isActive !== nextIsActive ||
+    before.organizationUnitId !== nextOrganizationUnitId ||
+    beforeSortedRoleIds !== nextSortedRoleIds;
+
+  const revokesScoringAccess =
+    beforeAccess.can(STAFF_PERMISSION.PRODUCT_SCORE) &&
+    (!nextIsActive || !afterAccess.can(STAFF_PERMISSION.PRODUCT_SCORE));
+
+  return {
+    changed,
+    nextIsActive,
+    nextOrganizationUnitId,
+    needsLockOrganizationUnit,
+    requiresLastManagerCheck,
+    revokesScoringAccess,
+  };
+}
+
+export function assertNotRemovingLastManager(
+  requiresLastManagerCheck: boolean,
+  otherActiveVerifiedManagersCount: number,
+): void {
+  if (requiresLastManagerCheck && !otherActiveVerifiedManagersCount) {
+    throw new ConflictException(
+      'Cannot remove the last active verified USER_MANAGE account',
+    );
+  }
+}
+
+async function resolveAssignedStaffRoles(
+  tx: Prisma.TransactionClient,
+  rawRoleIds: readonly string[],
+  existingRoleIds: ReadonlySet<string> = new Set(),
+): Promise<StaffRoleSummary[]> {
+  const roleIds = normalizeRequestedRoleIds(rawRoleIds);
+  const rows = await tx.staffRole.findMany({
+    where: { id: { in: roleIds } },
+    orderBy: [{ order: 'asc' }, { code: 'asc' }],
+  });
+  return validateResolvedStaffRoles(roleIds, rows, existingRoleIds);
 }
 
 export async function createStaff(
@@ -197,12 +318,7 @@ export async function createStaff(
   await assertStaffManager(tx, actorId);
 
   const selectedRoles = await resolveAssignedStaffRoles(tx, input.roleIds);
-  const access = accessOf({ kind: USER_KIND.STAFF, roles: selectedRoles });
-  if (!access.permissions.length) {
-    throw new BadRequestException(
-      'Active staff must have at least one permission',
-    );
-  }
+  planStaffCreation({ selectedRoles });
 
   await lockActiveUnit(tx, input.organizationUnitId);
   if (
@@ -273,36 +389,24 @@ export async function applyStaffAccess(
     existingRoleIds,
   );
 
-  const beforeAccess = accessOf({
-    kind: USER_KIND.STAFF,
-    roles: beforeRoleSummaries,
-  });
-  const afterAccess = accessOf({
-    kind: USER_KIND.STAFF,
-    roles: nextRoles,
+  const plan = planStaffAccessUpdate({
+    before: {
+      kind: before.kind,
+      isActive: before.isActive,
+      verified: before.verified,
+      organizationUnitId: before.organizationUnitId,
+      roles: beforeRoleSummaries,
+    },
+    nextRoles,
+    nextIsActive: isActive,
+    nextOrganizationUnitId: input.organizationUnitId,
   });
 
-  if (isActive && !afterAccess.permissions.length) {
-    throw new BadRequestException(
-      'Active staff must have at least one permission',
-    );
-  }
-  if (before.organizationUnitId && input.organizationUnitId === null) {
-    throw new BadRequestException('Organization unit cannot be cleared');
-  }
-  if (
-    input.organizationUnitId !== null &&
-    input.organizationUnitId !== before.organizationUnitId
-  ) {
-    await lockActiveUnit(tx, input.organizationUnitId);
+  if (plan.needsLockOrganizationUnit && plan.nextOrganizationUnitId !== null) {
+    await lockActiveUnit(tx, plan.nextOrganizationUnitId);
   }
 
-  if (
-    before.isActive &&
-    before.verified &&
-    beforeAccess.can(STAFF_PERMISSION.USER_MANAGE) &&
-    (!isActive || !afterAccess.can(STAFF_PERMISSION.USER_MANAGE))
-  ) {
+  if (plan.requiresLastManagerCheck) {
     const others = await tx.user.count({
       where: {
         id: { not: before.id },
@@ -321,29 +425,14 @@ export async function applyStaffAccess(
         },
       },
     });
-    if (!others) {
-      throw new ConflictException(
-        'Cannot remove the last active verified USER_MANAGE account',
-      );
-    }
+    assertNotRemovingLastManager(plan.requiresLastManagerCheck, others);
   }
 
-  const beforeSortedRoleIds = [...existingRoleIds].sort().join(',');
-  const nextSortedRoleIds = [...new Set(nextRoles.map((r) => r.id))]
-    .sort()
-    .join(',');
-  const changed =
-    before.isActive !== isActive ||
-    before.organizationUnitId !== input.organizationUnitId ||
-    beforeSortedRoleIds !== nextSortedRoleIds;
-  if (!changed) {
+  if (!plan.changed) {
     return toStaffAccessRecord(before);
   }
 
-  if (
-    beforeAccess.can(STAFF_PERMISSION.PRODUCT_SCORE) &&
-    (!isActive || !afterAccess.can(STAFF_PERMISSION.PRODUCT_SCORE))
-  ) {
+  if (plan.revokesScoringAccess) {
     await assertNoOpenScoringWork(
       tx,
       { judgeIds: [id] },
@@ -360,8 +449,8 @@ export async function applyStaffAccess(
   const updated = await tx.user.update({
     where: { id },
     data: {
-      organizationUnitId: input.organizationUnitId,
-      isActive,
+      organizationUnitId: plan.nextOrganizationUnitId,
+      isActive: plan.nextIsActive,
       tokenVersion: { increment: 1 },
     },
     select: staffAccessUserSelect,
