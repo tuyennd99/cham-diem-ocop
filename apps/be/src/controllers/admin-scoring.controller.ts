@@ -8,6 +8,7 @@ import {
   AdminEvaluationsQueryDto,
 } from '../dtos/admin-scoring.dto';
 import { AdminService } from '../services/admin.service';
+import { PrintDataService } from '../services/print-data.service';
 import type { AuthenticatedPrincipal } from '../types/auth';
 
 @ApiTags('Admin scoring & print')
@@ -16,7 +17,10 @@ import type { AuthenticatedPrincipal } from '../types/auth';
 @ApiExtraModels(AdminCriteriaSetsQueryDto, AdminEvaluationsQueryDto)
 @Controller('admin')
 export class AdminScoringController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly printData: PrintDataService,
+  ) {}
 
   @Get('criteria-sets')
   listCriteriaSets(
@@ -39,7 +43,7 @@ export class AdminScoringController {
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.getCriteriaSetPrintData(id, principal);
+    return this.printData.getCriteriaSetPrintData(id, principal);
   }
 
   @Get('evaluations')
@@ -55,6 +59,6 @@ export class AdminScoringController {
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.getEvaluationPrintData(id, principal);
+    return this.printData.getEvaluationPrintData(id, principal);
   }
 }

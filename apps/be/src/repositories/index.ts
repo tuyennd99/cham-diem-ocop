@@ -9,6 +9,7 @@ import { AdminScoringRepository } from './admin/admin-scoring.repository';
 import { AuthRepository } from './auth.repository';
 import { EvaluationsRepository } from './evaluations.repository';
 import { ProductsRepository } from './products.repository';
+import { RegistrationUnitsRepository } from './registration-units.repository';
 
 export const appRepositories = [
   AdminRolesRepository,
@@ -22,4 +23,5 @@ export const appRepositories = [
   AuthRepository,
   EvaluationsRepository,
   ProductsRepository,
+  RegistrationUnitsRepository,
 ];

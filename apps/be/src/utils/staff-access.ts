@@ -23,10 +23,26 @@ import {
   USER_ROLE_LINK_SELECT,
   type UserRoleLinkRow,
 } from '../prisma/selects';
-import type { RequestMeta } from '../types/auth';
+import type { AuthenticatedPrincipal, RequestMeta } from '../types/auth';
 import { databaseObject } from '../prisma/sql';
 import { writeAudit } from './audit-log';
 import { assertNoOpenScoringWork } from './judge-assignment';
+
+export function resolveStaffScoringAccess(principal: AuthenticatedPrincipal) {
+  const access = accessOf(principal);
+  const canManage = access.can(STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
+  const canView = access.can(STAFF_PERMISSION.ADMIN_VIEW);
+  const canScore = access.can(STAFF_PERMISSION.PRODUCT_SCORE);
+  if (!canManage && !canView && !canScore) {
+    throw new ForbiddenException('Insufficient role');
+  }
+  return {
+    canManage,
+    canView,
+    canScore,
+    scorerUserId: principal.sub,
+  };
+}
 
 export interface StaffAccessRecord {
   id: string;

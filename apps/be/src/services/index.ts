@@ -7,6 +7,7 @@ import { EvaluationsService } from './evaluations.service';
 import { HealthService } from './health.service';
 import { PrintDataService } from './print-data.service';
 import { ProductsService } from './products.service';
+import { RegistrationUnitsService } from './registration-units.service';
 
 // RedisService is registered globally via RedisModule (src/modules/index.ts)
 // so ThrottlerModule and application services share one singleton instance.
@@ -22,4 +23,5 @@ export const appServices = [
   HealthService,
   PrintDataService,
   ProductsService,
+  RegistrationUnitsService,
 ];

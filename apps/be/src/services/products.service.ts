@@ -18,7 +18,6 @@ import {
   MyProductsQueryDto,
   ProductUpdateDto,
   ProductWriteDto,
-  RegistrationUnitWriteDto,
 } from '../dtos/products.dto';
 import {
   AdminProductCreateDto,
@@ -569,69 +568,6 @@ export class ProductsService {
     rangeHeader?: string,
   ) {
     return openStoredFile(storageKey, originalName, this.root, rangeHeader);
-  }
-
-  listRegistrationUnits(registrantId: string) {
-    return this.repository.listRegistrationUnits(registrantId);
-  }
-
-  createRegistrationUnit(
-    registrantId: string,
-    input: RegistrationUnitWriteDto,
-  ) {
-    return this.repository.createRegistrationUnit(
-      registrantId,
-      this.normalizeRegistrationUnitInput(input),
-    );
-  }
-
-  async updateRegistrationUnit(
-    id: string,
-    registrantId: string,
-    input: RegistrationUnitWriteDto,
-  ) {
-    const updated = await this.repository.updateRegistrationUnit(
-      id,
-      registrantId,
-      this.normalizeRegistrationUnitInput(input),
-    );
-    if (!updated) {
-      throw new NotFoundException('Registration unit not found');
-    }
-    return updated;
-  }
-
-  async removeRegistrationUnit(id: string, registrantId: string) {
-    const removed = await this.repository.removeRegistrationUnit(
-      id,
-      registrantId,
-    );
-    if (!removed) {
-      throw new NotFoundException('Registration unit not found');
-    }
-    return { deleted: true };
-  }
-
-  private normalizeRegistrationUnitInput(input: RegistrationUnitWriteDto) {
-    return {
-      entityName: this.requiredText(input.entityName, 'Entity name'),
-      representativeName: this.requiredText(
-        input.representativeName,
-        'Representative name',
-      ),
-      representativeTitle: this.requiredText(
-        input.representativeTitle,
-        'Representative title',
-      ),
-      contactAddress: this.requiredText(
-        input.contactAddress,
-        'Contact address',
-      ),
-      provinceName: this.requiredText(input.provinceName, 'Province name'),
-      localityName: this.requiredText(input.localityName, 'Locality name'),
-      localityCode: input.localityCode?.trim() || null,
-      phone: input.phone?.trim() || null,
-    };
   }
 
   private async safeUnlink(path: string) {

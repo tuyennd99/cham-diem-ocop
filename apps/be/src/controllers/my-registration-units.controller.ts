@@ -15,7 +15,7 @@ import { CurrentUser } from '../decorators/current-user.decorator';
 import { ResponseMessage } from '../decorators/response-message.decorator';
 import { UserKinds } from '../decorators/user-kind.decorator';
 import { RegistrationUnitWriteDto } from '../dtos/products.dto';
-import { ProductsService } from '../services/products.service';
+import { RegistrationUnitsService } from '../services/registration-units.service';
 import type { AccessTokenPayload } from '../types/auth';
 
 @ApiTags('My registration units')
@@ -23,11 +23,11 @@ import type { AccessTokenPayload } from '../types/auth';
 @UserKinds(USER_KIND.REGISTRANT)
 @Controller('my/registration-units')
 export class MyRegistrationUnitsController {
-  constructor(private readonly service: ProductsService) {}
+  constructor(private readonly service: RegistrationUnitsService) {}
 
   @Get()
   list(@CurrentUser() user: AccessTokenPayload) {
-    return this.service.listRegistrationUnits(user.sub);
+    return this.service.list(user.sub);
   }
 
   @Post()
@@ -36,7 +36,7 @@ export class MyRegistrationUnitsController {
     @CurrentUser() user: AccessTokenPayload,
     @Body() dto: RegistrationUnitWriteDto,
   ) {
-    return this.service.createRegistrationUnit(user.sub, dto);
+    return this.service.create(user.sub, dto);
   }
 
   @Put(':id')
@@ -46,13 +46,13 @@ export class MyRegistrationUnitsController {
     @CurrentUser() user: AccessTokenPayload,
     @Body() dto: RegistrationUnitWriteDto,
   ) {
-    return this.service.updateRegistrationUnit(id, user.sub, dto);
+    return this.service.update(id, user.sub, dto);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   @ResponseMessage('Xóa đơn vị đăng ký thành công')
   remove(@Param('id') id: string, @CurrentUser() user: AccessTokenPayload) {
-    return this.service.removeRegistrationUnit(id, user.sub);
+    return this.service.remove(id, user.sub);
   }
 }

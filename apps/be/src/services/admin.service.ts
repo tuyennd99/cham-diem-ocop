@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
   Optional,
@@ -42,6 +41,7 @@ import { isUniqueConstraint } from '../prisma/errors';
 import type { AuthenticatedPrincipal } from '../types/auth';
 import { assertPasswordLength, hashPassword } from '../utils/password';
 import { summarizeProductScoring } from '../utils/judge-assignment';
+import { resolveStaffScoringAccess } from '../utils/staff-access';
 import {
   buildAnalyticsDashboard,
   buildRegistrationReport,
@@ -630,7 +630,7 @@ export class AdminService {
     query: AdminCriteriaSetsQueryDto,
     principal: AuthenticatedPrincipal,
   ) {
-    const access = this.resolveStaffAccess(principal);
+    const access = resolveStaffScoringAccess(principal);
     const { data, total } = await this.repository.listCriteriaSets(query, {
       canViewAll: access.canView,
       scorerUserId: access.scorerUserId,
@@ -647,7 +647,7 @@ export class AdminService {
   }
 
   async getCriteriaSet(id: string, principal: AuthenticatedPrincipal) {
-    const access = this.resolveStaffAccess(principal);
+    const access = resolveStaffScoringAccess(principal);
     const set = await this.repository.findCriteriaSetDetail(id, {
       canViewAll: access.canView,
       scorerUserId: access.scorerUserId,
@@ -656,21 +656,11 @@ export class AdminService {
     return set;
   }
 
-  async getCriteriaSetPrintData(id: string, principal: AuthenticatedPrincipal) {
-    const access = this.resolveStaffAccess(principal);
-    const data = await this.repository.findCriteriaSetPrintData(id, {
-      canViewAll: access.canView,
-      scorerUserId: access.scorerUserId,
-    });
-    if (!data) throw new NotFoundException('Criteria set not found');
-    return data;
-  }
-
   async listEvaluations(
     query: AdminEvaluationsQueryDto,
     principal: AuthenticatedPrincipal,
   ) {
-    const access = this.resolveStaffAccess(principal);
+    const access = resolveStaffScoringAccess(principal);
     const { data, total } = await this.repository.listEvaluations(
       query,
       access,
@@ -683,93 +673,6 @@ export class AdminService {
         total,
         totalPages: Math.ceil(total / query.limit),
       },
-    };
-  }
-
-  async getEvaluationPrintData(
-    evaluationId: string,
-    principal: AuthenticatedPrincipal,
-  ) {
-    const access = this.resolveStaffAccess(principal);
-    const data = await this.repository.findEvaluationPrintData(
-      evaluationId,
-      access,
-    );
-    if (!data) throw new NotFoundException('Evaluation not found');
-    return data;
-  }
-
-  async productRegistrationPrintData(
-    productId: string,
-    principal: AuthenticatedPrincipal,
-  ) {
-    const access = accessOf(principal);
-    const canManage = access.can(STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
-    const canView = access.can(STAFF_PERMISSION.ADMIN_VIEW);
-    if (!canManage && !canView) {
-      throw new ForbiddenException('Insufficient role');
-    }
-    const data = await this.repository.findProductRegistrationPrintData(
-      productId,
-      { canManage, canView },
-    );
-    if (!data) throw new NotFoundException('Product not found');
-    return data;
-  }
-
-  async productResultsPrintData(
-    productId: string,
-    principal: AuthenticatedPrincipal,
-  ) {
-    const access = accessOf(principal);
-    const canManage = access.can(STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
-    const canView = access.can(STAFF_PERMISSION.ADMIN_VIEW);
-    if (!canManage && !canView) {
-      throw new ForbiddenException('Insufficient role');
-    }
-    const data = await this.repository.findProductResultsPrintData(productId, {
-      canManage,
-      canView,
-    });
-    if (!data) throw new NotFoundException('Product not found');
-    return data;
-  }
-
-  async myProductRegistrationPrintData(
-    productId: string,
-    registrantId: string,
-  ) {
-    const data = await this.repository.findProductRegistrationPrintData(
-      productId,
-      { canManage: false, canView: false, registrantId },
-    );
-    if (!data) throw new NotFoundException('Product not found');
-    return data;
-  }
-
-  async myProductResultsPrintData(productId: string, registrantId: string) {
-    const data = await this.repository.findProductResultsPrintData(productId, {
-      canManage: false,
-      canView: false,
-      registrantId,
-    });
-    if (!data) throw new NotFoundException('Product not found');
-    return data;
-  }
-
-  private resolveStaffAccess(principal: AuthenticatedPrincipal) {
-    const access = accessOf(principal);
-    const canManage = access.can(STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
-    const canView = access.can(STAFF_PERMISSION.ADMIN_VIEW);
-    const canScore = access.can(STAFF_PERMISSION.PRODUCT_SCORE);
-    if (!canManage && !canView && !canScore) {
-      throw new ForbiddenException('Insufficient role');
-    }
-    return {
-      canManage,
-      canView,
-      canScore,
-      scorerUserId: principal.sub,
     };
   }
 

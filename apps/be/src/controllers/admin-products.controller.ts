@@ -34,6 +34,7 @@ import {
   ReturnProductDto,
 } from '../dtos/admin-products.dto';
 import { AdminService } from '../services/admin.service';
+import { PrintDataService } from '../services/print-data.service';
 import { ProductsService } from '../services/products.service';
 import { CleanupRejectedUploadInterceptor } from '../interceptors/cleanup-rejected-upload.interceptor';
 import type { AuthenticatedPrincipal } from '../types/auth';
@@ -49,6 +50,7 @@ export class AdminProductsController {
   constructor(
     private readonly admin: AdminService,
     private readonly products: ProductsService,
+    private readonly printData: PrintDataService,
   ) {}
 
   @Get()
@@ -99,7 +101,7 @@ export class AdminProductsController {
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.productRegistrationPrintData(id, principal);
+    return this.printData.productRegistrationPrintData(id, principal);
   }
 
   @Get(':id/results/print-data')
@@ -108,7 +110,7 @@ export class AdminProductsController {
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.productResultsPrintData(id, principal);
+    return this.printData.productResultsPrintData(id, principal);
   }
 
   @Get(':id/attachments')
