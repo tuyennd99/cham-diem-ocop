@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { FormEvent } from 'react';
 import {
-  planStaffRolePermissions,
   STAFF_PERMISSION,
   type CreateStaffRoleInput,
   type StaffPermission,
@@ -9,9 +7,11 @@ import {
   type StaffRoleRecord,
   type UpdateStaffRoleInput,
 } from '@ocop/shared';
+import { useSelector } from '@tanstack/react-form';
 import { useBlocker } from '@tanstack/react-router';
 import { STAFF_PERMISSION_ITEMS, STAFF_PERMISSION_LABELS } from '@/constants/permissions';
 import AlertError from '@/components/alert-error';
+import { AppForm, useAppForm } from '@/components/form';
 import { FormField } from '@/components/form-field';
 import PageSpin from '@/components/page-spin';
 import { Badge } from '@/components/ui/badge';
@@ -39,6 +39,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ALL, DEFAULT_PAGE_SIZE } from '../../constants/consts';
 import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
+import {
+  buildStaffRolePayload,
+  staffRoleDefaultValues,
+  validateNonNegativeInteger,
+  validateRequiredText,
+} from '../../lib/admin-crud-forms';
 import { errorText, messageOf } from '../../lib/api-error';
 import { useAdminRoles } from '../../queries/admin-users';
 
@@ -66,10 +72,6 @@ const ADMIN_LOCKED_PERMISSIONS: ReadonlySet<StaffPermission> = new Set([
   STAFF_PERMISSION.ADMIN_VIEW,
 ]);
 
-function samePermissions(a: readonly StaffPermission[], b: readonly StaffPermission[]): boolean {
-  return [...a].sort().join(',') === [...b].sort().join(',');
-}
-
 function RoleFormDialog({
   open,
   role,
@@ -80,36 +82,40 @@ function RoleFormDialog({
   onSaved,
 }: RoleFormDialogProps) {
   const isEdit = role !== null;
-  const isAdminRole = role?.isSystem && role.code === 'ADMIN';
-  const initialCode = role?.code ?? '';
-  const initialName = role?.name ?? '';
-  const initialDescription = role?.description ?? '';
-  const initialOrder = String(role?.order ?? defaultOrder);
-  const initialIsActive = role?.isActive ?? true;
-  const initialPermissions = useMemo<StaffPermission[]>(
-    () => (role?.permissions ? [...role.permissions] : []),
-    [role],
+  const isAdminRole = Boolean(role?.isSystem && role.code === 'ADMIN');
+  const defaultValues = useMemo(
+    () => staffRoleDefaultValues(role, defaultOrder),
+    [role, defaultOrder],
   );
-
-  const [code, setCode] = useState(initialCode);
-  const [name, setName] = useState(initialName);
-  const [description, setDescription] = useState(initialDescription);
-  const [order, setOrder] = useState(initialOrder);
-  const [isActive, setIsActive] = useState(initialIsActive);
-  const [permissions, setPermissions] = useState<StaffPermission[]>(initialPermissions);
-  const [reason, setReason] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
 
-  const dirty =
-    open &&
-    (code !== initialCode ||
-      name !== initialName ||
-      description !== initialDescription ||
-      order !== initialOrder ||
-      isActive !== initialIsActive ||
-      !samePermissions(permissions, initialPermissions) ||
-      reason.trim().length > 0);
+  const form = useAppForm({
+    defaultValues,
+    onSubmit: async ({ value }) => {
+      setError('');
+      const built = buildStaffRolePayload(value, role);
+      if (!built.ok) {
+        setError(built.message);
+        return;
+      }
+      try {
+        if (built.kind === 'update') {
+          await onUpdate(built.id, built.payload);
+          onSaved(`Đã cập nhật vai trò ${built.payload.name}.`);
+        } else {
+          await onCreate(built.payload);
+          onSaved(`Đã tạo vai trò ${built.payload.name}.`);
+        }
+        onOpenChange(false);
+      } catch (cause) {
+        setError(messageOf(cause));
+      }
+    },
+  });
+
+  const isDefaultValue = useSelector(form.store, (state) => state.isDefaultValue);
+  const busy = useSelector(form.store, (state) => state.isSubmitting);
+  const dirty = open && !isDefaultValue;
 
   useBlocker({
     shouldBlockFn: () =>
@@ -129,66 +135,9 @@ function RoleFormDialog({
     ) {
       return;
     }
-    onOpenChange(false);
-  }
-
-  function togglePermission(permission: StaffPermission, checked: boolean) {
-    if (isAdminRole && ADMIN_LOCKED_PERMISSIONS.has(permission) && !checked) {
-      return;
-    }
-    setPermissions((current) => {
-      const next = checked
-        ? [...new Set([...current, permission])]
-        : current.filter((item) => item !== permission);
-      return STAFF_PERMISSION_ITEMS.map((item) => item.value).filter((value) =>
-        next.includes(value),
-      );
-    });
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const plan = planStaffRolePermissions({
-      roleCode: isEdit ? role.code : code,
-      isSystem: role?.isSystem,
-      permissions,
-    });
-    if (!plan.ok) {
-      setError(plan.message);
-      return;
-    }
-    setBusy(true);
     setError('');
-    try {
-      if (isEdit) {
-        await onUpdate(role.id, {
-          name: name.trim(),
-          description: description.trim() || null,
-          order: Number(order),
-          ...(role.isSystem ? {} : { isActive }),
-          permissions: plan.permissions,
-          reason: reason.trim(),
-        });
-        onSaved(`Đã cập nhật vai trò ${name.trim()}.`);
-      } else {
-        await onCreate({
-          code: code.trim().toUpperCase(),
-          name: name.trim(),
-          description: description.trim() || null,
-          order: Number(order),
-          isActive,
-          permissions: plan.permissions,
-          reason: reason.trim(),
-        });
-        onSaved(`Đã tạo vai trò ${name.trim()}.`);
-      }
-      onOpenChange(false);
-    } catch (cause) {
-      setError(messageOf(cause));
-    } finally {
-      setBusy(false);
-    }
+    form.reset(defaultValues);
+    onOpenChange(false);
   }
 
   return (
@@ -207,113 +156,161 @@ function RoleFormDialog({
               : 'Khai báo mã vai trò, tên hiển thị và các quyền nghiệp vụ được phép cho nhân sự nội bộ.'}
           </DialogDescription>
         </DialogHeader>
-        <form className='admin-form account-form' onSubmit={(event) => void submit(event)}>
+        <AppForm
+          form={form}
+          className='admin-form account-form'
+          error={error}
+          errorTitle='Không thể lưu vai trò'
+        >
           {!isEdit && (
-            <FormField label='Mã vai trò (ví dụ: CHAIR_DEPUTY)' htmlFor='role-code'>
-              <Input
-                id='role-code'
-                value={code}
-                disabled={busy}
-                onChange={(event) => setCode(event.target.value)}
-                maxLength={50}
+            <form.AppField
+              name='code'
+              validators={{
+                onChange: ({ value }) => validateRequiredText(value, 'Vui lòng nhập mã vai trò.'),
+              }}
+            >
+              {(field) => (
+                <field.Input
+                  id='role-code'
+                  label='Mã vai trò (ví dụ: CHAIR_DEPUTY)'
+                  maxLength={50}
+                  required
+                />
+              )}
+            </form.AppField>
+          )}
+
+          <form.AppField
+            name='name'
+            validators={{
+              onChange: ({ value }) => validateRequiredText(value, 'Vui lòng nhập tên vai trò.'),
+            }}
+          >
+            {(field) => <field.Input id='role-name' label='Tên vai trò' maxLength={120} required />}
+          </form.AppField>
+
+          <form.AppField name='description'>
+            {(field) => (
+              <field.Input
+                id='role-description'
+                label='Mô tả'
+                optional='tùy chọn'
+                maxLength={255}
+              />
+            )}
+          </form.AppField>
+
+          <form.AppField
+            name='order'
+            validators={{
+              onChange: ({ value }) => validateNonNegativeInteger(value),
+            }}
+          >
+            {(field) => (
+              <field.Input
+                id='role-order'
+                type='number'
+                label='Thứ tự hiển thị'
+                min={0}
+                step={1}
                 required
               />
-            </FormField>
-          )}
-          <FormField label='Tên vai trò' htmlFor='role-name'>
-            <Input
-              id='role-name'
-              value={name}
-              disabled={busy}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={120}
-              required
-            />
-          </FormField>
-          <FormField label='Mô tả (tùy chọn)' htmlFor='role-description'>
-            <Input
-              id='role-description'
-              value={description}
-              disabled={busy}
-              onChange={(event) => setDescription(event.target.value)}
-              maxLength={255}
-            />
-          </FormField>
-          <FormField label='Thứ tự hiển thị' htmlFor='role-order'>
-            <Input
-              id='role-order'
-              type='number'
-              value={order}
-              disabled={busy}
-              onChange={(event) => setOrder(event.target.value)}
-              min={0}
-              step={1}
-              required
-            />
-          </FormField>
-          <div className='inline-flex items-center gap-2'>
-            <Checkbox
-              id='role-is-active'
-              checked={isActive}
-              disabled={busy || Boolean(role?.isSystem)}
-              onCheckedChange={(checked) => setIsActive(checked === true)}
-            />
-            <Label htmlFor='role-is-active' className='cursor-pointer'>
-              Đang hoạt động
-              {role?.isSystem ? ' (vai trò hệ thống không thể tắt)' : ''}
-            </Label>
-          </div>
-          <fieldset className='account-form rounded-md border p-3'>
-            <legend className='px-1 text-sm font-semibold'>Bộ quyền chi tiết (8 quyền)</legend>
-            <div className='grid gap-2.5'>
-              {STAFF_PERMISSION_ITEMS.map((item) => {
-                const lockedAdminPerm = isAdminRole && ADMIN_LOCKED_PERMISSIONS.has(item.value);
-                return (
-                  <div key={item.value} className='flex items-start gap-2.5'>
-                    <Checkbox
-                      id={`role-perm-${item.value}`}
-                      checked={permissions.includes(item.value)}
-                      disabled={busy || lockedAdminPerm}
-                      onCheckedChange={(checked) => togglePermission(item.value, checked === true)}
-                    />
-                    <div className='leading-tight'>
-                      <Label htmlFor={`role-perm-${item.value}`} className='cursor-pointer'>
-                        {item.label}{' '}
-                        <span className='text-muted font-mono text-xs'>({item.value})</span>
-                        {lockedAdminPerm ? ' · Bắt buộc với Quản trị' : ''}
-                      </Label>
-                      <p className='text-muted mt-0.5 text-xs'>{item.description}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </fieldset>
-          <FormField label={isEdit ? 'Lý do thay đổi' : 'Lý do tạo vai trò'} htmlFor='role-reason'>
-            <Input
-              id='role-reason'
-              value={reason}
-              disabled={busy}
-              onChange={(event) => setReason(event.target.value)}
-              maxLength={255}
-              required
-            />
-          </FormField>
-          {error && <AlertError title='Không thể lưu vai trò' errors={[error]} />}
-          <div className='admin-actions'>
-            <Button type='submit' loading={busy} disabled={busy}>
-              {busy ? 'Đang lưu…' : isEdit ? 'Lưu vai trò' : 'Tạo vai trò'}
-            </Button>
-            <Button
-              type='button'
-              variant='secondary'
-              disabled={busy}
-              onClick={() => requestOpenChange(false)}
-            >
-              Đóng
-            </Button>
-          </div>
-        </form>
+            )}
+          </form.AppField>
+
+          <form.AppField name='isActive'>
+            {(field) => (
+              <field.Checkbox
+                id='role-is-active'
+                label={
+                  role?.isSystem
+                    ? 'Đang hoạt động (vai trò hệ thống không thể tắt)'
+                    : 'Đang hoạt động'
+                }
+                disabled={Boolean(role?.isSystem)}
+              />
+            )}
+          </form.AppField>
+
+          <form.Field
+            name='permissions'
+            validators={{
+              onChange: ({ value }) =>
+                value.length === 0 ? 'Chọn ít nhất một quyền cho vai trò.' : undefined,
+            }}
+          >
+            {(field) => (
+              <fieldset className='account-form rounded-md border p-3'>
+                <legend className='px-1 text-sm font-semibold'>Bộ quyền chi tiết (8 quyền)</legend>
+                <div className='grid gap-2.5'>
+                  {STAFF_PERMISSION_ITEMS.map((item) => {
+                    const lockedAdminPerm = isAdminRole && ADMIN_LOCKED_PERMISSIONS.has(item.value);
+                    return (
+                      <div key={item.value} className='flex items-start gap-2.5'>
+                        <Checkbox
+                          id={`role-perm-${item.value}`}
+                          checked={field.state.value.includes(item.value)}
+                          disabled={busy || lockedAdminPerm}
+                          onCheckedChange={(checked) => {
+                            if (lockedAdminPerm && checked !== true) return;
+                            const nextSet =
+                              checked === true
+                                ? [...new Set([...field.state.value, item.value])]
+                                : field.state.value.filter((entry) => entry !== item.value);
+                            const ordered = STAFF_PERMISSION_ITEMS.map(
+                              (entry) => entry.value,
+                            ).filter((value) => nextSet.includes(value));
+                            field.handleChange(ordered);
+                          }}
+                        />
+                        <div className='leading-tight'>
+                          <Label htmlFor={`role-perm-${item.value}`} className='cursor-pointer'>
+                            {item.label}{' '}
+                            <span className='text-muted font-mono text-xs'>({item.value})</span>
+                            {lockedAdminPerm ? ' · Bắt buộc với Quản trị' : ''}
+                          </Label>
+                          <p className='text-muted mt-0.5 text-xs'>{item.description}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                {field.state.meta.errors[0] && (
+                  <p role='alert' className='field-error mt-2 text-xs font-medium'>
+                    {String(field.state.meta.errors[0])}
+                  </p>
+                )}
+              </fieldset>
+            )}
+          </form.Field>
+
+          <form.AppField
+            name='reason'
+            validators={{
+              onChange: ({ value }) =>
+                validateRequiredText(
+                  value,
+                  isEdit ? 'Vui lòng nhập lý do thay đổi.' : 'Vui lòng nhập lý do tạo vai trò.',
+                ),
+            }}
+          >
+            {(field) => (
+              <field.Input
+                id='role-reason'
+                label={isEdit ? 'Lý do thay đổi' : 'Lý do tạo vai trò'}
+                maxLength={255}
+                required
+              />
+            )}
+          </form.AppField>
+
+          <form.Actions
+            submitLabel={isEdit ? 'Lưu vai trò' : 'Tạo vai trò'}
+            busyLabel='Đang lưu…'
+            cancelLabel='Đóng'
+            onCancel={() => requestOpenChange(false)}
+          />
+        </AppForm>
       </DialogContent>
     </Dialog>
   );
@@ -327,28 +324,41 @@ interface DeleteRoleDialogProps {
 }
 
 function DeleteRoleDialog({ role, onClose, onDelete, onDeleted }: DeleteRoleDialogProps) {
-  const [reason, setReason] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
 
-  async function confirmDelete(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!role || busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      await onDelete(role.id, reason.trim());
-      onDeleted(`Đã xóa vai trò ${role.name}.`);
-      onClose();
-    } catch (cause) {
-      setError(messageOf(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const form = useAppForm({
+    defaultValues: { reason: '' },
+    onSubmit: async ({ value }) => {
+      if (!role) return;
+      const reason = value.reason.trim();
+      if (!reason) {
+        setError('Vui lòng nhập lý do xóa vai trò.');
+        return;
+      }
+      setError('');
+      try {
+        await onDelete(role.id, reason);
+        onDeleted(`Đã xóa vai trò ${role.name}.`);
+        onClose();
+      } catch (cause) {
+        setError(messageOf(cause));
+      }
+    },
+  });
+
+  const busy = useSelector(form.store, (state) => state.isSubmitting);
 
   return (
-    <Dialog open={role !== null} onOpenChange={(nextOpen) => !nextOpen && !busy && onClose()}>
+    <Dialog
+      open={role !== null}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !busy) {
+          setError('');
+          form.reset({ reason: '' });
+          onClose();
+        }
+      }}
+    >
       <DialogContent className='admin-dialog' data-admin-ui='true'>
         <DialogHeader>
           <DialogTitle>Xóa vai trò: {role?.name}</DialogTitle>
@@ -357,27 +367,46 @@ function DeleteRoleDialog({ role, onClose, onDelete, onDeleted }: DeleteRoleDial
             {role?.code}.
           </DialogDescription>
         </DialogHeader>
-        <form className='admin-form account-form' onSubmit={(event) => void confirmDelete(event)}>
-          <FormField label='Lý do xóa vai trò' htmlFor='delete-role-reason'>
-            <Input
-              id='delete-role-reason'
-              value={reason}
+        <AppForm
+          form={form}
+          className='admin-form account-form'
+          error={error}
+          errorTitle='Không thể xóa vai trò'
+        >
+          <form.AppField
+            name='reason'
+            validators={{
+              onChange: ({ value }) =>
+                validateRequiredText(value, 'Vui lòng nhập lý do xóa vai trò.'),
+            }}
+          >
+            {(field) => (
+              <field.Input
+                id='delete-role-reason'
+                label='Lý do xóa vai trò'
+                maxLength={255}
+                required
+              />
+            )}
+          </form.AppField>
+          <div className='admin-actions justify-end'>
+            <Button
+              type='button'
+              variant='secondary'
               disabled={busy}
-              onChange={(event) => setReason(event.target.value)}
-              maxLength={255}
-              required
-            />
-          </FormField>
-          {error && <AlertError title='Không thể xóa vai trò' errors={[error]} />}
-          <div className='admin-actions'>
-            <Button type='submit' variant='destructive' loading={busy} disabled={busy}>
-              {busy ? 'Đang xóa…' : 'Xác nhận xóa'}
-            </Button>
-            <Button type='button' variant='secondary' disabled={busy} onClick={onClose}>
+              onClick={() => {
+                setError('');
+                form.reset({ reason: '' });
+                onClose();
+              }}
+            >
               Hủy
             </Button>
+            <form.SubmitButton variant='destructive' busyLabel='Đang xóa…'>
+              Xác nhận xóa
+            </form.SubmitButton>
           </div>
-        </form>
+        </AppForm>
       </DialogContent>
     </Dialog>
   );
@@ -718,6 +747,7 @@ export function StaffRolesPanel({
       />
 
       <DeleteRoleDialog
+        key={deletingRole?.id ?? 'closed-delete-role'}
         role={deletingRole}
         onClose={() => setDeletingRole(null)}
         onDelete={onDelete}

@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { FormEvent } from 'react';
 import type {
   CreateOrganizationUnitInput,
   OrganizationUnitQuery,
   OrganizationUnitRecord,
   UpdateOrganizationUnitInput,
 } from '@ocop/shared';
+import { useSelector } from '@tanstack/react-form';
 import { useBlocker } from '@tanstack/react-router';
 import AlertError from '@/components/alert-error';
+import { AppForm, useAppForm } from '@/components/form';
 import { FormField } from '@/components/form-field';
 import PageSpin from '@/components/page-spin';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   Combobox,
   ComboboxAnchor,
@@ -32,9 +32,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { ALL, DEFAULT_PAGE_SIZE } from '../../constants/consts';
 import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
+import {
+  buildOrganizationUnitPayload,
+  organizationUnitDefaultValues,
+  validateNonNegativeInteger,
+  validateRequiredText,
+} from '../../lib/admin-crud-forms';
 import { errorText, messageOf } from '../../lib/api-error';
 import { useManagingAgencies } from '../../queries/admin-catalogs';
 import { useOrganizationUnits } from '../../queries/admin-users';
@@ -67,35 +72,49 @@ function UnitFormDialog({
   onSaved,
 }: UnitFormDialogProps) {
   const isEdit = unit !== null;
-  const initialCode = unit?.code ?? '';
-  const initialName = unit?.name ?? '';
-  const initialDescription = unit?.description ?? '';
-  const initialOrder = String(unit?.order ?? defaultOrder);
-  const initialIsActive = unit?.isActive ?? true;
-  const initialManagingAgencyId = unit?.managingAgencyId ?? '';
-
-  const [code, setCode] = useState(initialCode);
-  const [name, setName] = useState(initialName);
-  const [description, setDescription] = useState(initialDescription);
-  const [order, setOrder] = useState(initialOrder);
-  const [isActive, setIsActive] = useState(initialIsActive);
-  const [managingAgencyId, setManagingAgencyId] = useState(initialManagingAgencyId);
-  const [reason, setReason] = useState('');
+  const defaultValues = useMemo(
+    () => organizationUnitDefaultValues(unit, defaultOrder),
+    [unit, defaultOrder],
+  );
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
 
   const agenciesQuery = useManagingAgencies(open);
-  const agencies = agenciesQuery.data ?? [];
+  const agencyOptions = useMemo(
+    () =>
+      (agenciesQuery.data ?? []).map((agency) => ({
+        value: agency.id,
+        label: `${agency.name} (${agency.code})`,
+      })),
+    [agenciesQuery.data],
+  );
 
-  const dirty =
-    open &&
-    (code !== initialCode ||
-      name !== initialName ||
-      description !== initialDescription ||
-      order !== initialOrder ||
-      isActive !== initialIsActive ||
-      managingAgencyId !== initialManagingAgencyId ||
-      reason.trim().length > 0);
+  const form = useAppForm({
+    defaultValues,
+    onSubmit: async ({ value }) => {
+      setError('');
+      const built = buildOrganizationUnitPayload(value, unit);
+      if (!built.ok) {
+        setError(built.message);
+        return;
+      }
+      try {
+        if (built.kind === 'update') {
+          await onUpdate(built.id, built.payload);
+          onSaved(`Đã cập nhật đơn vị ${built.payload.name}.`);
+        } else {
+          await onCreate(built.payload);
+          onSaved(`Đã tạo đơn vị ${built.payload.name}.`);
+        }
+        onOpenChange(false);
+      } catch (cause) {
+        setError(messageOf(cause));
+      }
+    },
+  });
+
+  const isDefaultValue = useSelector(form.store, (state) => state.isDefaultValue);
+  const busy = useSelector(form.store, (state) => state.isSubmitting);
+  const dirty = open && !isDefaultValue;
 
   useBlocker({
     shouldBlockFn: () =>
@@ -115,43 +134,9 @@ function UnitFormDialog({
     ) {
       return;
     }
-    onOpenChange(false);
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
     setError('');
-    try {
-      if (isEdit) {
-        await onUpdate(unit.id, {
-          name,
-          description: description.trim() || null,
-          order: Number(order),
-          isActive,
-          managingAgencyId: managingAgencyId || null,
-          reason,
-        });
-        onSaved(`Đã cập nhật đơn vị ${name}.`);
-      } else {
-        await onCreate({
-          code,
-          name,
-          description: description.trim() || null,
-          order: Number(order),
-          isActive,
-          managingAgencyId: managingAgencyId || null,
-          reason,
-        });
-        onSaved(`Đã tạo đơn vị ${name}.`);
-      }
-      onOpenChange(false);
-    } catch (cause) {
-      setError(messageOf(cause));
-    } finally {
-      setBusy(false);
-    }
+    form.reset(defaultValues);
+    onOpenChange(false);
   }
 
   return (
@@ -167,112 +152,101 @@ function UnitFormDialog({
               : 'Nhập mã, tên đơn vị công tác của cán bộ/giám khảo và liên kết cơ quan chủ trì quản lý (nếu là đơn vị giám khảo).'}
           </DialogDescription>
         </DialogHeader>
-        <form className='admin-form account-form' onSubmit={(event) => void submit(event)}>
+        <AppForm
+          form={form}
+          className='admin-form account-form'
+          error={error}
+          errorTitle='Không thể lưu đơn vị'
+        >
           {!isEdit && (
-            <FormField label='Mã đơn vị (bất biến)' htmlFor='unit-code'>
-              <Input
-                id='unit-code'
-                value={code}
-                disabled={busy}
-                onChange={(event) => setCode(event.target.value)}
-                maxLength={50}
+            <form.AppField
+              name='code'
+              validators={{
+                onChange: ({ value }) => validateRequiredText(value, 'Vui lòng nhập mã đơn vị.'),
+              }}
+            >
+              {(field) => (
+                <field.Input id='unit-code' label='Mã đơn vị (bất biến)' maxLength={50} required />
+              )}
+            </form.AppField>
+          )}
+
+          <form.AppField
+            name='name'
+            validators={{
+              onChange: ({ value }) => validateRequiredText(value, 'Vui lòng nhập tên đơn vị.'),
+            }}
+          >
+            {(field) => <field.Input id='unit-name' label='Tên đơn vị' maxLength={255} required />}
+          </form.AppField>
+
+          <form.AppField name='managingAgencyId'>
+            {(field) => (
+              <field.Combobox
+                id='unit-managing-agency'
+                label='Cơ quan chủ trì (dành cho đơn vị giám khảo)'
+                options={agencyOptions}
+                allowClear
+                clearLabel='Không gắn cơ quan quản lý chuyên ngành'
+                placeholder='Không gắn cơ quan quản lý chuyên ngành'
+                emptyText='Không tìm thấy cơ quan quản lý.'
+              />
+            )}
+          </form.AppField>
+
+          <form.AppField name='description'>
+            {(field) => <field.Input id='unit-description' label='Mô tả' optional='tùy chọn' />}
+          </form.AppField>
+
+          <form.AppField
+            name='order'
+            validators={{
+              onChange: ({ value }) => validateNonNegativeInteger(value),
+            }}
+          >
+            {(field) => (
+              <field.Input
+                id='unit-order'
+                type='number'
+                label='Thứ tự hiển thị'
+                min={0}
+                step={1}
                 required
               />
-            </FormField>
-          )}
-          <FormField label='Tên đơn vị' htmlFor='unit-name'>
-            <Input
-              id='unit-name'
-              value={name}
-              disabled={busy}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={255}
-              required
-            />
-          </FormField>
-          <FormField
-            label='Cơ quan chủ trì (dành cho đơn vị giám khảo)'
-            htmlFor='unit-managing-agency'
+            )}
+          </form.AppField>
+
+          <form.AppField name='isActive'>
+            {(field) => <field.Checkbox id='organization-units-1' label='Nhận tài khoản mới' />}
+          </form.AppField>
+
+          <form.AppField
+            name='reason'
+            validators={{
+              onChange: ({ value }) =>
+                validateRequiredText(
+                  value,
+                  isEdit ? 'Vui lòng nhập lý do thay đổi.' : 'Vui lòng nhập lý do tạo đơn vị.',
+                ),
+            }}
           >
-            <Combobox
-              value={managingAgencyId || ALL}
-              onValueChange={(value) => setManagingAgencyId(value === ALL ? '' : value)}
-              disabled={busy}
-            >
-              <ComboboxAnchor>
-                <ComboboxInput
-                  id='unit-managing-agency'
-                  placeholder='Không gắn cơ quan quản lý chuyên ngành'
-                />
-                <ComboboxTrigger aria-label='Mở danh sách cơ quan chủ trì' />
-              </ComboboxAnchor>
-              <ComboboxContent>
-                <ComboboxEmpty>Không tìm thấy cơ quan quản lý.</ComboboxEmpty>
-                <ComboboxItem value={ALL}>Không gắn cơ quan quản lý chuyên ngành</ComboboxItem>
-                {agencies.map((agency) => (
-                  <ComboboxItem key={agency.id} value={agency.id}>
-                    {agency.name} ({agency.code})
-                  </ComboboxItem>
-                ))}
-              </ComboboxContent>
-            </Combobox>
-          </FormField>
-          <FormField label='Mô tả (tùy chọn)' htmlFor='unit-description'>
-            <Input
-              id='unit-description'
-              value={description}
-              disabled={busy}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </FormField>
-          <FormField label='Thứ tự hiển thị' htmlFor='unit-order'>
-            <Input
-              id='unit-order'
-              type='number'
-              value={order}
-              disabled={busy}
-              onChange={(event) => setOrder(event.target.value)}
-              min={0}
-              step={1}
-              required
-            />
-          </FormField>
-          <div className='inline-flex items-center gap-2'>
-            <Checkbox
-              id='organization-units-1'
-              checked={isActive}
-              onCheckedChange={(checked) => setIsActive(checked === true)}
-              disabled={busy}
-            />
-            <Label htmlFor='organization-units-1' className='cursor-pointer'>
-              Nhận tài khoản mới
-            </Label>
-          </div>
-          <FormField label={<>Lý do {isEdit ? 'thay đổi' : 'tạo đơn vị'}</>} htmlFor='unit-reason'>
-            <Input
-              id='unit-reason'
-              value={reason}
-              disabled={busy}
-              onChange={(event) => setReason(event.target.value)}
-              maxLength={255}
-              required
-            />
-          </FormField>
-          {error && <AlertError title='Không thể lưu đơn vị' errors={[error]} />}
-          <div className='admin-actions'>
-            <Button type='submit' loading={busy} disabled={busy}>
-              {busy ? 'Đang lưu…' : isEdit ? 'Lưu đơn vị' : 'Tạo đơn vị'}
-            </Button>
-            <Button
-              type='button'
-              variant='secondary'
-              disabled={busy}
-              onClick={() => requestOpenChange(false)}
-            >
-              Đóng
-            </Button>
-          </div>
-        </form>
+            {(field) => (
+              <field.Input
+                id='unit-reason'
+                label={isEdit ? 'Lý do thay đổi' : 'Lý do tạo đơn vị'}
+                maxLength={255}
+                required
+              />
+            )}
+          </form.AppField>
+
+          <form.Actions
+            submitLabel={isEdit ? 'Lưu đơn vị' : 'Tạo đơn vị'}
+            busyLabel='Đang lưu…'
+            cancelLabel='Đóng'
+            onCancel={() => requestOpenChange(false)}
+          />
+        </AppForm>
       </DialogContent>
     </Dialog>
   );

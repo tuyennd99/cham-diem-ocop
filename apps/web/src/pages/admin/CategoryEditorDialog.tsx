@@ -1,15 +1,12 @@
-import { useState } from 'react';
-import type { FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import type {
   AdminCategoryRecord,
   CreateAdminCategoryInput,
   UpdateAdminCategoryInput,
 } from '@ocop/shared';
+import { useSelector } from '@tanstack/react-form';
 import { useBlocker } from '@tanstack/react-router';
-import AlertError from '@/components/alert-error';
-import { FormField } from '@/components/form-field';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+import { AppForm, useAppForm } from '@/components/form';
 import {
   Dialog,
   DialogContent,
@@ -17,8 +14,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import {
+  buildCategoryPayload,
+  categoryDefaultValues,
+  validateNonNegativeInteger,
+  validateRequiredText,
+} from '../../lib/admin-crud-forms';
 import { messageOf } from '../../lib/api-error';
 import { useManagingAgencies } from '../../queries/admin-catalogs';
 
@@ -38,35 +39,53 @@ export function CategoryEditorDialog({
   onUpdate,
 }: CategoryEditorDialogProps) {
   const isEdit = category !== null;
-  const initialName = category?.name ?? '';
-  const initialDescription = category?.description ?? '';
-  const initialOrder = String(category?.order ?? 0);
-  const initialIsActive = category?.isActive ?? false;
-  const initialAgencyIds = (category?.managingAgencies ?? []).map((a) => a.id).sort();
-
-  const [name, setName] = useState(initialName);
-  const [description, setDescription] = useState(initialDescription);
-  const [order, setOrder] = useState(initialOrder);
-  const [isActive, setIsActive] = useState(initialIsActive);
-  const [managingAgencyIds, setManagingAgencyIds] = useState<string[]>(initialAgencyIds);
-  const [reason, setReason] = useState('');
+  const defaultValues = useMemo(() => categoryDefaultValues(category), [category]);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
 
   const agenciesQuery = useManagingAgencies(open);
   const agencies = agenciesQuery.data ?? [];
+  const agencyOptions = useMemo(
+    () =>
+      agencies.map((agency) => ({
+        value: agency.id,
+        label: `${agency.name} (${agency.code})`,
+      })),
+    [agencies],
+  );
 
-  const sortedCurrentAgencyIds = [...managingAgencyIds].sort();
-  const agenciesChanged = sortedCurrentAgencyIds.join(',') !== initialAgencyIds.join(',');
+  const form = useAppForm({
+    defaultValues,
+    onSubmit: async ({ value }) => {
+      setError('');
+      const built = buildCategoryPayload(value, category);
+      if (!built.ok) {
+        setError(built.message);
+        return;
+      }
+      try {
+        if (built.kind === 'update') {
+          await onUpdate(built.id, built.payload);
+        } else {
+          await onCreate(built.payload);
+        }
+        onOpenChange(false);
+      } catch (cause) {
+        setError(messageOf(cause));
+      }
+    },
+  });
 
+  const values = useSelector(form.store, (state) => state.values);
+  const busy = useSelector(form.store, (state) => state.isSubmitting);
   const dirty =
     open &&
-    (name !== initialName ||
-      description !== initialDescription ||
-      order !== initialOrder ||
-      isActive !== initialIsActive ||
-      agenciesChanged ||
-      reason.trim().length > 0);
+    (values.name !== defaultValues.name ||
+      values.description !== defaultValues.description ||
+      values.order !== defaultValues.order ||
+      values.isActive !== defaultValues.isActive ||
+      [...values.managingAgencyIds].sort().join(',') !==
+        defaultValues.managingAgencyIds.join(',') ||
+      values.reason.trim().length > 0);
 
   useBlocker({
     shouldBlockFn: () =>
@@ -86,45 +105,9 @@ export function CategoryEditorDialog({
     ) {
       return;
     }
-    onOpenChange(false);
-  }
-
-  function toggleAgency(agencyId: string, checked: boolean) {
-    setManagingAgencyIds((current) =>
-      checked ? [...new Set([...current, agencyId])] : current.filter((id) => id !== agencyId),
-    );
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
     setError('');
-    try {
-      if (isEdit) {
-        await onUpdate(category.id, {
-          name,
-          description: description.trim() || null,
-          order: Number(order),
-          isActive,
-          managingAgencyIds,
-          reason,
-        });
-      } else {
-        await onCreate({
-          name,
-          description: description.trim() || null,
-          order: Number(order),
-          managingAgencyIds,
-          reason,
-        });
-      }
-      onOpenChange(false);
-    } catch (cause) {
-      setError(messageOf(cause));
-    } finally {
-      setBusy(false);
-    }
+    form.reset(defaultValues);
+    onOpenChange(false);
   }
 
   return (
@@ -140,102 +123,93 @@ export function CategoryEditorDialog({
               : 'Danh mục mới được tạo ở trạng thái ngừng mở đăng ký cho tới khi nạp bộ tiêu chí hợp lệ đủ 100 điểm.'}
           </DialogDescription>
         </DialogHeader>
-        <form className='admin-form account-form' onSubmit={(event) => void submit(event)}>
-          <FormField label='Tên danh mục sản phẩm' htmlFor='category-name'>
-            <Input
-              id='category-name'
-              value={name}
-              disabled={busy}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={255}
-              required
-            />
-          </FormField>
-          <FormField label='Mô tả (tùy chọn)' htmlFor='category-description'>
-            <Input
-              id='category-description'
-              value={description}
-              disabled={busy}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </FormField>
-          <FormField label='Thứ tự hiển thị' htmlFor='category-order'>
-            <Input
-              id='category-order'
-              type='number'
-              min={0}
-              step={1}
-              value={order}
-              disabled={busy}
-              onChange={(event) => setOrder(event.target.value)}
-              required
-            />
-          </FormField>
+        <AppForm
+          form={form}
+          className='admin-form account-form'
+          error={error}
+          errorTitle='Không thể lưu danh mục'
+        >
+          <form.AppField
+            name='name'
+            validators={{
+              onChange: ({ value }) =>
+                validateRequiredText(value, 'Vui lòng nhập tên danh mục sản phẩm.'),
+            }}
+          >
+            {(field) => (
+              <field.Input
+                id='category-name'
+                label='Tên danh mục sản phẩm'
+                maxLength={255}
+                required
+              />
+            )}
+          </form.AppField>
 
-          <fieldset className='account-form'>
-            <legend className='text-sm font-semibold'>
-              Cơ quan chủ trì (Phụ lục I Quyết định 26/2026/QĐ-TTg)
-            </legend>
-            <p className='text-muted mb-2 text-xs'>
-              Một phân loại có thể thuộc một hoặc nhiều cơ quan quản lý. Khi duyệt hồ sơ, hệ thống
-              tự động giao cho tất cả giám khảo thuộc các cơ quan này.
-            </p>
-            <div className='grid gap-2'>
-              {agencies.map((agency) => (
-                <div key={agency.id} className='inline-flex items-center gap-2'>
-                  <Checkbox
-                    id={`category-agency-${agency.id}`}
-                    checked={managingAgencyIds.includes(agency.id)}
-                    disabled={busy}
-                    onCheckedChange={(checked) => toggleAgency(agency.id, checked === true)}
-                  />
-                  <Label htmlFor={`category-agency-${agency.id}`} className='cursor-pointer'>
-                    {agency.name} ({agency.code})
-                  </Label>
-                </div>
-              ))}
-            </div>
-          </fieldset>
+          <form.AppField name='description'>
+            {(field) => <field.Input id='category-description' label='Mô tả' optional='tùy chọn' />}
+          </form.AppField>
+
+          <form.AppField
+            name='order'
+            validators={{
+              onChange: ({ value }) => validateNonNegativeInteger(value),
+            }}
+          >
+            {(field) => (
+              <field.Input
+                id='category-order'
+                type='number'
+                label='Thứ tự hiển thị'
+                min={0}
+                step={1}
+                required
+              />
+            )}
+          </form.AppField>
+
+          <form.AppField name='managingAgencyIds'>
+            {(field) => (
+              <field.MultiCombobox
+                id='category-managing-agencies'
+                label='Cơ quan chủ trì (Phụ lục I Quyết định 26/2026/QĐ-TTg)'
+                hint='Một phân loại có thể thuộc một hoặc nhiều cơ quan quản lý. Khi duyệt hồ sơ, hệ thống tự động giao cho tất cả giám khảo thuộc các cơ quan này.'
+                options={agencyOptions}
+                placeholder='Chọn cơ quan chủ trì quản lý…'
+                searchPlaceholder='Tìm cơ quan chủ trì…'
+              />
+            )}
+          </form.AppField>
 
           {isEdit && (
-            <div className='inline-flex items-center gap-2'>
-              <Checkbox
-                id='category-editor-1'
-                checked={isActive}
-                disabled={busy}
-                onCheckedChange={(checked) => setIsActive(checked === true)}
-              />
-              <Label htmlFor='category-editor-1' className='cursor-pointer'>
-                Mở cho đăng ký mới (yêu cầu bộ tiêu chí riêng đang hoạt động và tổng điểm tối đa =
-                100)
-              </Label>
-            </div>
+            <form.AppField name='isActive'>
+              {(field) => (
+                <field.Checkbox
+                  id='category-editor-1'
+                  label='Mở cho đăng ký mới (yêu cầu bộ tiêu chí riêng đang hoạt động và tổng điểm tối đa = 100)'
+                />
+              )}
+            </form.AppField>
           )}
-          <FormField label='Lý do thao tác' htmlFor='category-reason'>
-            <Input
-              id='category-reason'
-              value={reason}
-              disabled={busy}
-              onChange={(event) => setReason(event.target.value)}
-              maxLength={255}
-              required
-            />
-          </FormField>
-          {error && <AlertError title='Không thể lưu danh mục' errors={[error]} />}
-          <div className='admin-actions'>
-            <Button type='submit' loading={busy} disabled={busy}>
-              {busy ? 'Đang lưu…' : isEdit ? 'Lưu danh mục' : 'Tạo danh mục'}
-            </Button>
-            <Button
-              type='button'
-              variant='secondary'
-              disabled={busy}
-              onClick={() => requestOpenChange(false)}
-            >
-              Đóng
-            </Button>
-          </div>
-        </form>
+
+          <form.AppField
+            name='reason'
+            validators={{
+              onChange: ({ value }) => validateRequiredText(value, 'Vui lòng nhập lý do thao tác.'),
+            }}
+          >
+            {(field) => (
+              <field.Input id='category-reason' label='Lý do thao tác' maxLength={255} required />
+            )}
+          </form.AppField>
+
+          <form.Actions
+            submitLabel={isEdit ? 'Lưu danh mục' : 'Tạo danh mục'}
+            busyLabel='Đang lưu…'
+            cancelLabel='Đóng'
+            onCancel={() => requestOpenChange(false)}
+          />
+        </AppForm>
       </DialogContent>
     </Dialog>
   );

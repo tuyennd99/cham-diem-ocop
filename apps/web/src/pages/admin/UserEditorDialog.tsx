@@ -11,23 +11,14 @@ import {
   type UpdateAdminUserProfileInput,
   type UpdateAdminUserStatusInput,
 } from '@ocop/shared';
+import { useSelector } from '@tanstack/react-form';
 import { useBlocker } from '@tanstack/react-router';
 import { STAFF_PERMISSION_LABELS } from '@/constants/permissions';
 import AlertError from '@/components/alert-error';
-import { FormField } from '@/components/form-field';
-import PasswordInput from '@/components/password-input';
+import { AppForm, useAppForm } from '@/components/form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Combobox,
-  ComboboxAnchor,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxTrigger,
-} from '@/components/ui/combobox';
 import {
   Dialog,
   DialogContent,
@@ -35,8 +26,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { validateRequiredText } from '../../lib/admin-crud-forms';
 import {
   staffAccessPayloadForForm,
   staffAccessWouldRevokeSession,
@@ -87,6 +78,7 @@ interface RoleChecklistFieldProps {
   availableRoles: readonly (StaffRoleRecord | StaffRoleSummary)[];
   selectedRoleIds: readonly string[];
   disabled: boolean;
+  error?: string;
   onToggleRole: (roleId: string, checked: boolean) => void;
   onManageRoles?: () => void;
 }
@@ -96,6 +88,7 @@ function RoleChecklistField({
   availableRoles,
   selectedRoleIds,
   disabled,
+  error,
   onToggleRole,
   onManageRoles,
 }: RoleChecklistFieldProps) {
@@ -148,6 +141,11 @@ function RoleChecklistField({
           <p className='text-muted text-xs'>Chưa có vai trò nội bộ đang hoạt động.</p>
         )}
       </div>
+      {error && (
+        <p role='alert' className='field-error text-xs font-medium'>
+          {error}
+        </p>
+      )}
       <div className='border-border border-t pt-2.5'>
         <div className='text-xs font-medium'>Quyền hiệu lực đi kèm (chỉ đọc):</div>
         {effectiveAccess.permissions.length > 0 ? (
@@ -170,38 +168,24 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
   const { open, user } = props;
   const isStaff = Boolean(user && user.kind === USER_KIND.STAFF);
 
-  const [createForm, setCreateForm] = useState(emptyStaffForm);
-  const [profileBaseline, setProfileBaseline] = useState(() => ({
-    fullName: user?.fullName ?? '',
-    phone: user?.phone ?? '',
-  }));
-  const [fullName, setFullName] = useState(user?.fullName ?? '');
-  const [phone, setPhone] = useState(user?.phone ?? '');
-  const [profileReason, setProfileReason] = useState('');
-  const [profileNotice, setProfileNotice] = useState('');
-
   const initialRoleIds = useMemo(
     () => staffRoleIdsForForm(user?.roles?.map((role) => role.id) ?? []),
     [user],
   );
+  const [profileBaseline, setProfileBaseline] = useState(() => ({
+    fullName: user?.fullName ?? '',
+    phone: user?.phone ?? '',
+  }));
   const [accessBaseline, setAccessBaseline] = useState(() => ({
     roleIds: initialRoleIds,
     organizationUnitId: user?.organizationUnitId ?? '',
   }));
-  const [roleIds, setRoleIds] = useState<string[]>(initialRoleIds);
-  const [organizationUnitId, setOrganizationUnitId] = useState(user?.organizationUnitId ?? '');
-  const [accessReason, setAccessReason] = useState('');
-  const [accessNotice, setAccessNotice] = useState('');
-
   const [statusBaseline, setStatusBaseline] = useState(user?.isActive ?? true);
-  const [statusIsActive, setStatusIsActive] = useState(user?.isActive ?? true);
-  const [statusReason, setStatusReason] = useState('');
+
+  const [profileNotice, setProfileNotice] = useState('');
+  const [accessNotice, setAccessNotice] = useState('');
   const [statusNotice, setStatusNotice] = useState('');
-
-  const [password, setPassword] = useState('');
-  const [passwordReason, setPasswordReason] = useState('');
   const [passwordNotice, setPasswordNotice] = useState('');
-
   const [error, setError] = useState('');
   const [activeSection, setActiveSection] = useState<
     'profile' | 'access' | 'status' | 'password' | 'create' | null
@@ -222,51 +206,35 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
     return [...map.values()];
   }, [props.roles, user?.roles]);
 
-  useEffect(() => {
-    if (!open) setPassword('');
-  }, [open]);
+  const editUnitOptions = useMemo(() => {
+    const list = props.units.map((unit) => ({
+      value: unit.id,
+      label: `${unit.name}${unit.isActive ? '' : ' (ngừng nhận tài khoản mới)'}`,
+      disabled: !unit.isActive,
+    }));
+    if (
+      user?.organizationUnitId &&
+      !props.units.some((unit) => unit.id === user.organizationUnitId)
+    ) {
+      list.push({
+        value: user.organizationUnitId,
+        label: `${user.organizationUnit?.name ?? 'Đơn vị hiện tại'} (đang được giữ trên tài khoản)`,
+        disabled: true,
+      });
+    }
+    return list;
+  }, [props.units, user?.organizationUnit?.name, user?.organizationUnitId]);
 
-  const createDirty =
-    open &&
-    !user &&
-    (createForm.email.trim().length > 0 ||
-      createForm.fullName.trim().length > 0 ||
-      createForm.phone.trim().length > 0 ||
-      createForm.password.length > 0 ||
-      createForm.organizationUnitId.length > 0 ||
-      createForm.roleIds.length > 0 ||
-      createForm.reason.trim().length > 0);
-
-  const profileDirty =
-    open &&
-    Boolean(user) &&
-    (fullName !== profileBaseline.fullName ||
-      phone !== profileBaseline.phone ||
-      profileReason.trim().length > 0);
-
-  const accessDirty =
-    open &&
-    isStaff &&
-    (!sameIdSet(roleIds, accessBaseline.roleIds) ||
-      organizationUnitId !== accessBaseline.organizationUnitId ||
-      accessReason.trim().length > 0);
-
-  const statusDirty =
-    open && Boolean(user) && (statusIsActive !== statusBaseline || statusReason.trim().length > 0);
-
-  const passwordDirty =
-    open && Boolean(user) && (password.length > 0 || passwordReason.trim().length > 0);
-
-  const dirty = createDirty || profileDirty || accessDirty || statusDirty || passwordDirty;
-
-  useBlocker({
-    shouldBlockFn: () =>
-      !bypassBlockerRef.current &&
-      getSession() !== null &&
-      dirty &&
-      !window.confirm('Biểu mẫu người dùng có thay đổi chưa lưu. Rời trang và bỏ thay đổi?'),
-    enableBeforeUnload: () => !bypassBlockerRef.current && getSession() !== null && dirty,
-  });
+  const activeUnitOptions = useMemo(
+    () =>
+      props.units
+        .filter((unit) => unit.isActive)
+        .map((unit) => ({
+          value: unit.id,
+          label: unit.name,
+        })),
+    [props.units],
+  );
 
   async function perform(
     section: NonNullable<typeof activeSection>,
@@ -289,6 +257,247 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
     }
   }
 
+  // Form 1: Tạo tài khoản nội bộ
+  const createForm = useAppForm({
+    defaultValues: emptyStaffForm,
+    onSubmit: async ({ value }) => {
+      await perform('create', async () => {
+        const roleIdsPayload = staffRoleIdsForForm(value.roleIds);
+        if (!roleIdsPayload.length) throw new Error('Chọn ít nhất một vai trò nội bộ.');
+        if (!value.organizationUnitId) {
+          throw new Error('Chọn đơn vị công tác cho tài khoản nội bộ.');
+        }
+        validatePasswordBytes(value.password);
+        await props.onCreate({
+          email: value.email,
+          fullName: value.fullName,
+          phone: value.phone || null,
+          password: value.password,
+          organizationUnitId: value.organizationUnitId,
+          roleIds: roleIdsPayload,
+          reason: value.reason,
+        });
+        bypassBlockerRef.current = true;
+        createForm.reset(emptyStaffForm);
+        props.onOpenChange(false);
+        setTimeout(() => {
+          bypassBlockerRef.current = false;
+        }, 0);
+      });
+    },
+  });
+
+  // Form 2: Cập nhật hồ sơ (tách biệt)
+  const profileForm = useAppForm({
+    defaultValues: {
+      email: user?.email ?? '',
+      fullName: user?.fullName ?? '',
+      phone: user?.phone ?? '',
+      reason: '',
+    },
+    onSubmit: async ({ value }) => {
+      if (!user) return;
+      setProfileNotice('');
+      await perform('profile', async () => {
+        await props.onUpdateProfile(user.id, {
+          fullName: value.fullName,
+          phone: value.phone || null,
+          reason: value.reason,
+        });
+        const nextBaseline = { fullName: value.fullName, phone: value.phone };
+        setProfileBaseline(nextBaseline);
+        profileForm.reset({
+          email: user.email,
+          fullName: value.fullName,
+          phone: value.phone,
+          reason: '',
+        });
+        setProfileNotice('Đã lưu thông tin hồ sơ người dùng.');
+      });
+    },
+  });
+
+  // Form 3: Cập nhật vai trò & đơn vị nhân sự (tách biệt)
+  const accessForm = useAppForm({
+    defaultValues: {
+      roleIds: initialRoleIds,
+      organizationUnitId: user?.organizationUnitId ?? '',
+      reason: '',
+    },
+    onSubmit: async ({ value }) => {
+      if (!user || !isStaff) return;
+      setAccessNotice('');
+      const selectedEditRoles = availableRoles.filter((role) => value.roleIds.includes(role.id));
+      const editHasScoringRole = accessOf({
+        kind: USER_KIND.STAFF,
+        roles: selectedEditRoles,
+      }).can(STAFF_PERMISSION.PRODUCT_SCORE);
+      if (value.roleIds.length === 0) {
+        setError('Tài khoản nội bộ phải có ít nhất một vai trò.');
+        return;
+      }
+      if (editHasScoringRole && !value.organizationUnitId) {
+        setError('Giám khảo phải thuộc một đơn vị công tác.');
+        return;
+      }
+      const payload = staffAccessPayloadForForm({
+        roleIds: value.roleIds,
+        organizationUnitId: value.organizationUnitId || null,
+        reason: value.reason,
+      });
+      const beforeRoles = availableRoles.filter((role) => accessBaseline.roleIds.includes(role.id));
+      const afterRoles = availableRoles.filter((role) => payload.roleIds.includes(role.id));
+      const selfWillRevoke =
+        getSession()?.user.id === user.id &&
+        staffAccessWouldRevokeSession(getSession()?.user, afterRoles, payload.organizationUnitId);
+      const accessWillRevoke =
+        !sameIdSet(payload.roleIds, accessBaseline.roleIds) ||
+        (payload.organizationUnitId ?? '') !== accessBaseline.organizationUnitId;
+      if (
+        !window.confirm(
+          `Xác nhận cập nhật vai trò cho ${user.email}?\nTrước: ${formatRoleNames(beforeRoles)}\nSau: ${formatRoleNames(afterRoles)}${accessWillRevoke ? '\n\nCảnh báo: Phiên đăng nhập hiện tại của tài khoản này sẽ bị thu hồi.' : ''}${selfWillRevoke ? ' Phiên làm việc hiện tại của bạn cũng sẽ bị đăng xuất để áp dụng quyền mới.' : ''}`,
+        )
+      ) {
+        return;
+      }
+      await perform('access', async () => {
+        await props.onUpdateAccess(user.id, payload);
+        const nextBaseline = {
+          roleIds: payload.roleIds,
+          organizationUnitId: payload.organizationUnitId ?? '',
+        };
+        setAccessBaseline(nextBaseline);
+        accessForm.reset({
+          roleIds: nextBaseline.roleIds,
+          organizationUnitId: nextBaseline.organizationUnitId,
+          reason: '',
+        });
+        setAccessNotice('Đã lưu vai trò và đơn vị công tác.');
+      });
+    },
+  });
+
+  // Form 4: Khóa / mở trạng thái tài khoản (tách biệt)
+  const statusForm = useAppForm({
+    defaultValues: {
+      isActive: user?.isActive ?? true,
+      reason: '',
+    },
+    onSubmit: async ({ value }) => {
+      if (!user) return;
+      setStatusNotice('');
+      if (!value.isActive && !window.confirm(`Khóa tài khoản ${user.email}?`)) return;
+      await perform('status', async () => {
+        const ok = await props.onUpdateStatus(user.id, {
+          isActive: value.isActive,
+          reason: value.reason,
+        });
+        if (ok) {
+          setStatusBaseline(value.isActive);
+          statusForm.reset({ isActive: value.isActive, reason: '' });
+          setStatusNotice('Đã lưu trạng thái hoạt động của tài khoản.');
+        }
+      });
+    },
+  });
+
+  // Form 5: Đặt lại mật khẩu (tách biệt)
+  const passwordForm = useAppForm({
+    defaultValues: {
+      password: '',
+      reason: '',
+    },
+    onSubmit: async ({ value }) => {
+      if (!user) return;
+      setPasswordNotice('');
+      if (!window.confirm(`Đặt lại mật khẩu cho ${user.email}?`)) return;
+      await perform('password', async () => {
+        validatePasswordBytes(value.password);
+        await props.onResetPassword(user.id, { password: value.password, reason: value.reason });
+        passwordForm.reset({ password: '', reason: '' });
+        setPasswordNotice('Đã đặt lại mật khẩu tài khoản.');
+      });
+    },
+  });
+
+  useEffect(() => {
+    if (!open) {
+      createForm.reset(emptyStaffForm);
+      passwordForm.reset({ password: '', reason: '' });
+      setError('');
+    }
+  }, [open, createForm, passwordForm]);
+
+  const createValues = useSelector(createForm.store, (state) => state.values);
+  const profileValues = useSelector(profileForm.store, (state) => state.values);
+  const accessValues = useSelector(accessForm.store, (state) => state.values);
+  const statusValues = useSelector(statusForm.store, (state) => state.values);
+  const passwordValues = useSelector(passwordForm.store, (state) => state.values);
+
+  const createDirty =
+    open &&
+    !user &&
+    (createValues.email.trim().length > 0 ||
+      createValues.fullName.trim().length > 0 ||
+      createValues.phone.trim().length > 0 ||
+      createValues.password.length > 0 ||
+      createValues.organizationUnitId.length > 0 ||
+      createValues.roleIds.length > 0 ||
+      createValues.reason.trim().length > 0);
+
+  const profileDirty =
+    open &&
+    Boolean(user) &&
+    (profileValues.fullName !== profileBaseline.fullName ||
+      profileValues.phone !== profileBaseline.phone ||
+      profileValues.reason.trim().length > 0);
+
+  const accessDirty =
+    open &&
+    isStaff &&
+    (!sameIdSet(accessValues.roleIds, accessBaseline.roleIds) ||
+      accessValues.organizationUnitId !== accessBaseline.organizationUnitId ||
+      accessValues.reason.trim().length > 0);
+
+  const statusDirty =
+    open &&
+    Boolean(user) &&
+    (statusValues.isActive !== statusBaseline || statusValues.reason.trim().length > 0);
+
+  const passwordDirty =
+    open &&
+    Boolean(user) &&
+    (passwordValues.password.length > 0 || passwordValues.reason.trim().length > 0);
+
+  const dirty = createDirty || profileDirty || accessDirty || statusDirty || passwordDirty;
+
+  useBlocker({
+    shouldBlockFn: () =>
+      !bypassBlockerRef.current &&
+      getSession() !== null &&
+      dirty &&
+      !window.confirm('Biểu mẫu người dùng có thay đổi chưa lưu. Rời trang và bỏ thay đổi?'),
+    enableBeforeUnload: () => !bypassBlockerRef.current && getSession() !== null && dirty,
+  });
+
+  function resetAllForms() {
+    createForm.reset(emptyStaffForm);
+    profileForm.reset({
+      email: user?.email ?? '',
+      fullName: profileBaseline.fullName,
+      phone: profileBaseline.phone,
+      reason: '',
+    });
+    accessForm.reset({
+      roleIds: accessBaseline.roleIds,
+      organizationUnitId: accessBaseline.organizationUnitId,
+      reason: '',
+    });
+    statusForm.reset({ isActive: statusBaseline, reason: '' });
+    passwordForm.reset({ password: '', reason: '' });
+    setError('');
+  }
+
   function changeOpen(nextOpen: boolean) {
     if (!nextOpen && busy) return;
     if (
@@ -300,10 +509,7 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
       return;
     }
     if (!nextOpen) {
-      setPassword('');
-      setPasswordReason('');
-      if (!user) setCreateForm(emptyStaffForm);
-      setError('');
+      resetAllForms();
     }
     props.onOpenChange(nextOpen);
   }
@@ -314,9 +520,7 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
       return;
     }
     bypassBlockerRef.current = true;
-    setCreateForm(emptyStaffForm);
-    setPassword('');
-    setError('');
+    resetAllForms();
     props.onOpenChange(false);
     callback();
     setTimeout(() => {
@@ -326,12 +530,6 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
 
   const noActiveUnit = props.units.every((unit) => !unit.isActive);
   const noActiveRole = props.roles.every((role) => !role.isActive);
-
-  const selectedEditRoles = availableRoles.filter((role) => roleIds.includes(role.id));
-  const editHasScoringRole = accessOf({
-    kind: USER_KIND.STAFF,
-    roles: selectedEditRoles,
-  }).can(STAFF_PERMISSION.PRODUCT_SCORE);
 
   const content = user ? (
     <>
@@ -344,191 +542,135 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
         </DialogDescription>
       </DialogHeader>
       {error && <AlertError title='Không thể thực hiện thao tác' errors={[error]} />}
-      <form
-        className='admin-form account-form filter-card'
-        onSubmit={(event) => {
-          event.preventDefault();
-          setProfileNotice('');
-          void perform('profile', async () => {
-            await props.onUpdateProfile(user.id, {
-              fullName,
-              phone: phone || null,
-              reason: profileReason,
-            });
-            setProfileBaseline({ fullName, phone });
-            setProfileReason('');
-            setProfileNotice('Đã lưu thông tin hồ sơ người dùng.');
-          });
-        }}
-      >
+
+      <AppForm form={profileForm} className='admin-form account-form filter-card'>
         <h3>Hồ sơ</h3>
-        <FormField label='Email' htmlFor='user-editor-1'>
-          <Input id='user-editor-1' value={user.email} readOnly disabled />
-        </FormField>
-        <FormField label='Họ tên' htmlFor='user-editor-2'>
-          <Input
-            id='user-editor-2'
-            value={fullName}
-            disabled={busy}
-            onChange={(event) => setFullName(event.target.value)}
-            maxLength={255}
-            required
-          />
-        </FormField>
-        <FormField label='Số điện thoại' htmlFor='user-editor-3'>
-          <Input
-            id='user-editor-3'
-            value={phone}
-            disabled={busy}
-            onChange={(event) => setPhone(event.target.value)}
-            maxLength={30}
-          />
-        </FormField>
-        <FormField label='Lý do cập nhật hồ sơ' htmlFor='user-editor-4'>
-          <Input
-            id='user-editor-4'
-            value={profileReason}
-            disabled={busy}
-            onChange={(event) => setProfileReason(event.target.value)}
-            maxLength={255}
-            required
-          />
-        </FormField>
+        <profileForm.AppField name='email'>
+          {(field) => <field.Input id='user-editor-1' label='Email' readOnly disabled />}
+        </profileForm.AppField>
+        <profileForm.AppField
+          name='fullName'
+          validators={{
+            onChange: ({ value }) => validateRequiredText(value, 'Vui lòng nhập họ tên.'),
+          }}
+        >
+          {(field) => (
+            <field.Input
+              id='user-editor-2'
+              label='Họ tên'
+              disabled={busy}
+              maxLength={255}
+              required
+            />
+          )}
+        </profileForm.AppField>
+        <profileForm.AppField name='phone'>
+          {(field) => (
+            <field.Input id='user-editor-3' label='Số điện thoại' disabled={busy} maxLength={30} />
+          )}
+        </profileForm.AppField>
+        <profileForm.AppField
+          name='reason'
+          validators={{
+            onChange: ({ value }) =>
+              validateRequiredText(value, 'Vui lòng nhập lý do cập nhật hồ sơ.'),
+          }}
+        >
+          {(field) => (
+            <field.Input
+              id='user-editor-4'
+              label='Lý do cập nhật hồ sơ'
+              disabled={busy}
+              maxLength={255}
+              required
+            />
+          )}
+        </profileForm.AppField>
         {profileNotice && (
           <p className='form-message' role='status'>
             {profileNotice}
           </p>
         )}
         <div className='admin-actions'>
-          <Button
-            type='submit'
-            variant='secondary'
-            loading={activeSection === 'profile'}
-            disabled={busy}
-          >
-            {activeSection === 'profile' ? 'Đang lưu…' : 'Lưu hồ sơ'}
-          </Button>
+          <profileForm.SubmitButton variant='secondary' busyLabel='Đang lưu…' disabled={busy}>
+            Lưu hồ sơ
+          </profileForm.SubmitButton>
         </div>
-      </form>
+      </AppForm>
 
       {isStaff && (
-        <form
-          className='admin-form account-form filter-card'
-          onSubmit={(event) => {
-            event.preventDefault();
-            setAccessNotice('');
-            if (roleIds.length === 0) {
-              setError('Tài khoản nội bộ phải có ít nhất một vai trò.');
-              return;
-            }
-            if (editHasScoringRole && !organizationUnitId) {
-              setError('Giám khảo phải thuộc một đơn vị công tác.');
-              return;
-            }
-            const payload = staffAccessPayloadForForm({
-              roleIds,
-              organizationUnitId: organizationUnitId || null,
-              reason: accessReason,
-            });
-            const beforeRoles = availableRoles.filter((role) =>
-              accessBaseline.roleIds.includes(role.id),
-            );
-            const afterRoles = availableRoles.filter((role) => payload.roleIds.includes(role.id));
-            const selfWillRevoke =
-              getSession()?.user.id === user.id &&
-              staffAccessWouldRevokeSession(
-                getSession()?.user,
-                afterRoles,
-                payload.organizationUnitId,
-              );
-            const accessWillRevoke =
-              !sameIdSet(payload.roleIds, accessBaseline.roleIds) ||
-              (payload.organizationUnitId ?? '') !== accessBaseline.organizationUnitId;
-            if (
-              !window.confirm(
-                `Xác nhận cập nhật vai trò cho ${user.email}?\nTrước: ${formatRoleNames(beforeRoles)}\nSau: ${formatRoleNames(afterRoles)}${accessWillRevoke ? '\n\nCảnh báo: Phiên đăng nhập hiện tại của tài khoản này sẽ bị thu hồi.' : ''}${selfWillRevoke ? ' Phiên làm việc hiện tại của bạn cũng sẽ bị đăng xuất để áp dụng quyền mới.' : ''}`,
-              )
-            ) {
-              return;
-            }
-            void perform('access', async () => {
-              await props.onUpdateAccess(user.id, payload);
-              setAccessBaseline({
-                roleIds: payload.roleIds,
-                organizationUnitId: payload.organizationUnitId ?? '',
-              });
-              setAccessReason('');
-              setAccessNotice('Đã lưu vai trò và đơn vị công tác.');
-            });
-          }}
-        >
+        <AppForm form={accessForm} className='admin-form account-form filter-card'>
           <h3>Vai trò và đơn vị</h3>
           <p className='text-muted text-xs'>
             Chọn một hoặc nhiều vai trò nội bộ. Tài khoản nội bộ độc lập hoàn toàn với tài khoản
             người đăng ký.
           </p>
-          <RoleChecklistField
-            idPrefix='user-edit'
-            availableRoles={availableRoles}
-            selectedRoleIds={roleIds}
-            disabled={busy}
-            onToggleRole={(roleId, checked) =>
-              setRoleIds((current) =>
-                staffRoleIdsForForm(
-                  checked ? [...current, roleId] : current.filter((item) => item !== roleId),
-                ),
-              )
-            }
-            onManageRoles={
-              props.onManageRoles
-                ? () =>
-                    jumpToTab(
-                      'Bạn có thay đổi chưa lưu. Rời hộp thoại để chuyển sang Quản lý vai trò?',
-                      props.onManageRoles,
-                    )
-                : undefined
-            }
-          />
-          <FormField label='Đơn vị công tác' htmlFor='user-editor-5'>
-            <Combobox
-              value={organizationUnitId}
-              onValueChange={setOrganizationUnitId}
-              disabled={busy}
-            >
-              <ComboboxAnchor>
-                <ComboboxInput id='user-editor-5' placeholder='Chưa gán đơn vị' />
-                <ComboboxTrigger aria-label='Mở danh sách đơn vị công tác' />
-              </ComboboxAnchor>
-              <ComboboxContent>
-                <ComboboxEmpty>Không tìm thấy đơn vị phù hợp.</ComboboxEmpty>
-                {props.units.map((unit) => (
-                  <ComboboxItem key={unit.id} value={unit.id} disabled={!unit.isActive}>
-                    {unit.name}
-                    {unit.isActive ? '' : ' (ngừng nhận tài khoản mới)'}
-                  </ComboboxItem>
-                ))}
-                {user.organizationUnitId &&
-                  !props.units.some((unit) => unit.id === user.organizationUnitId) && (
-                    <ComboboxItem value={user.organizationUnitId} disabled>
-                      {user.organizationUnit?.name ?? 'Đơn vị hiện tại'} (đang được giữ trên tài
-                      khoản)
-                    </ComboboxItem>
-                  )}
-              </ComboboxContent>
-            </Combobox>
-          </FormField>
-          <FormField label='Lý do thay đổi vai trò/đơn vị' htmlFor='user-editor-6'>
-            <Input
-              id='user-editor-6'
-              value={accessReason}
-              disabled={busy}
-              onChange={(event) => setAccessReason(event.target.value)}
-              maxLength={255}
-              required
-            />
-          </FormField>
-          {(!sameIdSet(roleIds, accessBaseline.roleIds) ||
-            organizationUnitId !== accessBaseline.organizationUnitId) && (
+          <accessForm.Field
+            name='roleIds'
+            validators={{
+              onChange: ({ value }) =>
+                value.length === 0 ? 'Tài khoản nội bộ phải có ít nhất một vai trò.' : undefined,
+            }}
+          >
+            {(field) => (
+              <RoleChecklistField
+                idPrefix='user-edit'
+                availableRoles={availableRoles}
+                selectedRoleIds={field.state.value}
+                disabled={busy}
+                error={field.state.meta.errors[0] ? String(field.state.meta.errors[0]) : undefined}
+                onToggleRole={(roleId, checked) =>
+                  field.handleChange(
+                    staffRoleIdsForForm(
+                      checked
+                        ? [...field.state.value, roleId]
+                        : field.state.value.filter((item) => item !== roleId),
+                    ),
+                  )
+                }
+                onManageRoles={
+                  props.onManageRoles
+                    ? () =>
+                        jumpToTab(
+                          'Bạn có thay đổi chưa lưu. Rời hộp thoại để chuyển sang Quản lý vai trò?',
+                          props.onManageRoles,
+                        )
+                    : undefined
+                }
+              />
+            )}
+          </accessForm.Field>
+          <accessForm.AppField name='organizationUnitId'>
+            {(field) => (
+              <field.Combobox
+                id='user-editor-5'
+                label='Đơn vị công tác'
+                options={editUnitOptions}
+                placeholder='Chưa gán đơn vị'
+                emptyText='Không tìm thấy đơn vị phù hợp.'
+                disabled={busy}
+              />
+            )}
+          </accessForm.AppField>
+          <accessForm.AppField
+            name='reason'
+            validators={{
+              onChange: ({ value }) =>
+                validateRequiredText(value, 'Vui lòng nhập lý do thay đổi vai trò/đơn vị.'),
+            }}
+          >
+            {(field) => (
+              <field.Input
+                id='user-editor-6'
+                label='Lý do thay đổi vai trò/đơn vị'
+                disabled={busy}
+                maxLength={255}
+                required
+              />
+            )}
+          </accessForm.AppField>
+          {(!sameIdSet(accessValues.roleIds, accessBaseline.roleIds) ||
+            accessValues.organizationUnitId !== accessBaseline.organizationUnitId) && (
             <p className='text-xs font-medium text-amber-700 dark:text-amber-400' role='status'>
               Cảnh báo thu hồi phiên: Thay đổi vai trò hoặc đơn vị công tác sẽ thu hồi các phiên
               đăng nhập hiện tại của tài khoản này
@@ -541,133 +683,100 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
             </p>
           )}
           <div className='admin-actions'>
-            <Button
-              type='submit'
-              variant='secondary'
-              loading={activeSection === 'access'}
-              disabled={busy}
-            >
-              {activeSection === 'access' ? 'Đang lưu…' : 'Lưu vai trò và đơn vị'}
-            </Button>
+            <accessForm.SubmitButton variant='secondary' busyLabel='Đang lưu…' disabled={busy}>
+              Lưu vai trò và đơn vị
+            </accessForm.SubmitButton>
           </div>
-        </form>
+        </AppForm>
       )}
 
-      <form
-        className='admin-form account-form filter-card'
-        onSubmit={(event) => {
-          event.preventDefault();
-          setStatusNotice('');
-          if (!statusIsActive && !window.confirm(`Khóa tài khoản ${user.email}?`)) return;
-          void perform('status', async () => {
-            const ok = await props.onUpdateStatus(user.id, {
-              isActive: statusIsActive,
-              reason: statusReason,
-            });
-            if (ok) {
-              setStatusBaseline(statusIsActive);
-              setStatusReason('');
-              setStatusNotice('Đã lưu trạng thái hoạt động của tài khoản.');
-            }
-          });
-        }}
-      >
+      <AppForm form={statusForm} className='admin-form account-form filter-card'>
         <h3>Trạng thái</h3>
-        <div className='inline-flex items-center gap-2'>
-          <Checkbox
-            id='user-editor-7'
-            checked={statusIsActive}
-            onCheckedChange={(checked) => setStatusIsActive(checked === true)}
-            disabled={busy}
-          />
-          <Label htmlFor='user-editor-7' className='cursor-pointer'>
-            Đang hoạt động
-          </Label>
-        </div>
-        <FormField label='Lý do thay đổi trạng thái' htmlFor='user-editor-8'>
-          <Input
-            id='user-editor-8'
-            value={statusReason}
-            disabled={busy}
-            onChange={(event) => setStatusReason(event.target.value)}
-            maxLength={255}
-            required
-          />
-        </FormField>
+        <statusForm.AppField name='isActive'>
+          {(field) => <field.Checkbox id='user-editor-7' label='Đang hoạt động' disabled={busy} />}
+        </statusForm.AppField>
+        <statusForm.AppField
+          name='reason'
+          validators={{
+            onChange: ({ value }) =>
+              validateRequiredText(value, 'Vui lòng nhập lý do thay đổi trạng thái.'),
+          }}
+        >
+          {(field) => (
+            <field.Input
+              id='user-editor-8'
+              label='Lý do thay đổi trạng thái'
+              disabled={busy}
+              maxLength={255}
+              required
+            />
+          )}
+        </statusForm.AppField>
         {statusNotice && (
           <p className='form-message' role='status'>
             {statusNotice}
           </p>
         )}
         <div className='admin-actions'>
-          <Button
-            type='submit'
-            variant='secondary'
-            loading={activeSection === 'status'}
-            disabled={busy}
-          >
-            {activeSection === 'status' ? 'Đang lưu…' : 'Lưu trạng thái'}
-          </Button>
+          <statusForm.SubmitButton variant='secondary' busyLabel='Đang lưu…' disabled={busy}>
+            Lưu trạng thái
+          </statusForm.SubmitButton>
         </div>
-      </form>
+      </AppForm>
 
-      <form
-        className='admin-form account-form filter-card'
-        onSubmit={(event) => {
-          event.preventDefault();
-          setPasswordNotice('');
-          if (!window.confirm(`Đặt lại mật khẩu cho ${user.email}?`)) return;
-          void perform('password', async () => {
-            validatePasswordBytes(password);
-            await props.onResetPassword(user.id, { password, reason: passwordReason });
-            setPassword('');
-            setPasswordReason('');
-            setPasswordNotice('Đã đặt lại mật khẩu tài khoản.');
-          });
-        }}
-      >
+      <AppForm form={passwordForm} className='admin-form account-form filter-card'>
         <h3>Đặt lại mật khẩu</h3>
-        <FormField
-          label={<>Mật khẩu mới ({isStaff ? 'tối thiểu 12 ký tự' : 'tối thiểu 8 ký tự'})</>}
-          htmlFor='user-editor-9'
+        <passwordForm.AppField
+          name='password'
+          validators={{
+            onChange: ({ value }) => {
+              const min = isStaff ? 12 : 8;
+              if (!value) return 'Vui lòng nhập mật khẩu mới.';
+              if (value.length < min) return `Mật khẩu mới phải có ít nhất ${min} ký tự.`;
+              return undefined;
+            },
+          }}
         >
-          <PasswordInput
-            id='user-editor-9'
-            value={password}
-            disabled={busy}
-            onChange={(event) => setPassword(event.target.value)}
-            minLength={isStaff ? 12 : 8}
-            maxLength={72}
-            autoComplete='new-password'
-            required
-          />
-        </FormField>
-        <FormField label='Lý do đặt lại mật khẩu' htmlFor='user-editor-10'>
-          <Input
-            id='user-editor-10'
-            value={passwordReason}
-            disabled={busy}
-            onChange={(event) => setPasswordReason(event.target.value)}
-            maxLength={255}
-            required
-          />
-        </FormField>
+          {(field) => (
+            <field.Password
+              id='user-editor-9'
+              label={`Mật khẩu mới (${isStaff ? 'tối thiểu 12 ký tự' : 'tối thiểu 8 ký tự'})`}
+              disabled={busy}
+              minLength={isStaff ? 12 : 8}
+              maxLength={72}
+              autoComplete='new-password'
+              required
+            />
+          )}
+        </passwordForm.AppField>
+        <passwordForm.AppField
+          name='reason'
+          validators={{
+            onChange: ({ value }) =>
+              validateRequiredText(value, 'Vui lòng nhập lý do đặt lại mật khẩu.'),
+          }}
+        >
+          {(field) => (
+            <field.Input
+              id='user-editor-10'
+              label='Lý do đặt lại mật khẩu'
+              disabled={busy}
+              maxLength={255}
+              required
+            />
+          )}
+        </passwordForm.AppField>
         {passwordNotice && (
           <p className='form-message' role='status'>
             {passwordNotice}
           </p>
         )}
         <div className='admin-actions'>
-          <Button
-            type='submit'
-            variant='secondary'
-            loading={activeSection === 'password'}
-            disabled={busy}
-          >
-            {activeSection === 'password' ? 'Đang lưu…' : 'Đặt lại mật khẩu'}
-          </Button>
+          <passwordForm.SubmitButton variant='secondary' busyLabel='Đang lưu…' disabled={busy}>
+            Đặt lại mật khẩu
+          </passwordForm.SubmitButton>
         </div>
-      </form>
+      </AppForm>
     </>
   ) : (
     <>
@@ -678,137 +787,145 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
         </DialogDescription>
       </DialogHeader>
       {error && <AlertError title='Không thể thực hiện thao tác' errors={[error]} />}
-      <form
-        className='admin-form account-form'
-        onSubmit={(event) => {
-          event.preventDefault();
-          void perform('create', async () => {
-            const roleIdsPayload = staffRoleIdsForForm(createForm.roleIds);
-            if (!roleIdsPayload.length) throw new Error('Chọn ít nhất một vai trò nội bộ.');
-            if (!createForm.organizationUnitId) {
-              throw new Error('Chọn đơn vị công tác cho tài khoản nội bộ.');
-            }
-            validatePasswordBytes(createForm.password);
-            await props.onCreate({
-              email: createForm.email,
-              fullName: createForm.fullName,
-              phone: createForm.phone || null,
-              password: createForm.password,
-              organizationUnitId: createForm.organizationUnitId,
-              roleIds: roleIdsPayload,
-              reason: createForm.reason,
-            });
-            bypassBlockerRef.current = true;
-            setCreateForm(emptyStaffForm);
-            setPassword('');
-            props.onOpenChange(false);
-            setTimeout(() => {
-              bypassBlockerRef.current = false;
-            }, 0);
-          });
-        }}
-      >
-        <FormField label='Email' htmlFor='user-editor-11'>
-          <Input
-            id='user-editor-11'
-            type='email'
-            value={createForm.email}
-            disabled={busy}
-            onChange={(event) => setCreateForm({ ...createForm, email: event.target.value })}
-            maxLength={320}
-            autoComplete='off'
-            required
-          />
-        </FormField>
-        <FormField label='Họ tên' htmlFor='user-editor-12'>
-          <Input
-            id='user-editor-12'
-            value={createForm.fullName}
-            disabled={busy}
-            onChange={(event) => setCreateForm({ ...createForm, fullName: event.target.value })}
-            maxLength={255}
-            required
-          />
-        </FormField>
-        <FormField label='Số điện thoại' htmlFor='user-editor-13'>
-          <Input
-            id='user-editor-13'
-            type='tel'
-            value={createForm.phone}
-            disabled={busy}
-            onChange={(event) => setCreateForm({ ...createForm, phone: event.target.value })}
-            maxLength={30}
-          />
-        </FormField>
-        <FormField label='Mật khẩu tạm thời (tối thiểu 12 ký tự)' htmlFor='user-editor-14'>
-          <PasswordInput
-            id='user-editor-14'
-            value={createForm.password}
-            disabled={busy}
-            onChange={(event) => setCreateForm({ ...createForm, password: event.target.value })}
-            minLength={12}
-            maxLength={72}
-            autoComplete='new-password'
-            required
-          />
-        </FormField>
-        <FormField label='Đơn vị công tác' htmlFor='user-editor-15'>
-          <Combobox
-            value={createForm.organizationUnitId}
-            disabled={busy}
-            onValueChange={(value) => setCreateForm({ ...createForm, organizationUnitId: value })}
-          >
-            <ComboboxAnchor>
-              <ComboboxInput id='user-editor-15' placeholder='Chọn đơn vị' />
-              <ComboboxTrigger aria-label='Mở danh sách đơn vị công tác' />
-            </ComboboxAnchor>
-            <ComboboxContent>
-              <ComboboxEmpty>Không tìm thấy đơn vị phù hợp.</ComboboxEmpty>
-              {props.units
-                .filter((unit) => unit.isActive)
-                .map((unit) => (
-                  <ComboboxItem key={unit.id} value={unit.id}>
-                    {unit.name}
-                  </ComboboxItem>
-                ))}
-            </ComboboxContent>
-          </Combobox>
-        </FormField>
-        <RoleChecklistField
-          idPrefix='user-create'
-          availableRoles={props.roles.filter((role) => role.isActive)}
-          selectedRoleIds={createForm.roleIds}
-          disabled={busy}
-          onToggleRole={(roleId, checked) =>
-            setCreateForm((current) => ({
-              ...current,
-              roleIds: staffRoleIdsForForm(
-                checked
-                  ? [...current.roleIds, roleId]
-                  : current.roleIds.filter((item) => item !== roleId),
-              ),
-            }))
-          }
-          onManageRoles={
-            props.onManageRoles
-              ? () =>
-                  jumpToTab(
-                    'Bạn đã nhập thông tin tài khoản. Bỏ nội dung đang nhập để chuyển sang Quản lý vai trò?',
-                    props.onManageRoles,
-                  )
-              : undefined
-          }
-        />
-        <FormField label='Lý do tạo tài khoản' htmlFor='user-editor-16'>
-          <Input
-            id='user-editor-16'
-            value={createForm.reason}
-            disabled={busy}
-            onChange={(event) => setCreateForm({ ...createForm, reason: event.target.value })}
-            maxLength={255}
-            required
-          />
-        </FormField>
+      <AppForm form={createForm} className='admin-form account-form'>
+        <createForm.AppField
+          name='email'
+          validators={{
+            onChange: ({ value }) => validateRequiredText(value, 'Vui lòng nhập email.'),
+          }}
+        >
+          {(field) => (
+            <field.Input
+              id='user-editor-11'
+              label='Email'
+              type='email'
+              disabled={busy}
+              maxLength={320}
+              autoComplete='off'
+              required
+            />
+          )}
+        </createForm.AppField>
+        <createForm.AppField
+          name='fullName'
+          validators={{
+            onChange: ({ value }) => validateRequiredText(value, 'Vui lòng nhập họ tên.'),
+          }}
+        >
+          {(field) => (
+            <field.Input
+              id='user-editor-12'
+              label='Họ tên'
+              disabled={busy}
+              maxLength={255}
+              required
+            />
+          )}
+        </createForm.AppField>
+        <createForm.AppField name='phone'>
+          {(field) => (
+            <field.Input
+              id='user-editor-13'
+              label='Số điện thoại'
+              type='tel'
+              disabled={busy}
+              maxLength={30}
+            />
+          )}
+        </createForm.AppField>
+        <createForm.AppField
+          name='password'
+          validators={{
+            onChange: ({ value }) => {
+              if (!value) return 'Vui lòng nhập mật khẩu tạm thời.';
+              if (value.length < 12) return 'Mật khẩu tạm thời phải có ít nhất 12 ký tự.';
+              return undefined;
+            },
+          }}
+        >
+          {(field) => (
+            <field.Password
+              id='user-editor-14'
+              label='Mật khẩu tạm thời (tối thiểu 12 ký tự)'
+              disabled={busy}
+              minLength={12}
+              maxLength={72}
+              autoComplete='new-password'
+              required
+            />
+          )}
+        </createForm.AppField>
+        <createForm.AppField
+          name='organizationUnitId'
+          validators={{
+            onChange: ({ value }) =>
+              !value ? 'Chọn đơn vị công tác cho tài khoản nội bộ.' : undefined,
+          }}
+        >
+          {(field) => (
+            <field.Combobox
+              id='user-editor-15'
+              label='Đơn vị công tác'
+              options={activeUnitOptions}
+              placeholder='Chọn đơn vị'
+              emptyText='Không tìm thấy đơn vị phù hợp.'
+              disabled={busy}
+              required
+            />
+          )}
+        </createForm.AppField>
+        <createForm.Field
+          name='roleIds'
+          validators={{
+            onChange: ({ value }) =>
+              value.length === 0 ? 'Chọn ít nhất một vai trò nội bộ.' : undefined,
+          }}
+        >
+          {(field) => (
+            <RoleChecklistField
+              idPrefix='user-create'
+              availableRoles={props.roles.filter((role) => role.isActive)}
+              selectedRoleIds={field.state.value}
+              disabled={busy}
+              error={field.state.meta.errors[0] ? String(field.state.meta.errors[0]) : undefined}
+              onToggleRole={(roleId, checked) =>
+                field.handleChange(
+                  staffRoleIdsForForm(
+                    checked
+                      ? [...field.state.value, roleId]
+                      : field.state.value.filter((item) => item !== roleId),
+                  ),
+                )
+              }
+              onManageRoles={
+                props.onManageRoles
+                  ? () =>
+                      jumpToTab(
+                        'Bạn đã nhập thông tin tài khoản. Bỏ nội dung đang nhập để chuyển sang Quản lý vai trò?',
+                        props.onManageRoles,
+                      )
+                  : undefined
+              }
+            />
+          )}
+        </createForm.Field>
+        <createForm.AppField
+          name='reason'
+          validators={{
+            onChange: ({ value }) =>
+              validateRequiredText(value, 'Vui lòng nhập lý do tạo tài khoản.'),
+          }}
+        >
+          {(field) => (
+            <field.Input
+              id='user-editor-16'
+              label='Lý do tạo tài khoản'
+              disabled={busy}
+              maxLength={255}
+              required
+            />
+          )}
+        </createForm.AppField>
         {(noActiveUnit || noActiveRole) && (
           <div className='space-y-2'>
             <AlertError
@@ -856,13 +973,12 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
           </div>
         )}
         <div className='admin-actions'>
-          <Button
-            type='submit'
-            loading={activeSection === 'create'}
+          <createForm.SubmitButton
+            busyLabel='Đang tạo…'
             disabled={busy || noActiveUnit || noActiveRole}
           >
-            {activeSection === 'create' ? 'Đang tạo…' : 'Tạo tài khoản'}
-          </Button>
+            Tạo tài khoản
+          </createForm.SubmitButton>
           <Button
             type='button'
             variant='secondary'
@@ -872,7 +988,7 @@ export function UserEditorDialog(props: UserEditorDialogProps) {
             Đóng
           </Button>
         </div>
-      </form>
+      </AppForm>
     </>
   );
 
