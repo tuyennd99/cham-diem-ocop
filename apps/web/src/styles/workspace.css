@@ -1561,12 +1561,14 @@ body:has(.application-shell) {
 }
 
 :root[data-density='compact'],
+:root[data-density='compact'] .admin-dialog[data-admin-ui='true'],
 [data-density='compact'] {
   --admin-control-height: 36px;
   --admin-small-control-height: 32px;
 }
 
 :root[data-density='comfortable'],
+:root[data-density='comfortable'] .admin-dialog[data-admin-ui='true'],
 [data-density='comfortable'] {
   --admin-control-height: 44px;
   --admin-small-control-height: 40px;
@@ -2397,22 +2399,71 @@ body:has(.application-shell) {
   }
 
   [data-density='comfortable']
-    :is(
-      .button:not(.attachment-link-btn),
+    :where(
+      button:not([data-slot='checkbox']),
+      .button,
+      .attachment-link-btn,
       [data-slot='select-trigger'],
+      [data-slot='combobox-anchor'],
+      [data-slot='tabs-trigger'],
+      .tab-item,
       .pagination a,
       .pagination button
     ) {
     min-height: 44px;
+    min-width: 44px;
     height: auto;
   }
 
+  [data-density='comfortable'] .button.attachment-link-btn {
+    min-height: 44px;
+    min-width: 44px;
+    align-items: center;
+    padding-block: 8px;
+  }
+
   [data-density='comfortable']
-    :is(.button[data-size='icon'], .button[data-size='icon-sm'], .button[data-size='icon-xs']) {
+    :where(
+      .button[data-size='icon'],
+      .button[data-size='icon-sm'],
+      .button[data-size='icon-xs'],
+      [data-slot='dialog-close'],
+      [data-slot='combobox-trigger'],
+      [data-slot='combobox-cancel'],
+      [data-slot='combobox-badge-item-delete']
+    ) {
     min-width: 44px;
     min-height: 44px;
     width: 44px;
     height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  [data-density='comfortable'] [data-slot='dialog-close'] {
+    top: 8px;
+    right: 8px;
+  }
+
+  [data-density='comfortable'] [data-slot='combobox-anchor'] {
+    padding-right: 0;
+  }
+
+  [data-density='comfortable']
+    :where(input:not([type='checkbox']):not([type='radio']):not([type='file']), select, textarea) {
+    min-height: 44px;
+  }
+
+  [data-density='comfortable'] [data-slot='checkbox'] {
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    min-height: 20px;
+  }
+
+  [data-density='comfortable'] [data-slot='checkbox']::after {
+    inset: -12px;
   }
 
   [data-admin-ui='true'] .application-sidebar nav a,

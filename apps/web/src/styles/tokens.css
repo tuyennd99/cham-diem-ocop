@@ -159,8 +159,8 @@
   }
 
   :focus-visible {
-    outline: 1px solid var(--ring);
-    outline-offset: 0;
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
@@ -349,8 +349,8 @@
 .field input:not([data-slot='combobox-input']):focus,
 .field select:focus,
 .field [data-slot='combobox-anchor'][data-focused] {
-  outline: 1px solid rgb(22 101 52 / 35%);
-  outline-offset: 0;
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
   border-color: var(--accent);
 }
 
