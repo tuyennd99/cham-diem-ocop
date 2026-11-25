@@ -1,5 +1,28 @@
 # Progress
 
+## 2026-11-24 — Hoàn tất 20/20 DB test và vệ sinh backlog GitHub (#110, thuộc đặc tả #106)
+
+Đặc tả: [2026-11-24-remaining-debt-editor-forms-a11y-and-backlog-spec.md](docs/superpowers/specs/2026-11-24-remaining-debt-editor-forms-a11y-and-backlog-spec.md).
+
+- **Đã xác minh 2 bộ DB test còn sót trên `HEAD` (`81c6b03`) bằng PostgreSQL cục bộ cô lập (`127.0.0.1:5432/ocop`)**:
+  - Lệnh: `DATABASE_URL="postgresql://ocop_app:change-me@127.0.0.1:5432/ocop?schema=public" pnpm --filter @ocop/api test:db -- --runTestsByPath test/seed.db-spec.ts test/admin-foundation-migration.db-spec.ts`
+  - Kết quả: PASS — 2/2 suites, 9/9 tests (`20.565 s`). Kết hợp với 18/20 bộ DB test (179/179 tests) đã chạy trên `a1f0362`/`81c6b03`, toàn dự án đạt đủ **20/20 bộ DB test (188/188 tests)** xanh trên `HEAD`.
+  - Đã kiểm tra và dọn sạch schema tạm `ocop_test_*` trên `127.0.0.1:5432/ocop` (`Remaining test schemas: []`). Không chạm cổng tunnel cloud `:15432`.
+- **Cập nhật trạng thái issue `#46`–`#51` trên GitHub**:
+  - Đã bình luận bằng chứng thực và đóng: `#46` (gỡ `lodash`/`@base-ui/react`/`@tanstack/react-router-ssr-query` và giới hạn `reactClickToComponent()` trong `mode === 'development'`), `#47` (form xác thực dùng `useAppForm`, danh sách tài khoản mẫu giới hạn ở `DEV`, ô mật khẩu trống mặc định, tách `auth-flows.ts` ở `#98`), `#50` (hoàn tất vượt mức bởi `#89`/`#90`/`#91`/`#92`, xóa `AdminRepository`/`AdminService`).
+  - Đã bình luận liên kết kế thừa trên `#48` → `#108`, `#49` → `#109`, `#51` → `#107` (giữ mở cho tới khi các ticket con tương ứng hoàn tất và qua kiểm chứng).
+- **Bảng rà soát phân loại issue mở cũ `#1`–`#45`** (chưa tự đóng, chờ người dùng xác nhận):
+
+| Nhóm | Issue | Phân loại | Bằng chứng thực tế trong mã nguồn / test |
+|---|---|---|---|
+| Xác thực Google & OTP | `#1` | Đã triển khai & xác minh | `AuthRepository`/`AuthService` (commits `5a40dd1`, `9b7c92d`, `2a116b2`, `3a8bfbe`, `137cdba`), `test/auth.db-spec.ts` PASS |
+| 4 vai trò & luồng duyệt/chấm | `#7`, `#8`, `#10`, `#11`, `#12`, `#13` | Đã triển khai & xác minh | Migration `0019` + RBAC 8 quyền (`#70`–`#74`) + `judge-assignment.ts` (`#82`–`#84`), `workflow-issues-6-to-13.db-spec.ts` & `judge-assignment.db-spec.ts` PASS |
+| 4 vai trò (spec cha & di sản Sự kiện) | `#6`, `#9` | Còn tồn đọng / Di sản | `#9` (bỏ tính năng Sự kiện: `Locality.eventName`, `/admin/localities`) chưa gỡ theo nguyên tắc ngoài phạm vi; do đó giữ mở `#6` và `#9` |
+| SEO & SSR | `#15` | Đã triển khai & xác minh | `apps/web/src/server.ts`, `entry-server.tsx`, `home-ssr`/`catalog-ssr`/`product-detail-ssr`/`seo-integration`/`built-server` checks PASS |
+| Mã hồ sơ dễ đọc | `#20`, `#21`, `#22`, `#23` | Đã triển khai & xác minh | `product-code.ts`, `product-code.spec.ts`, `test/product-code.db-spec.ts` PASS |
+| Đơn vị đăng ký & nộp trực tiếp | `#24`, `#25`, `#26`, `#27` | Đã triển khai & xác minh | `registration-units.ts`, `MySettingsPage.tsx`, `ProductDraftEditor.tsx`, `test/registration-units.db-spec.ts`, `registration-units.test.ts`, `product-draft-save.test.ts` PASS |
+| Bảo mật, hiệu năng & vận hành | `#38`, `#39`, `#40`, `#41`, `#42`, `#43`, `#44`, `#45` | Đã triển khai & xác minh | `#38` (`tokenVersion` ở `JwtAuthGuard`/`AccountGuard`), `#39` (`versionToken` + `sessionStorage` draft ở `judge-evaluation.ts`), `#40` (`product-code.ts` DB search), `#41` (`admin-analytics.repository.ts`), `#42` (`createMany` trong `approveProduct`), `#43` (`cleanupExpiredPendingAuth`/`deleteMany` theo lô), `#44` (`configureApp` ẩn Swagger production + `requestId` trong `ApiExceptionFilter`), `#45` (`createReadStream`/`stat` bất đồng bộ trong `apps/web/src/server.ts`) |
+
 ## 2026-11-24 — Tổng kiểm chứng cuối đợt 8 phần rà soát kiến trúc trên `HEAD` (`a1f0362`)
 
 - **Phạm vi**: Đóng gói kiểm chứng toàn dự án sau khi hoàn tất cả 8 đề xuất kiến trúc (`#68`, `#69`, `#77`, `#81`, `#85`, `#89`, `#93`, `#97`, `#102`), dọn 2 tệp rác 0-byte ở gốc repo (`0`, `Decide`) và rà soát các issue cũ còn mở (`#46`–`#51`).
