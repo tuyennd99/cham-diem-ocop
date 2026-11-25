@@ -1,5 +1,32 @@
 # Progress
 
+## 2026-11-25 — Hoàn tất đặc tả `#106` (tách `ProductDraftEditor`, chuẩn hóa 5 biểu mẫu quản trị `useAppForm`, vòng focus/vùng chạm mobile/mật độ portal + Playwright check, và 20/20 DB test + vệ sinh backlog) (`#107`, `#108`, `#109`, `#110`)
+
+Đặc tả: [2026-11-24-remaining-debt-editor-forms-a11y-and-backlog-spec.md](docs/superpowers/specs/2026-11-24-remaining-debt-editor-forms-a11y-and-backlog-spec.md). 0 migration DB, 0 thay đổi hợp đồng HTTP API, không sửa trực tiếp `routeTree.gen.ts`.
+
+- **Ticket `#110` (commit `700d551`)**: Chạy xanh 2 bộ DB test còn sót (`seed.db-spec.ts`, `admin-foundation-migration.db-spec.ts` — 2/2 suites, 9/9 tests, `20.565 s`) trên PostgreSQL cục bộ cô lập `127.0.0.1:5432`, đạt đủ **20/20 DB suites (188/188 tests)** trên `HEAD`; đóng `#46`, `#47`, `#50` kèm bằng chứng; gắn liên kết kế thừa trên `#48`/`#49`/`#51`; lập bảng phân loại `#1`–`#45` bên dưới.
+- **Ticket `#107` (commit `208157d`, kế thừa `#51`)**:
+  - Tách lõi trạng thái thuần sang [product-draft-editor.ts](apps/web/src/lib/product-draft-editor.ts) (`createEmptyProductEditorValues`, `productToEditorValues`, `areProductEditorValuesEqual`, `isProductEditorDirty`, `planProductEditorHydration`, `buildProductDraftWritePayload`, `splitRemainingUploadFiles`, `getProductEditorAttachmentStats`, `resolveSelectedLocalityDisplay`, `shouldRetainEditableProductSnapshot`, `getProductEditorPageTitle`) kèm unit test [product-draft-editor.test.ts](apps/web/test/product-draft-editor.test.ts).
+  - Tách giao diện [ProductDraftEditor.tsx](apps/web/src/components/products/ProductDraftEditor.tsx) thành 3 khối Mẫu số 01: [DraftRegistrationUnitSection.tsx](apps/web/src/components/products/draft-editor/DraftRegistrationUnitSection.tsx) (kèm `DraftAdminContextPanel`), [DraftProductInfoSection.tsx](apps/web/src/components/products/draft-editor/DraftProductInfoSection.tsx) và [DraftEvidenceSection.tsx](apps/web/src/components/products/draft-editor/DraftEvidenceSection.tsx), giữ nguyên 100% DOM ID, mutation qua `queries/` và hành vi cho cả **Người dùng** lẫn **Quản trị**.
+- **Ticket `#108` (commit `4245d14`, kế thừa `#48`)**:
+  - Tách hợp đồng kiểm tra/payload thuần sang [admin-crud-forms.ts](apps/web/src/lib/admin-crud-forms.ts) kèm unit test [admin-crud-forms.test.ts](apps/web/test/admin-crud-forms.test.ts).
+  - Chuẩn hóa toàn bộ 5 biểu mẫu/hộp thoại quản trị CRUD còn lại sang `useAppForm` + `AppForm` + bộ field controller dùng chung: [UserEditorDialog.tsx](apps/web/src/pages/admin/UserEditorDialog.tsx) (giữ tách biệt 4 thao tác hồ sơ/vai trò-đơn vị/trạng thái/đặt lại mật khẩu + tạo mới, xóa mật khẩu/lỗi khi đóng), [StaffRolesPanel.tsx](apps/web/src/pages/admin/StaffRolesPanel.tsx) (`RoleFormDialog`, `DeleteRoleDialog`), [OrganizationUnitsPanel.tsx](apps/web/src/pages/admin/OrganizationUnitsPanel.tsx) (`UnitFormDialog`) và [CategoryEditorDialog.tsx](apps/web/src/pages/admin/CategoryEditorDialog.tsx) (trong `AdminProductGroupsPage.tsx`), giữ nguyên các thanh lọc GET nhẹ.
+- **Ticket `#109` (commit `19a497b`, kế thừa `#49`)**:
+  - Nâng `:focus-visible` mặc định và `.field` focus trong [tokens.css](apps/web/src/styles/tokens.css) từ `1px` lên `2px solid var(--ring)` (đo thực tế tương phản WCAG `6.74:1`–`7.02:1` >= `3:1`).
+  - Chuẩn hóa vùng chạm mobile `>= 44×44 CSS px` ở `390×844` (`pointer: coarse`) cho toàn bộ luồng `/my` (`data-density="comfortable"`, gồm `.attachment-link-btn`, `[data-slot='dialog-close']` trong [dialog.tsx](apps/web/src/components/ui/dialog.tsx), nút combobox/trigger/badge-delete, nút bảng và ô nhập; giữ checkbox `20×20` với vùng chạm mở rộng `::after { inset: -12px }`), bảo đảm portal `/admin` kế thừa `data-density="compact"` (`36px`) ở `1440×900` trong [workspace.css](apps/web/src/styles/workspace.css), giữ ổn định `/my` và `/judge`, 0 `window.alert`.
+  - Bổ sung script kiểm tra Playwright tái chạy được [ui-a11y-density.check.cjs](apps/web/test/ui-a11y-density.check.cjs) đo tự động cả 4 nhóm tiêu chí.
+- **Bằng chứng kiểm chứng cuối cùng trên `HEAD` (`19a497b`)**:
+  - `pnpm typecheck` (`@ocop/web` + `@ocop/api`) và `pnpm --filter @ocop/web exec tsc --noEmit -p tsconfig.form-tests.json`: PASS (0 lỗi).
+  - `pnpm --filter @ocop/web format:check`: PASS.
+  - `pnpm build` (client + SSR + API): PASS.
+  - `node --experimental-transform-types --import ./apps/web/test/register-typescript.mjs --test apps/web/test/*.test.ts scripts/dev-cloud.test.mjs`: PASS — **23/23 suites, 121/121 tests**.
+  - 9/9 web check scripts (`api-boundary`, `api-integration`, `built-server`, `catalog-ssr`, `home-ssr`, `product-detail-ssr`, `proxy`, `router`, `seo-integration`): PASS toàn bộ.
+  - `apps/web/test/ui-a11y-density.check.cjs` (Playwright Edge/Chromium trên máy chủ cô lập `:5175`): PASS toàn bộ 4 nhóm tiêu chí (touch targets `>= 44×44` trên `/my/products`, `/my/products/:id/edit`, `/my/products/:id`, `/my/settings`, hộp thoại và menu mobile ở `390×844`; vòng focus `2px` đạt tương phản `7.02:1` trên trang và `6.74:1` trong dialog combobox; mật độ portal `/admin` `36px` ở `1440×900` và `/judge` không bị ép compact; lỗi 404 mở tệp hiện `toast.error` và `0 window.alert`, trang vẫn tương tác bình thường).
+  - `apps/web/test/print-layout.check.cjs`: PASS.
+  - Kiểm tra trình duyệt chạy thật + MCP `agent-desktop` (`desktop_list_windows`, `desktop_focus_window`, `desktop_snapshot`, `desktop_screenshot`) trên máy chủ cục bộ cô lập (`:5175` → API `:3031`, schema tạm `ocop_test_spec106_ui` trên `127.0.0.1:5432`): xác minh trực quan `/my/products/new` (desktop & mobile `390×844` kèm vòng focus 2px rõ nét trên `ProvinceCombobox`), luồng tạo nháp + lưu nhanh đơn vị + hydrate lại trang sửa, `/admin/registrations/new`, `/admin/users` (`UserEditorDialog`, `StaffRolesPanel`, `OrganizationUnitsPanel`), `/admin/product-groups` (`CategoryEditorDialog`).
+  - Rà soát độc lập bởi subagent reviewer cho cả 3 ticket nhiều module (`#107`, `#108`, `#109`); mọi phát hiện ở `#108` (`dirty` của `CategoryEditorDialog`, reset `createForm`) và `#109` (specificity checkbox trên mobile, bỏ đường dẫn máy cá nhân trong script Playwright) đã được sửa và kiểm tra lại xanh.
+  - Đã đóng toàn bộ issue: `#110`, `#107`, `#108`, `#109`, `#48`, `#49`, `#51` và spec cha `#106`. Đã dừng toàn bộ tiến trình máy chủ tạm và xóa sạch schema `ocop_test_spec106_ui`.
+
 ## 2026-11-24 — Hoàn tất 20/20 DB test và vệ sinh backlog GitHub (#110, thuộc đặc tả #106)
 
 Đặc tả: [2026-11-24-remaining-debt-editor-forms-a11y-and-backlog-spec.md](docs/superpowers/specs/2026-11-24-remaining-debt-editor-forms-a11y-and-backlog-spec.md).
