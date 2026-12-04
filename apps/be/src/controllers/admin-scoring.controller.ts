@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { StaffPermission } from '@prisma/client';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { ApiBearerAuth, ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { PermissionsAny } from '../decorators/permissions.decorator';
@@ -7,27 +7,27 @@ import {
   AdminCriteriaSetsQueryDto,
   AdminEvaluationsQueryDto,
 } from '../dtos/admin-scoring.dto';
-import { AdminService } from '../services/admin.service';
+import { AdminScoringService } from '../services/admin-scoring.service';
+import { PrintDataService } from '../services/print-data.service';
 import type { AuthenticatedPrincipal } from '../types/auth';
 
 @ApiTags('Admin scoring & print')
 @ApiBearerAuth()
-@PermissionsAny(
-  StaffPermission.MANAGE,
-  StaffPermission.VIEW,
-  StaffPermission.SCORE,
-)
+@PermissionsAny(STAFF_PERMISSION.ADMIN_VIEW, STAFF_PERMISSION.PRODUCT_SCORE)
 @ApiExtraModels(AdminCriteriaSetsQueryDto, AdminEvaluationsQueryDto)
 @Controller('admin')
 export class AdminScoringController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly scoring: AdminScoringService,
+    private readonly printData: PrintDataService,
+  ) {}
 
   @Get('criteria-sets')
   listCriteriaSets(
     @Query() query: AdminCriteriaSetsQueryDto,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.listCriteriaSets(query, principal);
+    return this.scoring.listCriteriaSets(query, principal);
   }
 
   @Get('criteria-sets/:id')
@@ -35,7 +35,7 @@ export class AdminScoringController {
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.getCriteriaSet(id, principal);
+    return this.scoring.getCriteriaSet(id, principal);
   }
 
   @Get('criteria-sets/:id/print-data')
@@ -43,7 +43,7 @@ export class AdminScoringController {
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.getCriteriaSetPrintData(id, principal);
+    return this.printData.getCriteriaSetPrintData(id, principal);
   }
 
   @Get('evaluations')
@@ -51,7 +51,7 @@ export class AdminScoringController {
     @Query() query: AdminEvaluationsQueryDto,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.listEvaluations(query, principal);
+    return this.scoring.listEvaluations(query, principal);
   }
 
   @Get('evaluations/:id/print-data')
@@ -59,6 +59,6 @@ export class AdminScoringController {
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.getEvaluationPrintData(id, principal);
+    return this.printData.getEvaluationPrintData(id, principal);
   }
 }

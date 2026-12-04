@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Prisma, PrismaClient, Role, StaffPermission } from '@prisma/client';
+import { Prisma, PrismaClient, StaffPermission, UserKind } from '@prisma/client';
 import { databaseObject } from '../../src/prisma/sql';
 import bcrypt from 'bcryptjs';
 import { createPrismaAdapter } from '../../src/prisma/client';
@@ -12,6 +12,8 @@ import { seedSampleOcopData } from './sample-data';
 type CategorySeed = {
   id: string;
   name: string;
+  groupName?: string | null;
+  subGroupName?: string | null;
   criteriaSetKey: string;
   order: number;
 };
@@ -223,6 +225,91 @@ function incomingScoringProjection(
   });
 }
 
+const SYSTEM_STAFF_ROLES = [
+  {
+    id: 'role-admin',
+    code: 'ADMIN',
+    name: 'Quản trị',
+    description: 'Quản trị toàn bộ hệ thống, tài khoản, danh mục và hồ sơ',
+    permissions: [
+      StaffPermission.ADMIN_VIEW,
+      StaffPermission.PRODUCT_REVIEW,
+      StaffPermission.JUDGE_ASSIGN,
+      StaffPermission.RESULT_PUBLISH,
+      StaffPermission.PRODUCT_WRITE_ON_BEHALF,
+      StaffPermission.CATALOG_MANAGE,
+      StaffPermission.USER_MANAGE,
+    ],
+    order: 1,
+  },
+  {
+    id: 'role-viewer',
+    code: 'VIEWER',
+    name: 'Chủ trì',
+    description:
+      'Xem báo cáo, duyệt hoặc trả hồ sơ, điều phối giám khảo và công bố kết quả',
+    permissions: [
+      StaffPermission.ADMIN_VIEW,
+      StaffPermission.PRODUCT_REVIEW,
+      StaffPermission.JUDGE_ASSIGN,
+      StaffPermission.RESULT_PUBLISH,
+    ],
+    order: 2,
+  },
+  {
+    id: 'role-judge',
+    code: 'JUDGE',
+    name: 'Giám khảo',
+    description: 'Chấm điểm hồ sơ được phân công',
+    permissions: [StaffPermission.PRODUCT_SCORE],
+    order: 3,
+  },
+] as const;
+
+async function seedSystemRoles(tx: Prisma.TransactionClient) {
+  for (const role of SYSTEM_STAFF_ROLES) {
+    await tx.staffRole.upsert({
+      where: { code: role.code },
+      update: {
+        name: role.name,
+        description: role.description,
+        permissions: [...role.permissions],
+        isSystem: true,
+        isActive: true,
+        order: role.order,
+      },
+      create: {
+        id: role.id,
+        code: role.code,
+        name: role.name,
+        description: role.description,
+        permissions: [...role.permissions],
+        isSystem: true,
+        isActive: true,
+        order: role.order,
+      },
+    });
+  }
+}
+
+async function syncUserRoles(
+  client: PrismaClient | Prisma.TransactionClient,
+  userId: string,
+  roleIds: string[],
+) {
+  await client.userRole.deleteMany({
+    where: roleIds.length
+      ? { userId, roleId: { notIn: roleIds } }
+      : { userId },
+  });
+  if (roleIds.length > 0) {
+    await client.userRole.createMany({
+      data: roleIds.map((roleId) => ({ userId, roleId })),
+      skipDuplicates: true,
+    });
+  }
+}
+
 async function seedBootstrapAdmin() {
   const email = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.BOOTSTRAP_ADMIN_PASSWORD;
@@ -239,23 +326,44 @@ async function seedBootstrapAdmin() {
   }
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
-    if (existing.role !== Role.ADMIN)
-      throw new Error('Bootstrap email already belongs to a non-admin account');
+    if (existing.kind !== UserKind.STAFF)
+      throw new Error('Bootstrap email already belongs to a non-staff account');
+    const adminRole = await prisma.staffRole.findUniqueOrThrow({
+      where: { code: 'ADMIN' },
+      select: { id: true },
+    });
+    await syncUserRoles(prisma, existing.id, [adminRole.id]);
     return;
   }
-  if (await prisma.user.count({ where: { role: Role.ADMIN } })) return;
-  await prisma.user.create({
+  if (
+    await prisma.user.count({
+      where: {
+        kind: UserKind.STAFF,
+        userRoles: { some: { role: { is: { code: 'ADMIN' } } } },
+      },
+    })
+  )
+    return;
+  const created = await prisma.user.create({
     data: {
       email,
       password: await bcrypt.hash(password, PASSWORD_ROUNDS),
       fullName: 'Quản trị viên',
-      role: Role.ADMIN,
-      roles: [Role.ADMIN, Role.VIEWER],
-      staffPermissions: [StaffPermission.MANAGE, StaffPermission.VIEW],
+      kind: UserKind.STAFF,
       verified: true,
       isActive: true,
     },
+    select: { id: true },
   });
+  const adminRoles = await prisma.staffRole.findMany({
+    where: { code: { in: ['ADMIN', 'VIEWER'] } },
+    select: { id: true },
+  });
+  await syncUserRoles(
+    prisma,
+    created.id,
+    adminRoles.map((r) => r.id),
+  );
 }
 
 async function seedTestAccounts() {
@@ -281,77 +389,73 @@ async function seedTestAccounts() {
       : 'OcopTest@2026!';
   const passwordHash = await bcrypt.hash(defaultPassword, PASSWORD_ROUNDS);
 
+  const roleIdByCode = new Map(
+    (
+      await prisma.staffRole.findMany({
+        where: { code: { in: ['ADMIN', 'VIEWER', 'JUDGE'] } },
+        select: { id: true, code: true },
+      })
+    ).map((r) => [r.code, r.id]),
+  );
+
   const accounts: Array<{
     email: string;
     fullName: string;
     phone: string;
-    role: Role;
-    roles: Role[];
-    staffPermissions: StaffPermission[];
+    kind: UserKind;
+    roleCodes: string[];
   }> = [
     {
       email: 'admin@ocop.test',
       fullName: 'Quản trị hệ thống (Quản trị)',
       phone: '0900000001',
-      role: Role.ADMIN,
-      roles: [Role.ADMIN, Role.VIEWER],
-      staffPermissions: [StaffPermission.MANAGE, StaffPermission.VIEW],
+      kind: UserKind.STAFF,
+      roleCodes: ['ADMIN', 'VIEWER'],
     },
     {
       email: 'admin.score@ocop.test',
       fullName: 'Quản trị kiêm Giám khảo (Quản trị + Giám khảo)',
       phone: '0900000002',
-      role: Role.ADMIN,
-      roles: [Role.ADMIN, Role.VIEWER, Role.JUDGE],
-      staffPermissions: [
-        StaffPermission.MANAGE,
-        StaffPermission.VIEW,
-        StaffPermission.SCORE,
-      ],
+      kind: UserKind.STAFF,
+      roleCodes: ['ADMIN', 'VIEWER', 'JUDGE'],
     },
     {
       email: 'viewer@ocop.test',
       fullName: 'Cán bộ Chủ trì (Chủ trì)',
       phone: '0900000003',
-      role: Role.VIEWER,
-      roles: [Role.VIEWER],
-      staffPermissions: [StaffPermission.VIEW],
+      kind: UserKind.STAFF,
+      roleCodes: ['VIEWER'],
     },
     {
       email: 'viewer.score@ocop.test',
       fullName: 'Chủ trì kiêm Giám khảo (Chủ trì + Giám khảo)',
       phone: '0900000004',
-      role: Role.JUDGE,
-      roles: [Role.VIEWER, Role.JUDGE],
-      staffPermissions: [StaffPermission.VIEW, StaffPermission.SCORE],
+      kind: UserKind.STAFF,
+      roleCodes: ['VIEWER', 'JUDGE'],
     },
     {
       email: 'judge@ocop.test',
       fullName: 'Giám khảo Hội đồng (Giám khảo)',
       phone: '0900000005',
-      role: Role.JUDGE,
-      roles: [Role.JUDGE],
-      staffPermissions: [StaffPermission.SCORE],
+      kind: UserKind.STAFF,
+      roleCodes: ['JUDGE'],
     },
     {
       email: 'registrant@ocop.test',
       fullName: 'Chủ thể OCOP Mẫu (Người dùng)',
       phone: '0900000006',
-      role: Role.REGISTRANT,
-      roles: [Role.REGISTRANT],
-      staffPermissions: [],
+      kind: UserKind.REGISTRANT,
+      roleCodes: [],
     },
   ];
 
   for (const account of accounts) {
-    await prisma.user.upsert({
+    const user = await prisma.user.upsert({
       where: { email: account.email },
       update: {
         fullName: account.fullName,
         phone: account.phone,
-        role: account.role,
-        roles: account.roles,
-        staffPermissions: account.staffPermissions,
+        kind: account.kind,
         verified: true,
         isActive: true,
       },
@@ -360,13 +464,16 @@ async function seedTestAccounts() {
         password: passwordHash,
         fullName: account.fullName,
         phone: account.phone,
-        role: account.role,
-        roles: account.roles,
-        staffPermissions: account.staffPermissions,
+        kind: account.kind,
         verified: true,
         isActive: true,
       },
+      select: { id: true },
     });
+    const roleIds = account.roleCodes
+      .map((code) => roleIdByCode.get(code))
+      .filter((id): id is string => Boolean(id));
+    await syncUserRoles(prisma, user.id, roleIds);
   }
 
   await seedSampleOcopData(prisma, passwordHash);
@@ -397,7 +504,10 @@ async function main() {
     process.argv.includes('--only-sample-data') ||
     process.env.SEED_ONLY_SAMPLE_DATA === 'true'
   ) {
-    await prisma.$transaction((tx) => seedManagingAgencies(tx));
+    await prisma.$transaction(async (tx) => {
+      await seedSystemRoles(tx);
+      await seedManagingAgencies(tx);
+    });
     await seedBootstrapAdmin();
     await seedTestAccounts();
     return;
@@ -409,6 +519,7 @@ async function main() {
   const categoryIds = catalog.categories.map(({ id }) => id);
   await prisma.$transaction(
     async (tx) => {
+      await seedSystemRoles(tx);
       await seedManagingAgencies(tx);
 
       await tx.$queryRaw(Prisma.sql`
@@ -485,6 +596,8 @@ async function main() {
           create: {
             id: category.id,
             name: category.name,
+            groupName: category.groupName ?? null,
+            subGroupName: category.subGroupName ?? null,
             order: category.order,
             isActive: true,
           },

@@ -1,5 +1,5 @@
 import { JwtService } from '@nestjs/jwt';
-import { Role, StaffPermission } from '@prisma/client';
+import { UserKind } from '@prisma/client';
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
@@ -23,7 +23,7 @@ export async function adminFixture(
     },
   });
   const password = await bcrypt.hash('StaffPassword1!', 4);
-  const make = (role: Role, staffPermissions: StaffPermission[]) =>
+  const make = (kind: UserKind, roleId: string | null) =>
     prisma.user.create({
       data: {
         email: randomUUID() + '@example.invalid',
@@ -31,18 +31,17 @@ export async function adminFixture(
         fullName: 'Test user',
         verified: true,
         isActive: true,
-        role,
-        roles: [role],
-        staffPermissions,
-        organizationUnitId: role === Role.REGISTRANT ? null : unit.id,
+        kind,
+        organizationUnitId: kind === UserKind.REGISTRANT ? null : unit.id,
+        ...(roleId ? { userRoles: { create: [{ roleId }] } } : {}),
       },
     });
   const [manager, viewer, scorer, owner, otherOwner] = await Promise.all([
-    make(Role.ADMIN, ['MANAGE', 'VIEW']),
-    make(Role.VIEWER, ['VIEW']),
-    make(Role.JUDGE, ['SCORE']),
-    make(Role.REGISTRANT, []),
-    make(Role.REGISTRANT, []),
+    make(UserKind.STAFF, 'role-admin'),
+    make(UserKind.STAFF, 'role-viewer'),
+    make(UserKind.STAFF, 'role-judge'),
+    make(UserKind.REGISTRANT, null),
+    make(UserKind.REGISTRANT, null),
   ]);
   const users = { manager, viewer, scorer, owner, otherOwner };
   const tokens = {} as Record<keyof typeof users, string>;
@@ -52,7 +51,7 @@ export async function adminFixture(
       {
         sub: u.id,
         email: u.email,
-        role: u.role,
+        kind: u.kind,
         tokenVersion: u.tokenVersion,
       },
       {

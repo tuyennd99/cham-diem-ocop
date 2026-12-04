@@ -1,8 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { OtpPurpose, PendingAuthKind, Prisma, Role } from '@prisma/client';
+import { OtpPurpose, PendingAuthKind, Prisma, UserKind } from '@prisma/client';
 import type { PendingAuth } from '@prisma/client';
+import {
+  accessOf,
+  type StaffPermission,
+  type StaffRoleSummary,
+} from '@ocop/shared';
 import { timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  toStaffRoleSummaries,
+  USER_AUTH_INCLUDE,
+  USER_AUTH_PUBLIC_SELECT,
+  USER_ROLE_LINK_SELECT,
+} from '../prisma/selects';
 import { databaseObject } from '../prisma/sql';
 import {
   GOOGLE_AUTH_INTENT,
@@ -14,6 +25,33 @@ import {
 } from '../constants/auth';
 import type { PublicUser } from '../types/auth';
 
+type AuthUserRow = Prisma.UserGetPayload<{
+  select: typeof USER_AUTH_PUBLIC_SELECT;
+}>;
+
+function toPublicAuthUser(
+  row: AuthUserRow,
+): PublicUser & { isActive: boolean; tokenVersion: number } {
+  const access = accessOf({
+    kind: row.kind,
+    roles: toStaffRoleSummaries(row.userRoles),
+  });
+  return {
+    id: row.id,
+    email: row.email,
+    fullName: row.fullName,
+    phone: row.phone,
+    kind: row.kind,
+    roles: access.roles as StaffRoleSummary[],
+    verified: row.verified,
+    isActive: row.isActive,
+    tokenVersion: row.tokenVersion,
+    staffPermissions: access.permissions as StaffPermission[],
+    organizationUnitId: row.organizationUnitId,
+    organizationUnit: row.organizationUnit,
+  };
+}
+
 @Injectable()
 export class AuthRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -21,17 +59,7 @@ export class AuthRepository {
   findUserByEmail(email: string) {
     return this.prisma.user.findUnique({
       where: { email },
-      include: {
-        organizationUnit: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            managingAgencyId: true,
-            managingAgency: { select: { id: true, code: true, name: true } },
-          },
-        },
-      },
+      include: USER_AUTH_INCLUDE,
     });
   }
 
@@ -46,9 +74,8 @@ export class AuthRepository {
       select: {
         email: true,
         fullName: true,
-        role: true,
-        roles: true,
-        staffPermissions: true,
+        kind: true,
+        userRoles: USER_ROLE_LINK_SELECT,
       },
     });
   }
@@ -81,17 +108,7 @@ export class AuthRepository {
       if (!challenge || challenge.expiresAt <= new Date()) {
         return { status: GOOGLE_CHALLENGE_STATUS.INVALID };
       }
-      const include = {
-        organizationUnit: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            managingAgencyId: true,
-            managingAgency: { select: { id: true, code: true, name: true } },
-          },
-        },
-      };
+      const include = USER_AUTH_INCLUDE;
       const linked = await tx.user.findUnique({
         where: { googleSub: identity.sub },
         include,
@@ -150,68 +167,28 @@ export class AuthRepository {
     });
   }
 
-  findUserById(
+  async findUserById(
     id: string,
   ): Promise<
     (PublicUser & { isActive: boolean; tokenVersion: number }) | null
   > {
-    return this.prisma.user.findUnique({
+    const row = await this.prisma.user.findUnique({
       where: { id },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        phone: true,
-        role: true,
-        roles: true,
-        verified: true,
-        isActive: true,
-        tokenVersion: true,
-        staffPermissions: true,
-        organizationUnitId: true,
-        organizationUnit: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            managingAgencyId: true,
-            managingAgency: { select: { id: true, code: true, name: true } },
-          },
-        },
-      },
+      select: USER_AUTH_PUBLIC_SELECT,
     });
+    return row ? toPublicAuthUser(row) : null;
   }
 
-  updateProfile(
+  async updateProfile(
     id: string,
     data: { fullName: string; phone: string | null },
   ): Promise<PublicUser & { isActive: boolean; tokenVersion: number }> {
-    return this.prisma.user.update({
+    const row = await this.prisma.user.update({
       where: { id },
       data,
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        phone: true,
-        role: true,
-        roles: true,
-        verified: true,
-        isActive: true,
-        tokenVersion: true,
-        staffPermissions: true,
-        organizationUnitId: true,
-        organizationUnit: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            managingAgencyId: true,
-            managingAgency: { select: { id: true, code: true, name: true } },
-          },
-        },
-      },
+      select: USER_AUTH_PUBLIC_SELECT,
     });
+    return toPublicAuthUser(row);
   }
 
   findCredentialsById(id: string) {
@@ -274,6 +251,58 @@ export class AuthRepository {
       return { status: OTP_VERIFY_STATUS.LOCKED };
     }
     return { status: OTP_VERIFY_STATUS.OK, pending };
+  }
+
+  createVerifiedRegistrant(data: {
+    email: string;
+    fullName: string;
+    phone: string | null;
+    passwordHash: string;
+  }) {
+    return this.prisma.user.create({
+      data: {
+        email: data.email,
+        fullName: data.fullName,
+        phone: data.phone,
+        password: data.passwordHash,
+        kind: UserKind.REGISTRANT,
+        verified: true,
+      },
+      select: USER_AUTH_PUBLIC_SELECT,
+    });
+  }
+
+  async completeGoogleRegistrationWithoutOtp(
+    tokenHash: string,
+    profile: { fullName: string; phone: string | null },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<PendingAuth[]>(Prisma.sql`
+        SELECT * FROM ${databaseObject('pending_auth')}
+        WHERE "tokenHash" = ${tokenHash} AND "kind" = 'GOOGLE_PROFILE' FOR UPDATE
+      `);
+      const pending = rows[0];
+      if (
+        !pending ||
+        pending.expiresAt <= new Date() ||
+        !pending.email ||
+        !pending.googleSub
+      )
+        return null;
+      await tx.user.create({
+        data: {
+          email: pending.email,
+          fullName: profile.fullName,
+          phone: profile.phone,
+          password: null,
+          googleSub: pending.googleSub,
+          kind: UserKind.REGISTRANT,
+          verified: true,
+        },
+      });
+      await tx.pendingAuth.delete({ where: { id: pending.id } });
+      return { email: pending.email };
+    });
   }
 
   async startGoogleRegistration(
@@ -349,17 +378,7 @@ export class AuthRepository {
       await tx.$queryRaw(
         Prisma.sql`SELECT "id" FROM ${databaseObject('users')} WHERE "id" = ${pending.userId} FOR UPDATE`,
       );
-      const include = {
-        organizationUnit: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            managingAgencyId: true,
-            managingAgency: { select: { id: true, code: true, name: true } },
-          },
-        },
-      };
+      const include = USER_AUTH_INCLUDE;
       const user = await tx.user.findUnique({
         where: { id: pending.userId },
         include,
@@ -440,8 +459,7 @@ export class AuthRepository {
             pending.kind === PendingAuthKind.GOOGLE_REGISTER
               ? pending.googleSub
               : null,
-          role: Role.REGISTRANT,
-          roles: [Role.REGISTRANT],
+          kind: UserKind.REGISTRANT,
           verified: true,
         },
       });
@@ -621,7 +639,7 @@ export class AuthRepository {
         const result = await tx.user.updateMany({
           where: {
             email,
-            role: Role.REGISTRANT,
+            kind: UserKind.REGISTRANT,
             verified: false,
             isActive: true,
           },

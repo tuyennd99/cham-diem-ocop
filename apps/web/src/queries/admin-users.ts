@@ -1,4 +1,4 @@
-import type { AdminUserQuery, OrganizationUnitQuery } from '@ocop/shared';
+import type { AdminUserQuery, OrganizationUnitQuery, StaffRoleQuery } from '@ocop/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
@@ -9,11 +9,12 @@ import { staffAccessWouldRevokeSession } from '../lib/admin-user-form';
 import { messageOf } from '../lib/api-error';
 import { getSession, setSession } from '../lib/auth';
 
-export function useAdminUsers(query: AdminUserQuery) {
+export function useAdminUsers(query: AdminUserQuery, enabled = true) {
   return useQuery({
     queryKey: queryKeys.adminUsers.users.list(query),
     queryFn: () => adminUsersApi.list(query),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
@@ -25,11 +26,21 @@ export function useAdminUser(id: string, enabled = true) {
   });
 }
 
-export function useOrganizationUnits(query: OrganizationUnitQuery) {
+export function useOrganizationUnits(query: OrganizationUnitQuery, enabled = true) {
   return useQuery({
     queryKey: queryKeys.adminUsers.units.list(query),
     queryFn: () => adminUsersApi.units(query),
     placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+export function useAdminRoles(query: StaffRoleQuery, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.adminUsers.roles.list(query),
+    queryFn: () => adminUsersApi.roles(query),
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
@@ -107,9 +118,35 @@ export function useAdminUserMutations() {
     onError: (err) => toast.error(messageOf(err)),
     retry: false,
   });
+  const createRole = useMutation({
+    mutationFn: adminUsersApi.createRole,
+    onSuccess: (res) => toast.success(`Đã tạo vai trò ${res.data.name}.`),
+    onError: (err) => toast.error(messageOf(err)),
+    retry: false,
+  });
+  const updateRole = useMutation({
+    mutationFn: ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: Parameters<typeof adminUsersApi.updateRole>[1];
+    }) => adminUsersApi.updateRole(id, data),
+    onSuccess: (res) => toast.success(`Đã cập nhật vai trò ${res.data.name}.`),
+    onError: (err) => toast.error(messageOf(err)),
+    retry: false,
+  });
+  const deleteRole = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      adminUsersApi.deleteRole(id, reason),
+    onSuccess: () => toast.success('Đã xóa vai trò tùy chỉnh.'),
+    onError: (err) => toast.error(messageOf(err)),
+    retry: false,
+  });
 
   const invalidateUsers = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.adminUsers.users.all });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.adminUsers.roles.all });
   };
   const invalidateStaffViews = () => {
     invalidateUsers();
@@ -122,6 +159,7 @@ export function useAdminUserMutations() {
     setSession(null);
     queryClient.removeQueries({ queryKey: queryKeys.adminUsers.users.all });
     queryClient.removeQueries({ queryKey: queryKeys.adminUsers.units.all });
+    queryClient.removeQueries({ queryKey: queryKeys.adminUsers.roles.all });
     queryClient.removeQueries({ queryKey: queryKeys.admin.all });
     queryClient.removeQueries({ queryKey: queryKeys.judge.all });
     void navigate({ to: '/login', replace: true });
@@ -148,7 +186,16 @@ export function useAdminUserMutations() {
             queryClient.setQueryData(queryKeys.me, user);
           } catch {
             const session = getSession();
-            if (session?.user.id === id) setSession({ ...session, user: result.data });
+            if (session?.user.id === id) {
+              setSession({
+                ...session,
+                user: {
+                  ...session.user,
+                  fullName: result.data.fullName,
+                  phone: result.data.phone,
+                },
+              });
+            }
           }
         })();
       }
@@ -157,8 +204,18 @@ export function useAdminUserMutations() {
     updateAccess: async (id: string, data: Parameters<typeof adminUsersApi.access>[1]) => {
       const result = await access.mutateAsync({ id, data });
       const current = getSession();
-      if (!finishRevokingSelf(id, staffAccessWouldRevokeSession(current?.user, data)))
+      if (
+        !finishRevokingSelf(
+          id,
+          staffAccessWouldRevokeSession(
+            current?.user,
+            result.data.roles,
+            result.data.organizationUnitId,
+          ),
+        )
+      ) {
         invalidateStaffViews();
+      }
       return result;
     },
     updateStatus: async (id: string, data: Parameters<typeof adminUsersApi.status>[1]) => {
@@ -188,6 +245,21 @@ export function useAdminUserMutations() {
       const result = await updateUnit.mutateAsync({ id, data });
       invalidateUsers();
       void queryClient.invalidateQueries({ queryKey: queryKeys.adminUsers.units.all });
+      return result;
+    },
+    createRole: async (data: Parameters<typeof adminUsersApi.createRole>[0]) => {
+      const result = await createRole.mutateAsync(data);
+      invalidateStaffViews();
+      return result;
+    },
+    updateRole: async (id: string, data: Parameters<typeof adminUsersApi.updateRole>[1]) => {
+      const result = await updateRole.mutateAsync({ id, data });
+      invalidateStaffViews();
+      return result;
+    },
+    deleteRole: async (id: string, reason?: string) => {
+      const result = await deleteRole.mutateAsync({ id, reason });
+      invalidateStaffViews();
       return result;
     },
   };

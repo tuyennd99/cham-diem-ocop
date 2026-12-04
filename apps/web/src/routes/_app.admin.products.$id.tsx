@@ -6,7 +6,7 @@ import { requirePermission } from '../lib/route-guards';
 import { AdminProductDetailPage } from '../pages/admin/AdminProductDetailPage';
 
 export const Route = createFileRoute('/_app/admin/products/$id')({
-  beforeLoad: requirePermission(STAFF_PERMISSION.VIEW),
+  beforeLoad: requirePermission(STAFF_PERMISSION.ADMIN_VIEW),
   validateSearch: parseAdminProductSearch,
   component: ProductDetailRoute,
 });

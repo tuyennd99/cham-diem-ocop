@@ -59,7 +59,6 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthFrame
-      eyebrow='KHÔI PHỤC TÀI KHOẢN'
       title='Quên mật khẩu'
       intro={
         sent

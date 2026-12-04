@@ -2,6 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 import type { Locality, Product, ProductCategory, User } from '@prisma/client';
 import {
   formatProductCode,
+  isEnumValue,
+  PRODUCT_REGISTRATION_TYPE,
   type ProductApplicationForm,
   type ProductRegistrationType,
   type RegistrationSnapshotV2,
@@ -11,7 +13,6 @@ export type {
   RegistrationSnapshotV1,
   RegistrationSnapshotV2,
 } from '@ocop/shared';
-import { productRegistrationTypes } from '../constants/products';
 
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -39,11 +40,7 @@ function collectProductApplicationFormErrors(
   if (!(text(form.phone) || text(form.email))) {
     errors.push('thiếu số điện thoại hoặc email liên hệ');
   }
-  if (
-    !productRegistrationTypes.includes(
-      form.registrationType as ProductRegistrationType,
-    )
-  ) {
+  if (!isEnumValue(PRODUCT_REGISTRATION_TYPE, form.registrationType)) {
     errors.push('chọn lần đăng ký đánh giá hợp lệ');
   }
   if (
@@ -225,12 +222,7 @@ export function extractSafeApplicationForm(
       result[field] = source[field];
     }
   }
-  if (
-    typeof source.registrationType === 'string' &&
-    (productRegistrationTypes as readonly string[]).includes(
-      source.registrationType,
-    )
-  ) {
+  if (isEnumValue(PRODUCT_REGISTRATION_TYPE, source.registrationType)) {
     result.registrationType = source.registrationType;
   }
   if (

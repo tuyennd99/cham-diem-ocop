@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -8,25 +9,30 @@ import {
   Prisma,
   ProductPublicationState,
   ProductStatus,
-  Role,
-  StaffPermission,
 } from '@prisma/client';
-import type {
-  ManagingAgencySummary,
-  ProductAgencyCoverageItem,
-  ProductJudgeAssignmentRecord,
-  ProductSortBy,
-} from '@ocop/shared';
 import {
-  PRODUCT_RESULT_HISTORY_ACTION,
   PRODUCT_SORT_BY,
   SORT_DIRECTION,
-} from '../../constants/products';
+  toWireContract,
+  type AdminProductDetail,
+  type ManagingAgencySummary,
+  type ProductAgencyCoverageItem,
+  type ProductJudgeAssignmentRecord,
+  type ProductSortBy,
+  type RegistrationSnapshot,
+} from '@ocop/shared';
+import { PRODUCT_RESULT_HISTORY_ACTION } from '../../constants/products';
 import type { AdminProductQueryDto } from '../../dtos/admin-products.dto';
 import { type OrderByBuilder, resolveOrderBy } from '../../prisma/order-by';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ACTIVE_JUDGE_WHERE } from '../../prisma/selects';
 import { databaseObject } from '../../prisma/sql';
-import { lockEvaluationCategory } from '../../utils/evaluation-result';
+import {
+  ELIGIBLE_JUDGE_SELECT,
+  listEligibleJudges,
+  resolveRequiredAgencies,
+  type EligibleJudgeRecord,
+} from '../../utils/judge-assignment';
 import {
   findProductIdsMatchingCodeQuery,
   withProductCode,
@@ -35,9 +41,13 @@ import { extractSafeApplicationForm } from '../../utils/registration-snapshot';
 import { writeAudit, type AuditInput } from '../../utils/audit-log';
 import { recordProductStatusEvent } from '../../utils/product-status';
 import {
+  lockProductRow,
+  recordProductResultHistory,
+  withLockedProductCategory,
+} from '../../utils/product-tx';
+import {
   adminProductDetailSelect,
   adminProductSelect,
-  parseSnapshotAgencies,
   type AdminRequestMeta,
 } from './admin-shared';
 
@@ -115,11 +125,13 @@ export class AdminProductsRepository {
 
     const categoryAgencies: ManagingAgencySummary[] =
       product.category.agencyLinks.map((l) => l.agency);
-    const snapshotAgencies = parseSnapshotAgencies(
-      product.requiredAgencySnapshot,
+    const requiredAgencies = resolveRequiredAgencies(
+      {
+        requiredAgencySnapshot: product.requiredAgencySnapshot,
+        categoryAgencies,
+      },
+      'display',
     );
-    const requiredAgencies =
-      snapshotAgencies.length > 0 ? snapshotAgencies : categoryAgencies;
 
     const evalByJudge = new Map(product.evaluations.map((e) => [e.judgeId, e]));
 
@@ -184,27 +196,35 @@ export class AdminProductsRepository {
       judgeAssignments: _pa,
       evaluations: _ev,
       resultHistory,
+      statusEvents,
       requiredAgencySnapshot: _snap,
+      registrationSnapshot,
       category,
       ...rest
     } = product;
 
-    return withProductCode({
-      ...rest,
-      category: {
-        id: category.id,
-        name: category.name,
-        managingAgencies: categoryAgencies,
-      },
-      formData: extractSafeApplicationForm(product.formData),
-      judgeAssignments,
-      agencyCoverage,
-      missingAgencyNames,
-      resultHistory: resultHistory.map((h) => ({
-        ...h,
-        createdAt: h.createdAt.toISOString(),
-      })),
-    });
+    return toWireContract<AdminProductDetail>(
+      withProductCode({
+        ...rest,
+        registrationSnapshot:
+          registrationSnapshot &&
+          typeof registrationSnapshot === 'object' &&
+          !Array.isArray(registrationSnapshot)
+            ? (registrationSnapshot as unknown as RegistrationSnapshot)
+            : null,
+        category: {
+          id: category.id,
+          name: category.name,
+          managingAgencies: categoryAgencies,
+        },
+        formData: extractSafeApplicationForm(product.formData),
+        judgeAssignments,
+        agencyCoverage,
+        missingAgencyNames,
+        resultHistory,
+        statusEvents,
+      }),
+    );
   }
 
   async findAdminAttachments(productId: string, canManage = true) {
@@ -226,102 +246,105 @@ export class AdminProductsRepository {
   async approveProduct(
     productId: string,
     reason: string | undefined,
+    judgeIds: string[] | undefined,
     actorId: string,
     meta: AdminRequestMeta,
     canManage: boolean,
   ) {
     await this.prisma.$transaction(
       async (tx) => {
-        const initial = await tx.product.findUnique({
-          where: { id: productId },
-          select: { id: true, categoryId: true, status: true },
-        });
-        if (!initial) throw new NotFoundException('Product not found');
-        await lockEvaluationCategory(tx, initial.categoryId);
-        await tx.$queryRaw(
-          Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-        );
-
-        const product = await tx.product.findUnique({
-          where: { id: productId },
-          select: {
-            id: true,
-            name: true,
-            status: true,
-            categoryId: true,
-            category: {
+        const locked = await withLockedProductCategory(tx, {
+          productId,
+          loadInitial: () =>
+            tx.product.findUnique({
+              where: { id: productId },
+              select: { id: true, categoryId: true, status: true },
+            }),
+          reloadAfterLock: () =>
+            tx.product.findUnique({
+              where: { id: productId },
               select: {
                 id: true,
                 name: true,
-                agencyLinks: {
-                  orderBy: [
-                    { agency: { order: 'asc' } },
-                    { agency: { code: 'asc' } },
-                  ],
-                  select: {
-                    agency: {
-                      select: {
-                        id: true,
-                        code: true,
-                        name: true,
-                        order: true,
-                        isActive: true,
-                      },
-                    },
-                  },
-                },
+                status: true,
+                categoryId: true,
               },
-            },
-          },
+            }),
+          onMissing: 'throw-not-found',
+          categoryChangedMessage: 'Product category changed while approving',
         });
-        if (!product) throw new NotFoundException('Product not found');
-        if (product.categoryId !== initial.categoryId) {
-          throw new ConflictException(
-            'Product category changed while approving',
-          );
-        }
+        const product = locked!.product;
         if (product.status !== ProductStatus.SUBMITTED) {
           throw new ConflictException(
             'Chỉ có thể duyệt hồ sơ đang ở trạng thái Đã nộp (chờ duyệt)',
           );
         }
 
-        const requiredAgencies = product.category.agencyLinks
-          .map((l) => l.agency)
-          .filter((a) => a.isActive);
-        const agencyIds = requiredAgencies.map((a) => a.id);
-
-        const eligibleJudges = agencyIds.length
-          ? await tx.user.findMany({
-              where: {
-                role: { not: Role.REGISTRANT },
-                staffPermissions: { has: StaffPermission.SCORE },
-                isActive: true,
-                verified: true,
-                organizationUnit: {
-                  is: {
-                    isActive: true,
-                    managingAgencyId: { in: agencyIds },
-                  },
-                },
-              },
-              select: {
-                id: true,
-                fullName: true,
-                organizationUnit: {
-                  select: {
-                    id: true,
-                    name: true,
-                    managingAgencyId: true,
-                    managingAgency: {
-                      select: { id: true, code: true, name: true },
-                    },
-                  },
-                },
-              },
-              orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
-            })
-          : [];
+        let { requiredAgencies, judges: autoJudges } = await listEligibleJudges(
+          tx,
+          {
+            mode: 'auto',
+            categoryId: product.categoryId,
+          },
+        );
+        let selectedJudges: EligibleJudgeRecord[];
+        if (judgeIds !== undefined) {
+          const requestedIds = [
+            ...new Set(judgeIds.map((id) => id.trim()).filter(Boolean)),
+          ];
+          if (requestedIds.length === 0) {
+            throw new BadRequestException(
+              'Vui lòng chọn ít nhất một giám khảo để duyệt hồ sơ',
+            );
+          }
+          const sortedIds = [...requestedIds].sort();
+          await tx.$queryRaw(
+            Prisma.sql`SELECT "id" FROM ${databaseObject('users')}
+              WHERE "id" IN (${Prisma.join(sortedIds)})
+              ORDER BY "id" FOR UPDATE`,
+          );
+          ({ requiredAgencies, judges: autoJudges } = await listEligibleJudges(
+            tx,
+            {
+              mode: 'auto',
+              categoryId: product.categoryId,
+            },
+          ));
+          selectedJudges = await tx.user.findMany({
+            where: {
+              id: { in: requestedIds },
+              ...ACTIVE_JUDGE_WHERE,
+            },
+            select: ELIGIBLE_JUDGE_SELECT,
+            orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+          });
+          if (selectedJudges.length !== requestedIds.length) {
+            throw new BadRequestException(
+              'Có giám khảo được chọn không tồn tại hoặc không còn hoạt động',
+            );
+          }
+        } else {
+          if (autoJudges.length > 0) {
+            const sortedJudgeIds = autoJudges.map((j) => j.id).sort();
+            await tx.$queryRaw(
+              Prisma.sql`SELECT "id" FROM ${databaseObject('users')}
+                WHERE "id" IN (${Prisma.join(sortedJudgeIds)})
+                ORDER BY "id" FOR UPDATE`,
+            );
+            ({ requiredAgencies, judges: autoJudges } =
+              await listEligibleJudges(tx, {
+                mode: 'auto',
+                categoryId: product.categoryId,
+              }));
+          }
+          if (autoJudges.length === 0) {
+            throw new BadRequestException(
+              'Cần ít nhất một giám khảo để duyệt hồ sơ',
+            );
+          }
+          selectedJudges = autoJudges;
+        }
+        const recommendedJudgeIds = new Set(autoJudges.map((j) => j.id));
 
         const approvedAt = new Date();
         await tx.product.update({
@@ -333,15 +356,15 @@ export class AdminProductsRepository {
             returnReason: null,
             returnedAt: null,
             returnedById: null,
-            requiredAgencySnapshot: requiredAgencies,
+            requiredAgencySnapshot: requiredAgencies.map((a) => ({ ...a })),
           },
         });
 
-        if (eligibleJudges.length > 0) {
+        if (selectedJudges.length > 0) {
           const existingAssignments = await tx.productJudgeAssignment.findMany({
             where: {
               productId,
-              judgeId: { in: eligibleJudges.map((judge) => judge.id) },
+              judgeId: { in: selectedJudges.map((judge) => judge.id) },
             },
             select: { judgeId: true },
           });
@@ -354,30 +377,33 @@ export class AdminProductsRepository {
             {
               managingAgencyId: string | null;
               organizationUnitId: string | null;
+              isManual: boolean;
               judgeIds: string[];
             }
           >();
-          for (const judge of eligibleJudges) {
+          for (const judge of selectedJudges) {
             const unit = judge.organizationUnit;
             const managingAgencyId = unit?.managingAgencyId ?? null;
             const organizationUnitId = unit?.id ?? null;
+            const isManual = !recommendedJudgeIds.has(judge.id);
             if (!existingJudgeIds.has(judge.id)) {
               toCreate.push({
                 productId,
                 judgeId: judge.id,
                 managingAgencyId,
                 organizationUnitId,
-                isManual: false,
+                isManual,
                 isActive: true,
                 mustSubmitToComplete: false,
                 assignedById: actorId,
                 assignedAt: approvedAt,
               });
             } else {
-              const key = `${managingAgencyId ?? ''}|${organizationUnitId ?? ''}`;
+              const key = `${managingAgencyId ?? ''}|${organizationUnitId ?? ''}|${isManual ? '1' : '0'}`;
               const group = reactivateByUnit.get(key) ?? {
                 managingAgencyId,
                 organizationUnitId,
+                isManual,
                 judgeIds: [],
               };
               group.judgeIds.push(judge.id);
@@ -396,6 +422,7 @@ export class AdminProductsRepository {
               data: {
                 managingAgencyId: group.managingAgencyId,
                 organizationUnitId: group.organizationUnitId,
+                isManual: group.isManual,
                 isActive: true,
                 removedAt: null,
                 removedById: null,
@@ -423,7 +450,7 @@ export class AdminProductsRepository {
           beforeData: { status: ProductStatus.SUBMITTED },
           afterData: {
             status: ProductStatus.APPROVED,
-            assignedJudgeIds: eligibleJudges.map((j) => j.id),
+            assignedJudgeIds: selectedJudges.map((j) => j.id),
             requiredAgencies: requiredAgencies.map((a) => a.code),
           },
           reason,
@@ -445,9 +472,7 @@ export class AdminProductsRepository {
   ) {
     await this.prisma.$transaction(
       async (tx) => {
-        await tx.$queryRaw(
-          Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-        );
+        await lockProductRow(tx, productId);
         const product = await tx.product.findUnique({
           where: { id: productId },
           select: { id: true, status: true },
@@ -506,9 +531,7 @@ export class AdminProductsRepository {
   ) {
     await this.prisma.$transaction(
       async (tx) => {
-        await tx.$queryRaw(
-          Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-        );
+        await lockProductRow(tx, productId);
         const product = await tx.product.findUnique({
           where: { id: productId },
           select: {
@@ -545,26 +568,19 @@ export class AdminProductsRepository {
           },
         });
 
-        await tx.productResultHistory.updateMany({
-          where: { productId, isCurrent: true },
-          data: { isCurrent: false },
-        });
-        await tx.productResultHistory.create({
-          data: {
-            productId,
-            action:
-              product.publicationState === ProductPublicationState.UPDATING
-                ? PRODUCT_RESULT_HISTORY_ACTION.REPUBLISHED
-                : PRODUCT_RESULT_HISTORY_ACTION.PUBLISHED,
-            finalScore: product.finalScore,
-            starRating: product.starRating,
-            isCurrent: true,
-            actorId,
-            reason,
-            snapshot: {
-              evaluationCount: submittedCount,
-              publicationState: ProductPublicationState.PUBLISHED,
-            },
+        await recordProductResultHistory(tx, {
+          productId,
+          action:
+            product.publicationState === ProductPublicationState.UPDATING
+              ? PRODUCT_RESULT_HISTORY_ACTION.REPUBLISHED
+              : PRODUCT_RESULT_HISTORY_ACTION.PUBLISHED,
+          finalScore: product.finalScore,
+          starRating: product.starRating,
+          actorId,
+          reason,
+          snapshot: {
+            evaluationCount: submittedCount,
+            publicationState: ProductPublicationState.PUBLISHED,
           },
         });
 
@@ -598,33 +614,29 @@ export class AdminProductsRepository {
   ) {
     await this.prisma.$transaction(
       async (tx) => {
-        const initial = await tx.product.findUnique({
-          where: { id: productId },
-          select: { id: true, categoryId: true },
+        const locked = await withLockedProductCategory(tx, {
+          productId,
+          loadInitial: () =>
+            tx.product.findUnique({
+              where: { id: productId },
+              select: { id: true, categoryId: true },
+            }),
+          reloadAfterLock: () =>
+            tx.product.findUnique({
+              where: { id: productId },
+              select: {
+                id: true,
+                categoryId: true,
+                status: true,
+                finalScore: true,
+                starRating: true,
+                publicationState: true,
+              },
+            }),
+          onMissing: 'throw-not-found',
+          categoryChangedMessage: 'Product category changed while reopening',
         });
-        if (!initial) throw new NotFoundException('Product not found');
-        await lockEvaluationCategory(tx, initial.categoryId);
-        await tx.$queryRaw(
-          Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-        );
-
-        const product = await tx.product.findUnique({
-          where: { id: productId },
-          select: {
-            id: true,
-            categoryId: true,
-            status: true,
-            finalScore: true,
-            starRating: true,
-            publicationState: true,
-          },
-        });
-        if (!product) throw new NotFoundException('Product not found');
-        if (product.categoryId !== initial.categoryId) {
-          throw new ConflictException(
-            'Product category changed while reopening',
-          );
-        }
+        const product = locked!.product;
         if (product.status !== ProductStatus.COMPLETED) {
           throw new ConflictException(
             'Chỉ có thể mở lại hồ sơ đang ở trạng thái Hoàn tất chấm điểm',
@@ -661,23 +673,16 @@ export class AdminProductsRepository {
         const evalCount = await tx.evaluation.count({
           where: { productId, status: EvaluationStatus.SUBMITTED },
         });
-        await tx.productResultHistory.updateMany({
-          where: { productId, isCurrent: true },
-          data: { isCurrent: false },
-        });
-        await tx.productResultHistory.create({
-          data: {
-            productId,
-            action: PRODUCT_RESULT_HISTORY_ACTION.PRODUCT_REOPENED,
-            finalScore: null,
-            starRating: null,
-            isCurrent: true,
-            actorId,
-            reason,
-            snapshot: {
-              evaluationCount: evalCount,
-              publicationState: nextPubState,
-            },
+        await recordProductResultHistory(tx, {
+          productId,
+          action: PRODUCT_RESULT_HISTORY_ACTION.PRODUCT_REOPENED,
+          finalScore: null,
+          starRating: null,
+          actorId,
+          reason,
+          snapshot: {
+            evaluationCount: evalCount,
+            publicationState: nextPubState,
           },
         });
 

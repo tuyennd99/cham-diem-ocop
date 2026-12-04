@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { Role } from '@prisma/client';
+import { isEnumValue, USER_KIND } from '@ocop/shared';
 import type { Request } from 'express';
 import { env } from '../config/env';
 
@@ -65,7 +65,7 @@ export class JwtAuthGuard implements CanActivate {
       typeof payload.sub === 'string' &&
       payload.sub.length > 0 &&
       typeof payload.email === 'string' &&
-      Object.values(Role).includes(payload.role as Role) &&
+      isEnumValue(USER_KIND, payload.kind) &&
       Number.isInteger(payload.tokenVersion) &&
       (payload.tokenVersion as number) >= 0 &&
       typeof payload.iat === 'number' &&

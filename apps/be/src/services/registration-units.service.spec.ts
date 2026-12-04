@@ -1,22 +1,20 @@
 import { NotFoundException } from '@nestjs/common';
 import { MyRegistrationUnitsController } from '../controllers/my-registration-units.controller';
-import { ProductsService } from './products.service';
-import type { ProductsRepository } from '../repositories/products.repository';
+import { RegistrationUnitsService } from './registration-units.service';
+import type { RegistrationUnitsRepository } from '../repositories/registration-units.repository';
 import type { AccessTokenPayload } from '../types/auth';
 
-describe('MyRegistrationUnitsController & ProductsService registration units', () => {
+describe('MyRegistrationUnitsController & RegistrationUnitsService', () => {
   const registrantA: AccessTokenPayload = {
     sub: 'user-a',
     email: 'a@example.com',
-    role: 'REGISTRANT',
-    roles: ['REGISTRANT'],
+    kind: 'REGISTRANT',
     tokenVersion: 0,
   };
   const registrantB: AccessTokenPayload = {
     sub: 'user-b',
     email: 'b@example.com',
-    role: 'REGISTRANT',
-    roles: ['REGISTRANT'],
+    kind: 'REGISTRANT',
     tokenVersion: 0,
   };
 
@@ -40,15 +38,15 @@ describe('MyRegistrationUnitsController & ProductsService registration units', (
     >();
     let seq = 1;
 
-    const repository: Partial<ProductsRepository> = {
-      listRegistrationUnits: jest.fn((registrantId: string) =>
+    const repository: Partial<RegistrationUnitsRepository> = {
+      list: jest.fn((registrantId: string) =>
         Promise.resolve(
           [...store.values()]
             .filter((item) => item.registrantId === registrantId)
             .map(({ registrantId: _owner, ...rest }) => rest),
         ),
       ),
-      createRegistrationUnit: jest.fn((registrantId, input) => {
+      create: jest.fn((registrantId, input) => {
         const now = new Date();
         const record = {
           id: `unit-${seq++}`,
@@ -61,7 +59,7 @@ describe('MyRegistrationUnitsController & ProductsService registration units', (
         const { registrantId: _owner, ...publicRecord } = record;
         return Promise.resolve(publicRecord);
       }),
-      updateRegistrationUnit: jest.fn((id, registrantId, input) => {
+      update: jest.fn((id, registrantId, input) => {
         const current = store.get(id);
         if (!current || current.registrantId !== registrantId) {
           return Promise.resolve(null);
@@ -75,7 +73,7 @@ describe('MyRegistrationUnitsController & ProductsService registration units', (
         const { registrantId: _owner, ...publicRecord } = updated;
         return Promise.resolve(publicRecord);
       }),
-      removeRegistrationUnit: jest.fn((id, registrantId) => {
+      remove: jest.fn((id, registrantId) => {
         const current = store.get(id);
         if (!current || current.registrantId !== registrantId) {
           return Promise.resolve(false);
@@ -85,7 +83,9 @@ describe('MyRegistrationUnitsController & ProductsService registration units', (
       }),
     };
 
-    const service = new ProductsService(repository as ProductsRepository);
+    const service = new RegistrationUnitsService(
+      repository as RegistrationUnitsRepository,
+    );
     const controller = new MyRegistrationUnitsController(service);
     return { controller, service, repository, store };
   }

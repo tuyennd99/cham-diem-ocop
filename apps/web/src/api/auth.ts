@@ -4,6 +4,7 @@ import type {
   ChangePasswordInput,
   GoogleInput,
   GoogleRegisterInput,
+  GoogleRegisterResponse,
   GoogleResult,
   GoogleSessionResult,
   LegacyVerifyOtpInput,
@@ -13,7 +14,6 @@ import type {
   OtpTiming,
   RegisterInput,
   RegisterResponse,
-  RegistrationResponse,
   RegistrationStatus,
   RegistrationTokenInput,
   ResetPasswordInput,
@@ -49,7 +49,7 @@ export const authApi = {
   google: (data: GoogleInput) =>
     requestJson<GoogleResult>({ url: API.auth.google, method: 'POST', data }),
   googleRegister: (data: GoogleRegisterInput) =>
-    requestJson<RegistrationResponse>({ url: API.auth.googleRegister, method: 'POST', data }),
+    requestJson<GoogleRegisterResponse>({ url: API.auth.googleRegister, method: 'POST', data }),
   googleLinkVerify: (data: VerifyOtpInput) =>
     requestJson<GoogleSessionResult>({ url: API.auth.googleLinkVerify, method: 'POST', data }),
   googleLinkResend: (data: RegistrationTokenInput) =>

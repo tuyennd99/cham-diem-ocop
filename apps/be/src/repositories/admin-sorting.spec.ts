@@ -4,7 +4,7 @@ import {
   LOCALITY_SORT_BY,
   ORGANIZATION_UNIT_SORT_BY,
   SORT_DIRECTION,
-} from '../constants/products';
+} from '@ocop/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminCatalogsRepository } from './admin-catalogs.repository';
 import { AdminUsersRepository } from './admin-users.repository';

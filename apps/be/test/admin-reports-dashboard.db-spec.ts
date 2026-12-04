@@ -1,4 +1,4 @@
-import { EvaluationStatus, ProductStatus, Role } from '@prisma/client';
+import { EvaluationStatus, ProductStatus } from '@prisma/client';
 import { adminFixture } from './support/admin-fixture';
 import { withTestApp } from './support/db-app';
 
@@ -673,12 +673,11 @@ describe('H6 statistical reports and analytics dashboard endpoints', () => {
         data: {
           email: `other-judge-${Date.now()}@example.invalid`,
           fullName: 'Other Judge',
-          role: Role.JUDGE,
-          roles: [Role.JUDGE],
-          staffPermissions: ['SCORE'],
+          kind: 'STAFF',
           verified: true,
           isActive: true,
           organizationUnitId: f.unit.id,
+          userRoles: { create: [{ roleId: 'role-judge' }] },
         },
       });
       const shadowedProduct = await prisma.product.create({

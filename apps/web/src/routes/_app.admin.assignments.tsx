@@ -5,7 +5,7 @@ import { requirePermission } from '../lib/route-guards';
 import { AdminAssignmentsPage } from '../pages/admin/AdminAssignmentsPage';
 
 export const Route = createFileRoute('/_app/admin/assignments')({
-  beforeLoad: requirePermission(STAFF_PERMISSION.VIEW),
+  beforeLoad: requirePermission(STAFF_PERMISSION.ADMIN_VIEW),
   validateSearch: parseAdminAssignmentSearch,
   component: AssignmentsRoute,
 });

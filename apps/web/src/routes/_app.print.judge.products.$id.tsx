@@ -9,6 +9,6 @@ function RouteComponent() {
 }
 
 export const Route = createFileRoute('/_app/print/judge/products/$id')({
-  beforeLoad: requirePermission(STAFF_PERMISSION.SCORE),
+  beforeLoad: requirePermission(STAFF_PERMISSION.PRODUCT_SCORE),
   component: RouteComponent,
 });

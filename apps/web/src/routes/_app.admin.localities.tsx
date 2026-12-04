@@ -5,7 +5,7 @@ import { requirePermission } from '../lib/route-guards';
 import { AdminLocalitiesPage } from '../pages/admin/AdminLocalitiesPage';
 
 export const Route = createFileRoute('/_app/admin/localities')({
-  beforeLoad: requirePermission(STAFF_PERMISSION.VIEW),
+  beforeLoad: requirePermission(STAFF_PERMISSION.ADMIN_VIEW),
   validateSearch: parseAdminLocalitiesSearch,
   component: LocalitiesRoute,
 });

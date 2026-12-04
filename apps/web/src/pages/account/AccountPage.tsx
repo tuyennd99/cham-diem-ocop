@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { PageContainer, PageHeader, PageSection } from '@/layouts/PageLayout';
-import { USER_ROLE, type Role, type StaffPermission } from '@ocop/shared';
+import { accessOf } from '@ocop/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Check, KeyRound, Pencil, RotateCcw, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { STAFF_PERMISSION_LABELS } from '@/constants/permissions';
 import AlertError from '@/components/alert-error';
 import { FormField } from '@/components/form-field';
 import PageSpin from '@/components/page-spin';
@@ -16,20 +17,8 @@ import { authApi } from '../../api';
 import { queryKeys } from '../../constants/query-key';
 import { errorText, messageOf } from '../../lib/api-error';
 import { useSession } from '../../lib/auth';
+import { isRegistrantUser } from '../../lib/session-contract';
 import { useMe } from '../../queries/common';
-
-const ROLE_LABELS: Record<Role, string> = {
-  ADMIN: 'Quản trị viên',
-  VIEWER: 'Chủ trì',
-  JUDGE: 'Giám khảo hội đồng',
-  REGISTRANT: 'Người đăng ký',
-};
-
-const PERMISSION_LABELS: Record<StaffPermission, string> = {
-  MANAGE: 'Quản lý',
-  VIEW: 'Xem dữ liệu',
-  SCORE: 'Chấm điểm',
-};
 
 export function AccountPage() {
   const queryClient = useQueryClient();
@@ -208,18 +197,32 @@ export function AccountPage() {
               </div>
               <div>
                 <dt>Vai trò hệ thống</dt>
-                <dd>{ROLE_LABELS[user.role] ?? user.role}</dd>
+                <dd>
+                  {isRegistrantUser(user) ? (
+                    <Badge variant='secondary'>Người đăng ký</Badge>
+                  ) : user.roles && user.roles.length > 0 ? (
+                    <span className='mt-1 flex flex-wrap gap-1.5'>
+                      {user.roles.map((role) => (
+                        <Badge key={role.id} variant='secondary'>
+                          {role.name}
+                        </Badge>
+                      ))}
+                    </span>
+                  ) : (
+                    'Chưa gán vai trò'
+                  )}
+                </dd>
               </div>
               <div>
                 <dt>Quyền làm việc</dt>
                 <dd>
-                  {user.role === USER_ROLE.REGISTRANT ? (
+                  {isRegistrantUser(user) ? (
                     <Badge variant='secondary'>Người đăng ký hồ sơ</Badge>
-                  ) : user.staffPermissions.length > 0 ? (
+                  ) : accessOf(user).permissions.length > 0 ? (
                     <span className='mt-1 flex flex-wrap gap-1.5'>
-                      {user.staffPermissions.map((permission) => (
+                      {accessOf(user).permissions.map((permission) => (
                         <Badge key={permission} variant='secondary'>
-                          {PERMISSION_LABELS[permission]}
+                          {STAFF_PERMISSION_LABELS[permission]}
                         </Badge>
                       ))}
                     </span>
@@ -233,7 +236,7 @@ export function AccountPage() {
                 <dd>
                   {user.organizationUnit
                     ? `${user.organizationUnit.code} · ${user.organizationUnit.name}`
-                    : user.role === USER_ROLE.REGISTRANT
+                    : isRegistrantUser(user)
                       ? 'Tài khoản người đăng ký độc lập'
                       : 'Chưa gán đơn vị'}
                 </dd>

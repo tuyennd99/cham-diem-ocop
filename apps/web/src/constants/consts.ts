@@ -16,7 +16,6 @@ export {
   SORT_DIRECTION,
   STAFF_PERMISSION,
   USER_KIND,
-  USER_ROLE,
 } from '@ocop/shared';
 
 export const DEFAULT_PAGE_SIZE = 10;
@@ -61,6 +60,7 @@ export const ADMIN_CATALOG_TAB = {
 export const ADMIN_USERS_TAB = {
   USERS: 'users',
   UNITS: 'units',
+  ROLES: 'roles',
 } as const;
 
 export const ADMIN_SCORING_TAB = {

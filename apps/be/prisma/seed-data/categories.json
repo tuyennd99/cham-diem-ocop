@@ -2,161 +2,213 @@
   "sourceEdition": "Quyết định 26/2026/QĐ-TTg ngày 22/05/2026, Phụ lục I và II",
   "sourceUrl": "https://xaydungchinhsach.chinhphu.vn/quyet-dinh-so-26-2026-qd-ttg-bo-tieu-chi-va-quy-trinh-danh-gia-phan-hang-san-pham-ocop-119260529164111182.htm",
   "transcriptionUrl": "https://thuvienphapluat.vn/van-ban/thuong-mai/quyet-dinh-26-2026-qd-ttg-bo-tieu-chi-danh-gia-phan-hang-san-pham-moi-xa-mot-san-pham-707078.aspx",
-  "notes": "Danh mục sản phẩm độc lập, theo thứ tự 26 bộ sản phẩm; mỗi danh mục giữ nguyên mã và bộ tiêu chí chấm điểm.",
+  "notes": "Danh mục sản phẩm độc lập, theo thứ tự 26 bộ sản phẩm; mỗi danh mục giữ nguyên mã, nhóm phân loại và bộ tiêu chí chấm điểm.",
   "categories": [
     {
       "id": "fresh-produce",
       "name": "Rau, củ, quả, hạt tươi",
+      "groupName": "SẢN PHẨM THỰC PHẨM",
+      "subGroupName": "Thực phẩm tươi sống",
       "criteriaSetKey": "fresh-produce",
       "order": 1
     },
     {
       "id": "fresh-animal-products",
       "name": "Thịt, thủy sản, trứng, sữa tươi",
+      "groupName": "SẢN PHẨM THỰC PHẨM",
+      "subGroupName": "Thực phẩm tươi sống",
       "criteriaSetKey": "fresh-animal-products",
       "order": 2
     },
     {
       "id": "processed-grains",
       "name": "Gạo, ngũ cốc, hạt sơ chế khác",
+      "groupName": "SẢN PHẨM THỰC PHẨM",
+      "subGroupName": "Thực phẩm thô, sơ chế",
       "criteriaSetKey": "processed-grains",
       "order": 3
     },
     {
       "id": "honey-and-other-agri-food",
       "name": "Mật ong, mật khác và nông sản thực phẩm khác",
+      "groupName": "SẢN PHẨM THỰC PHẨM",
+      "subGroupName": "Thực phẩm thô, sơ chế",
       "criteriaSetKey": "honey-and-other-agri-food",
       "order": 4
     },
     {
       "id": "ready-to-eat",
       "name": "Đồ ăn nhanh",
+      "groupName": "SẢN PHẨM THỰC PHẨM",
+      "subGroupName": "Thực phẩm chế biến",
       "criteriaSetKey": "ready-to-eat",
       "order": 5
     },
     {
       "id": "grain-products",
       "name": "Chế biến từ gạo, ngũ cốc",
+      "groupName": "SẢN PHẨM THỰC PHẨM",
+      "subGroupName": "Thực phẩm chế biến",
       "criteriaSetKey": "grain-products",
       "order": 6
     },
     {
       "id": "processed-produce",
       "name": "Chế biến từ rau, củ, quả, hạt",
+      "groupName": "SẢN PHẨM THỰC PHẨM",
+      "subGroupName": "Thực phẩm chế biến",
       "criteriaSetKey": "processed-produce",
       "order": 7
     },
     {
       "id": "processed-animal-and-agri-food",
       "name": "Chế biến từ thịt, thủy sản, trứng, sữa, các sản phẩm từ mật ong, mật khác và nông sản thực phẩm khác",
+      "groupName": "SẢN PHẨM THỰC PHẨM",
+      "subGroupName": "Thực phẩm chế biến",
       "criteriaSetKey": "processed-animal-and-agri-food",
       "order": 8
     },
     {
       "id": "liquid-condiments",
       "name": "Tương, nước mắm, gia vị dạng lỏng khác",
+      "groupName": "SẢN PHẨM THỰC PHẨM",
+      "subGroupName": "Gia vị",
       "criteriaSetKey": "liquid-condiments",
       "order": 9
     },
     {
       "id": "other-condiments",
       "name": "Gia vị khác (muối, hành, tỏi, tiêu)",
+      "groupName": "SẢN PHẨM THỰC PHẨM",
+      "subGroupName": "Gia vị",
       "criteriaSetKey": "other-condiments",
       "order": 10
     },
     {
       "id": "tea",
       "name": "Chè tươi, chè chế biến",
+      "groupName": "SẢN PHẨM THỰC PHẨM",
+      "subGroupName": "Chè",
       "criteriaSetKey": "tea",
       "order": 11
     },
     {
       "id": "herbal-tea",
       "name": "Sản phẩm trà từ thực vật khác",
+      "groupName": "SẢN PHẨM THỰC PHẨM",
+      "subGroupName": "Chè",
       "criteriaSetKey": "herbal-tea",
       "order": 12
     },
     {
       "id": "coffee-cocoa",
       "name": "Cà phê, cacao",
+      "groupName": "SẢN PHẨM THỰC PHẨM",
+      "subGroupName": null,
       "criteriaSetKey": "coffee-cocoa",
       "order": 13
     },
     {
       "id": "white-liquor",
       "name": "Rượu trắng",
+      "groupName": "ĐỒ UỐNG",
+      "subGroupName": "Đồ uống có cồn",
       "criteriaSetKey": "white-liquor",
       "order": 14
     },
     {
       "id": "other-alcoholic-drinks",
       "name": "Đồ uống có cồn khác",
+      "groupName": "ĐỒ UỐNG",
+      "subGroupName": "Đồ uống có cồn",
       "criteriaSetKey": "other-alcoholic-drinks",
       "order": 15
     },
     {
       "id": "bottled-water",
       "name": "Nước khoáng thiên nhiên, nước uống đóng chai",
+      "groupName": "ĐỒ UỐNG",
+      "subGroupName": "Đồ uống không cồn",
       "criteriaSetKey": "bottled-water",
       "order": 16
     },
     {
       "id": "other-non-alcoholic-drinks",
       "name": "Đồ uống không cồn khác",
+      "groupName": "ĐỒ UỐNG",
+      "subGroupName": "Đồ uống không cồn",
       "criteriaSetKey": "other-non-alcoholic-drinks",
       "order": 17
     },
     {
       "id": "herbal-functional-products",
       "name": "Thực phẩm chức năng, thuốc dược liệu, thuốc cổ truyền",
+      "groupName": "DƯỢC LIỆU VÀ SẢN PHẨM TỪ DƯỢC LIỆU",
+      "subGroupName": null,
       "criteriaSetKey": "herbal-functional-products",
       "order": 18
     },
     {
       "id": "herbal-cosmetics",
       "name": "Mỹ phẩm có thành phần từ dược liệu",
+      "groupName": "DƯỢC LIỆU VÀ SẢN PHẨM TỪ DƯỢC LIỆU",
+      "subGroupName": null,
       "criteriaSetKey": "herbal-cosmetics",
       "order": 19
     },
     {
       "id": "essential-oils-and-herbs",
       "name": "Tinh dầu và dược liệu khác",
+      "groupName": "DƯỢC LIỆU VÀ SẢN PHẨM TỪ DƯỢC LIỆU",
+      "subGroupName": null,
       "criteriaSetKey": "essential-oils-and-herbs",
       "order": 20
     },
     {
       "id": "handicraft",
       "name": "Thủ công mỹ nghệ",
+      "groupName": "THỦ CÔNG MỸ NGHỆ",
+      "subGroupName": null,
       "criteriaSetKey": "handicraft",
       "order": 21
     },
     {
       "id": "textiles-apparel",
       "name": "Vải, may mặc",
+      "groupName": "THỦ CÔNG MỸ NGHỆ",
+      "subGroupName": null,
       "criteriaSetKey": "textiles-apparel",
       "order": 22
     },
     {
       "id": "flowers",
       "name": "Hoa",
+      "groupName": "SINH VẬT CẢNH",
+      "subGroupName": null,
       "criteriaSetKey": "flowers",
       "order": 23
     },
     {
       "id": "ornamental-plants",
       "name": "Cây cảnh",
+      "groupName": "SINH VẬT CẢNH",
+      "subGroupName": null,
       "criteriaSetKey": "ornamental-plants",
       "order": 24
     },
     {
       "id": "ornamental-animals",
       "name": "Động vật cảnh",
+      "groupName": "SINH VẬT CẢNH",
+      "subGroupName": null,
       "criteriaSetKey": "ornamental-animals",
       "order": 25
     },
     {
       "id": "community-ecotourism",
       "name": "Dịch vụ du lịch cộng đồng, du lịch sinh thái và điểm du lịch",
+      "groupName": "DỊCH VỤ DU LỊCH CỘNG ĐỒNG, DU LỊCH SINH THÁI VÀ ĐIỂM DU LỊCH",
+      "subGroupName": null,
       "criteriaSetKey": "community-ecotourism",
       "order": 26
     }

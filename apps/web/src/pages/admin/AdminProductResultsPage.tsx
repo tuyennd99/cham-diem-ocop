@@ -47,8 +47,8 @@ export function AdminProductResultsPage({
   printSearch?: AdminProductSearch;
 }) {
   const session = useSession();
-  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.MANAGE);
-  const canView = hasStaffPermission(session?.user, STAFF_PERMISSION.VIEW);
+  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
+  const canAssignJudges = hasStaffPermission(session?.user, STAFF_PERMISSION.JUDGE_ASSIGN);
   const {
     data: product = null,
     error: loadError,
@@ -139,7 +139,7 @@ export function AdminProductResultsPage({
               >
                 <div className='min-w-0'>
                   <div className='flex flex-wrap items-center gap-2'>
-                    <h3 className='mb-0! font-semibold wrap-anywhere'>
+                    <h3 className='mb-0 font-semibold wrap-anywhere'>
                       {evaluation.judge.fullName}
                     </h3>
                     <Badge
@@ -178,7 +178,7 @@ export function AdminProductResultsPage({
                       Chi tiết ({evaluation.scores.length} mục)
                     </Button>
                   )}
-                  {canView &&
+                  {canAssignJudges &&
                     evaluation.id &&
                     evaluation.status === EVALUATION_STATUS.SUBMITTED && (
                       <Button

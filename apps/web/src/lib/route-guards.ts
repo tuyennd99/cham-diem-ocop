@@ -1,15 +1,23 @@
-import type { Role, StaffPermission } from '@ocop/shared';
+import type { StaffPermission, UserKind } from '@ocop/shared';
 import { redirect } from '@tanstack/react-router';
-import type { RouterContext } from '../types/router-context';
-import { hasRoleAccess, hasStaffPermission } from './session-contract';
+import { USER_KIND } from '../constants/consts';
+import type { Session } from '../types/auth';
+import {
+  hasAnyStaffPermission,
+  hasStaffPermission,
+  isRegistrantUser,
+  isStaffUser,
+} from './session-contract';
 
-export function requireRole(role: Role) {
+type RouterContext = { getSession: () => Session | null };
+
+export function requireUserKind(kind: UserKind) {
   return ({ context }: { context: RouterContext }) => {
     const session = context.getSession();
     if (!session) throw redirect({ to: '/login' });
-    if (!hasRoleAccess(session.user, role)) {
-      throw redirect({ to: '/403' });
-    }
+    const ok =
+      kind === USER_KIND.REGISTRANT ? isRegistrantUser(session.user) : isStaffUser(session.user);
+    if (!ok) throw redirect({ to: '/403' });
   };
 }
 
@@ -25,7 +33,7 @@ export function requireAnyPermission(...permissions: StaffPermission[]) {
   return ({ context }: { context: RouterContext }) => {
     const session = context.getSession();
     if (!session) throw redirect({ to: '/login' });
-    if (!permissions.some((permission) => hasStaffPermission(session.user, permission))) {
+    if (!hasAnyStaffPermission(session.user, permissions)) {
       throw redirect({ to: '/403' });
     }
   };

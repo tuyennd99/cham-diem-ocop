@@ -4,19 +4,17 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Prisma, ProductStatus } from '@prisma/client';
-import type {
-  AdminCategoryDetail,
-  AdminCategoryRecord,
-  AdminCategorySortBy,
-  LocalityQuery,
-  LocalityRecord,
-  LocalitySortBy,
-} from '@ocop/shared';
 import {
   ADMIN_CATEGORY_SORT_BY,
   LOCALITY_SORT_BY,
   SORT_DIRECTION,
-} from '../constants/products';
+  type AdminCategoryDetail,
+  type AdminCategoryRecord,
+  type AdminCategorySortBy,
+  type LocalityQuery,
+  type LocalityRecord,
+  type LocalitySortBy,
+} from '@ocop/shared';
 import type {
   AdminCategoriesQueryDto,
   CreateLocalityDto,
@@ -32,6 +30,13 @@ import type { RequestMeta } from '../types/auth';
 import { assertCriteriaSetReady } from '../utils/category-availability';
 import { writeAudit } from '../utils/audit-log';
 import { generateNextLocalityCode } from '../utils/locality-code';
+import {
+  assertEffectiveRange,
+  assertNoOverlappingLocalitySchedule,
+  assertRegistrationRange,
+  parseLocalityDate,
+  planLocalityUpdate,
+} from '../utils/locality-schedule';
 
 const LOCALITY_ORDER_BY: Record<
   LocalitySortBy,
@@ -114,6 +119,8 @@ const DEFAULT_ADMIN_CATEGORY_ORDER_BY: Prisma.ProductCategoryOrderByWithRelation
 const categoryFields = {
   id: true,
   name: true,
+  groupName: true,
+  subGroupName: true,
   description: true,
   order: true,
   isActive: true,
@@ -232,58 +239,6 @@ function localityRecord(row: LocalityRow): LocalityRecord {
   };
 }
 
-function effectiveDate(value: string | null | undefined) {
-  return value == null ? null : new Date(value);
-}
-
-function assertEffectiveRange(
-  effectiveFrom: Date | null,
-  effectiveTo: Date | null,
-) {
-  if (effectiveFrom && effectiveTo && effectiveTo <= effectiveFrom) {
-    throw new BadRequestException(
-      'effectiveTo must be later than effectiveFrom',
-    );
-  }
-}
-
-function assertRegistrationRange(
-  effectiveFrom: Date | null,
-  effectiveTo: Date | null,
-  registrationFrom: Date | null,
-  registrationTo: Date | null,
-) {
-  if (
-    registrationFrom &&
-    registrationTo &&
-    registrationTo <= registrationFrom
-  ) {
-    throw new BadRequestException(
-      'registrationTo must be later than registrationFrom',
-    );
-  }
-  if (registrationFrom && effectiveFrom && registrationFrom < effectiveFrom) {
-    throw new BadRequestException(
-      'Thời gian mở đăng ký không được trước thời gian bắt đầu sự kiện.',
-    );
-  }
-  if (registrationTo && effectiveTo && registrationTo > effectiveTo) {
-    throw new BadRequestException(
-      'Thời gian mở đăng ký không được vượt quá thời gian kết thúc sự kiện.',
-    );
-  }
-  if (registrationFrom && effectiveTo && registrationFrom >= effectiveTo) {
-    throw new BadRequestException(
-      'Thời gian mở đăng ký phải nằm trong thời gian sự kiện.',
-    );
-  }
-  if (registrationTo && effectiveFrom && registrationTo <= effectiveFrom) {
-    throw new BadRequestException(
-      'Thời gian mở đăng ký phải nằm trong thời gian sự kiện.',
-    );
-  }
-}
-
 async function assertNoOverlappingEvent(
   tx: Prisma.TransactionClient,
   input: {
@@ -308,43 +263,7 @@ async function assertNoOverlappingEvent(
       effectiveTo: true,
     },
   });
-
-  if (!input.effectiveFrom && !input.effectiveTo) {
-    const duplicateDateless = siblings.find(
-      (sibling) => !sibling.effectiveFrom && !sibling.effectiveTo,
-    );
-    if (duplicateDateless) {
-      throw new ConflictException(
-        `Đã tồn tại bản ghi địa bàn nền cho ${input.name} (${input.provinceName}).`,
-      );
-    }
-    return;
-  }
-
-  const newStart = input.effectiveFrom
-    ? input.effectiveFrom.getTime()
-    : Number.NEGATIVE_INFINITY;
-  const newEnd = input.effectiveTo
-    ? input.effectiveTo.getTime()
-    : Number.POSITIVE_INFINITY;
-
-  for (const sibling of siblings) {
-    if (!sibling.effectiveFrom && !sibling.effectiveTo) {
-      continue;
-    }
-    const existStart = sibling.effectiveFrom
-      ? sibling.effectiveFrom.getTime()
-      : Number.NEGATIVE_INFINITY;
-    const existEnd = sibling.effectiveTo
-      ? sibling.effectiveTo.getTime()
-      : Number.POSITIVE_INFINITY;
-
-    if (existStart < newEnd && newStart < existEnd) {
-      throw new ConflictException(
-        `Thời gian sự kiện của ${input.name} (${input.provinceName}) bị trùng với sự kiện ${sibling.code}${sibling.eventName ? ` - ${sibling.eventName}` : ''}.`,
-      );
-    }
-  }
+  assertNoOverlappingLocalitySchedule(input, siblings);
 }
 
 @Injectable()
@@ -423,10 +342,10 @@ export class AdminCatalogsRepository {
       registrationTo,
       ...fields
     } = input;
-    const from = effectiveDate(effectiveFrom);
-    const to = effectiveDate(effectiveTo);
-    const regFrom = effectiveDate(registrationFrom);
-    const regTo = effectiveDate(registrationTo);
+    const from = parseLocalityDate(effectiveFrom);
+    const to = parseLocalityDate(effectiveTo);
+    const regFrom = parseLocalityDate(registrationFrom);
+    const regTo = parseLocalityDate(registrationTo);
     assertEffectiveRange(from, to);
     assertRegistrationRange(from, to, regFrom, regTo);
     const resolvedEventName = requestedEventName?.trim() || fields.name;
@@ -484,91 +403,22 @@ export class AdminCatalogsRepository {
       });
       if (!before) return null;
 
-      const effectiveFrom =
-        requested.effectiveFrom === undefined
-          ? before.effectiveFrom
-          : effectiveDate(requested.effectiveFrom);
-      const effectiveTo =
-        requested.effectiveTo === undefined
-          ? before.effectiveTo
-          : effectiveDate(requested.effectiveTo);
-      if (
-        (before.effectiveFrom !== null && effectiveFrom === null) ||
-        (before.effectiveTo !== null && effectiveTo === null)
-      ) {
-        throw new BadRequestException(
-          'Thời gian sự kiện là bắt buộc và không thể xóa trống.',
-        );
-      }
-      const registrationFrom =
-        requested.registrationFrom === undefined
-          ? before.registrationFrom
-          : effectiveDate(requested.registrationFrom);
-      const registrationTo =
-        requested.registrationTo === undefined
-          ? before.registrationTo
-          : effectiveDate(requested.registrationTo);
-      assertEffectiveRange(effectiveFrom, effectiveTo);
-      assertRegistrationRange(
-        effectiveFrom,
-        effectiveTo,
-        registrationFrom,
-        registrationTo,
-      );
+      const plan = planLocalityUpdate(before, requested);
 
-      const nextName = requested.name ?? before.name;
-      const nextProvinceName = requested.provinceName ?? before.provinceName;
-      const scheduleOrPlaceChanged =
-        nextName !== before.name ||
-        nextProvinceName !== before.provinceName ||
-        effectiveFrom?.getTime() !== before.effectiveFrom?.getTime() ||
-        effectiveTo?.getTime() !== before.effectiveTo?.getTime();
-      if (scheduleOrPlaceChanged) {
+      if (plan.scheduleOrPlaceChanged) {
         await assertNoOverlappingEvent(tx, {
           excludeId: id,
-          provinceName: nextProvinceName,
-          name: nextName,
-          effectiveFrom,
-          effectiveTo,
+          provinceName: plan.nextProvinceName,
+          name: plan.nextName,
+          effectiveFrom: plan.nextEffectiveFrom,
+          effectiveTo: plan.nextEffectiveTo,
         });
       }
 
-      const data: Prisma.LocalityUpdateInput = {
-        ...(requested.eventName === undefined ||
-        requested.eventName === before.eventName
-          ? {}
-          : { eventName: requested.eventName }),
-        ...(requested.name === undefined || requested.name === before.name
-          ? {}
-          : { name: requested.name }),
-        ...(requested.provinceName === undefined ||
-        requested.provinceName === before.provinceName
-          ? {}
-          : { provinceName: requested.provinceName }),
-        ...(requested.isActive === undefined ||
-        requested.isActive === before.isActive
-          ? {}
-          : { isActive: requested.isActive }),
-        ...(effectiveFrom?.getTime() === before.effectiveFrom?.getTime()
-          ? {}
-          : { effectiveFrom }),
-        ...(effectiveTo?.getTime() === before.effectiveTo?.getTime()
-          ? {}
-          : { effectiveTo }),
-        ...(registrationFrom?.getTime() === before.registrationFrom?.getTime()
-          ? {}
-          : { registrationFrom }),
-        ...(registrationTo?.getTime() === before.registrationTo?.getTime()
-          ? {}
-          : { registrationTo }),
-      };
-      if (!Object.keys(data).length) return localityRecord(before);
+      if (!plan.hasChanges) return localityRecord(before);
 
-      const identityChanged =
-        requested.provinceName !== undefined &&
-        requested.provinceName !== before.provinceName;
       if (
-        identityChanged &&
+        plan.provinceChanged &&
         (await tx.product.count({
           where: { localityId: id, status: { in: submittedStatuses } },
         }))
@@ -581,7 +431,7 @@ export class AdminCatalogsRepository {
       const after = localityRecord(
         await tx.locality.update({
           where: { id },
-          data,
+          data: plan.data,
           select: localitySelect,
         }),
       );
@@ -620,6 +470,8 @@ export class AdminCatalogsRepository {
             OR: [
               { id: { contains: q, mode: 'insensitive' } },
               { name: { contains: q, mode: 'insensitive' } },
+              { groupName: { contains: q, mode: 'insensitive' } },
+              { subGroupName: { contains: q, mode: 'insensitive' } },
             ],
           }
         : {}),
@@ -729,6 +581,8 @@ export class AdminCatalogsRepository {
             ...fields,
             isActive: false,
             order: input.order ?? 0,
+            groupName: input.groupName ?? null,
+            subGroupName: input.subGroupName ?? null,
             description: input.description ?? null,
             ...(validAgencyIds.length
               ? {
@@ -839,6 +693,12 @@ export class AdminCatalogsRepository {
 
         const data: Prisma.ProductCategoryUncheckedUpdateInput = {
           ...(requested.name === undefined ? {} : { name: requested.name }),
+          ...(requested.groupName === undefined
+            ? {}
+            : { groupName: requested.groupName }),
+          ...(requested.subGroupName === undefined
+            ? {}
+            : { subGroupName: requested.subGroupName }),
           ...(requested.description === undefined
             ? {}
             : { description: requested.description }),

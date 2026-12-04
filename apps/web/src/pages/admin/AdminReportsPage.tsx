@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type {
   AdminProductQuery,
-  ProductRegistrationType,
   RegistrationReportRow,
   ReportDataQuality,
   ReportGroupBy,
@@ -9,8 +8,8 @@ import type {
   ResultsReportRow,
 } from '@ocop/shared';
 import { Link } from '@tanstack/react-router';
-import { Filter, RotateCcw } from 'lucide-react';
 import AlertError from '@/components/alert-error';
+import { AnalyticsFilterBar } from '@/components/analytics-filter-bar';
 import { FormField } from '@/components/form-field';
 import PageSpin from '@/components/page-spin';
 import { Badge } from '@/components/ui/badge';
@@ -27,13 +26,7 @@ import {
 import { DataTable, type DataTableColumnDef } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  ADMIN_REPORT_TAB,
-  ALL,
-  PRODUCT_REGISTRATION_TYPE,
-  PRODUCT_STATUS,
-  REPORT_GROUP_BY,
-} from '../../constants/consts';
+import { ADMIN_REPORT_TAB, ALL, PRODUCT_STATUS, REPORT_GROUP_BY } from '../../constants/consts';
 import { currentVietnameseYear, formatDateTime } from '../../lib/admin-date';
 import {
   parseAdminReportsSearch,
@@ -41,7 +34,6 @@ import {
   type AdminReportsSearch,
   type AdminReportTab,
 } from '../../lib/admin-search';
-import { ADMINISTRATIVE_PROVINCES } from '../../lib/administrative-divisions';
 import { errorText } from '../../lib/api-error';
 import { formatExactScore } from '../../lib/print-format';
 import { formatComparisonDelta } from '../../lib/report-format';
@@ -680,254 +672,110 @@ export function AdminReportsPage({
             });
           }}
         >
-          <div className='admin-filters'>
-            <FormField
-              label='Năm báo cáo'
-              htmlFor='report-year'
-              className='admin-filter-field'
-              data-filter-width='year'
-            >
-              <Input
-                id='report-year'
-                type='number'
-                min={2020}
-                max={2100}
-                value={draftFilters.year ?? defaultYear}
-                onChange={(event) =>
-                  setDraftFilters((old) => ({
-                    ...old,
-                    year: event.target.value ? Number(event.target.value) : defaultYear,
-                  }))
-                }
-              />
-            </FormField>
-            <FormField
-              label='Tháng'
-              htmlFor='report-month'
-              className='admin-filter-field'
-              data-filter-width='month'
-            >
-              <Combobox
-                value={draftFilters.month ? String(draftFilters.month) : ALL}
-                onValueChange={(value) =>
-                  setDraftFilters((old) => ({
-                    ...old,
-                    month: value === ALL ? undefined : Number(value),
-                  }))
-                }
-              >
-                <ComboboxAnchor>
-                  <ComboboxInput id='report-month' placeholder='Cả năm' />
-                  <ComboboxTrigger aria-label='Mở danh sách tháng' />
-                </ComboboxAnchor>
-                <ComboboxContent>
-                  <ComboboxEmpty>Không tìm thấy tháng phù hợp.</ComboboxEmpty>
-                  <ComboboxItem value={ALL}>Cả năm</ComboboxItem>
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
-                    <ComboboxItem key={m} value={String(m)}>
-                      Tháng {m}
-                    </ComboboxItem>
-                  ))}
-                </ComboboxContent>
-              </Combobox>
-            </FormField>
-            <FormField
-              label='Nhóm dòng báo cáo theo'
-              htmlFor='report-group-by'
-              className='admin-filter-field'
-              data-filter-width='group'
-            >
-              <Combobox
-                value={draftFilters.groupBy ?? 'month'}
-                onValueChange={(value) =>
-                  setDraftFilters((old) => ({
-                    ...old,
-                    groupBy: value as ReportGroupBy,
-                  }))
-                }
-              >
-                <ComboboxAnchor>
-                  <ComboboxInput id='report-group-by' />
-                  <ComboboxTrigger aria-label='Mở danh sách nhóm dòng báo cáo' />
-                </ComboboxAnchor>
-                <ComboboxContent>
-                  <ComboboxEmpty>Không tìm thấy nhóm báo cáo.</ComboboxEmpty>
-                  {(Object.keys(GROUP_BY_LABELS) as ReportGroupBy[]).map((key) => (
-                    <ComboboxItem key={key} value={key}>
-                      {GROUP_BY_LABELS[key]}
-                    </ComboboxItem>
-                  ))}
-                </ComboboxContent>
-              </Combobox>
-            </FormField>
-
-            <div className='admin-actions admin-filter-actions'>
-              <Button type='submit'>Áp dụng</Button>
-              <Button
-                type='button'
-                variant='secondary'
-                aria-expanded={showAdvanced}
-                aria-controls='report-advanced-filters'
-                onClick={() => setShowAdvanced((open) => !open)}
-              >
-                <Filter className='size-4' aria-hidden='true' />
-                <span>Bộ lọc khác</span>
-              </Button>
-              {hasExtraFilters && (
-                <Button
-                  type='button'
-                  variant='secondary'
-                  onClick={() =>
-                    applySearch({
-                      tab: reportTab,
-                      year: defaultYear,
-                      groupBy: 'month',
-                    })
-                  }
+          <AnalyticsFilterBar
+            idPrefix='report'
+            localityFieldLabel='Địa bàn cụ thể (xã / phường)'
+            assessmentYearLabel='Năm đánh giá khai báo'
+            showAdvanced={showAdvanced}
+            onToggleAdvanced={() => setShowAdvanced((open) => !open)}
+            hasExtraFilters={hasExtraFilters}
+            onResetFilters={() =>
+              applySearch({
+                tab: reportTab,
+                year: defaultYear,
+                groupBy: 'month',
+              })
+            }
+            values={draftFilters}
+            onChangeFilters={(patch) => setDraftFilters((old) => ({ ...old, ...patch }))}
+            categories={categories}
+            localities={localities}
+            localityProvince={localityProvince}
+            onLocalityProvinceChange={setLocalityProvince}
+            primaryFields={
+              <>
+                <FormField
+                  label='Năm báo cáo'
+                  htmlFor='report-year'
+                  className='admin-filter-field'
+                  data-filter-width='year'
                 >
-                  <RotateCcw className='size-4' aria-hidden='true' />
-                  <span>Xóa bộ lọc</span>
-                </Button>
-              )}
-            </div>
-          </div>
-
-          <div id='report-advanced-filters' hidden={!showAdvanced} className='advanced-filter-grid'>
-            <FormField label='Danh mục sản phẩm' htmlFor='report-category-id'>
-              <Combobox
-                value={draftFilters.categoryId ?? ALL}
-                onValueChange={(value) =>
-                  setDraftFilters((old) => ({
-                    ...old,
-                    categoryId: value === ALL ? undefined : value,
-                  }))
-                }
-              >
-                <ComboboxAnchor>
-                  <ComboboxInput id='report-category-id' placeholder='Tất cả danh mục' />
-                  <ComboboxTrigger aria-label='Mở danh sách danh mục' />
-                </ComboboxAnchor>
-                <ComboboxContent>
-                  <ComboboxEmpty>Không tìm thấy danh mục phù hợp.</ComboboxEmpty>
-                  <ComboboxItem value={ALL}>Tất cả danh mục</ComboboxItem>
-                  {categories.map((cat) => (
-                    <ComboboxItem key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </ComboboxItem>
-                  ))}
-                </ComboboxContent>
-              </Combobox>
-            </FormField>
-
-            <FormField label='Tỉnh / Thành phố' htmlFor='report-locality-province'>
-              <Combobox
-                value={localityProvince || ALL}
-                onValueChange={(value) => {
-                  const nextProvince = value === ALL ? '' : value;
-                  setLocalityProvince(nextProvince);
-                  setDraftFilters((old) => ({
-                    ...old,
-                    localityId: undefined,
-                  }));
-                }}
-              >
-                <ComboboxAnchor>
-                  <ComboboxInput
-                    id='report-locality-province'
-                    placeholder='Tất cả tỉnh / thành phố'
-                  />
-                  <ComboboxTrigger aria-label='Mở danh sách tỉnh / thành phố' />
-                </ComboboxAnchor>
-                <ComboboxContent>
-                  <ComboboxEmpty>Không tìm thấy tỉnh / thành phố.</ComboboxEmpty>
-                  <ComboboxItem value={ALL}>Tất cả tỉnh / thành phố</ComboboxItem>
-                  {ADMINISTRATIVE_PROVINCES.map((province) => (
-                    <ComboboxItem key={province.code} value={province.name_with_type}>
-                      {province.name_with_type}
-                    </ComboboxItem>
-                  ))}
-                </ComboboxContent>
-              </Combobox>
-            </FormField>
-
-            <FormField label='Địa bàn cụ thể (xã / phường)' htmlFor='report-locality-id'>
-              <Combobox
-                value={draftFilters.localityId ?? ALL}
-                disabled={!localityProvince && !draftFilters.localityId}
-                onValueChange={(value) =>
-                  setDraftFilters((old) => ({
-                    ...old,
-                    localityId: value === ALL ? undefined : value,
-                  }))
-                }
-              >
-                <ComboboxAnchor>
-                  <ComboboxInput
-                    id='report-locality-id'
-                    placeholder={
-                      localityProvince
-                        ? 'Tất cả xã / phường trong tỉnh'
-                        : 'Chọn tỉnh / thành phố trước'
+                  <Input
+                    id='report-year'
+                    type='number'
+                    min={2020}
+                    max={2100}
+                    value={draftFilters.year ?? defaultYear}
+                    onChange={(event) =>
+                      setDraftFilters((old) => ({
+                        ...old,
+                        year: event.target.value ? Number(event.target.value) : defaultYear,
+                      }))
                     }
                   />
-                  <ComboboxTrigger aria-label='Mở danh sách địa bàn' />
-                </ComboboxAnchor>
-                <ComboboxContent>
-                  <ComboboxEmpty>Không tìm thấy địa bàn phù hợp.</ComboboxEmpty>
-                  <ComboboxItem value={ALL}>Tất cả địa bàn</ComboboxItem>
-                  {localities.map((loc) => (
-                    <ComboboxItem key={loc.id} value={loc.id}>
-                      {loc.name} · {loc.provinceName}
-                    </ComboboxItem>
-                  ))}
-                </ComboboxContent>
-              </Combobox>
-            </FormField>
-
-            <FormField label='Loại đăng ký' htmlFor='report-registration-type'>
-              <Combobox
-                value={draftFilters.registrationType ?? ALL}
-                onValueChange={(value) =>
-                  setDraftFilters((old) => ({
-                    ...old,
-                    registrationType: (value === ALL ? undefined : value) as
-                      ProductRegistrationType | undefined,
-                  }))
-                }
-              >
-                <ComboboxAnchor>
-                  <ComboboxInput id='report-registration-type' placeholder='Tất cả' />
-                  <ComboboxTrigger aria-label='Mở danh sách loại đăng ký' />
-                </ComboboxAnchor>
-                <ComboboxContent>
-                  <ComboboxEmpty>Không tìm thấy loại đăng ký.</ComboboxEmpty>
-                  <ComboboxItem value={ALL}>Tất cả</ComboboxItem>
-                  <ComboboxItem value={PRODUCT_REGISTRATION_TYPE.FIRST}>Lần đầu</ComboboxItem>
-                  <ComboboxItem value={PRODUCT_REGISTRATION_TYPE.UPGRADE}>Nâng hạng</ComboboxItem>
-                  <ComboboxItem value={PRODUCT_REGISTRATION_TYPE.REASSESSMENT}>
-                    Đánh giá lại
-                  </ComboboxItem>
-                </ComboboxContent>
-              </Combobox>
-            </FormField>
-
-            <FormField label='Năm đánh giá khai báo' htmlFor='report-assessment-year'>
-              <Input
-                id='report-assessment-year'
-                type='number'
-                min={2020}
-                max={2100}
-                placeholder='Tất cả'
-                value={draftFilters.assessmentYear ?? ''}
-                onChange={(event) =>
-                  setDraftFilters((old) => ({
-                    ...old,
-                    assessmentYear: event.target.value ? Number(event.target.value) : undefined,
-                  }))
-                }
-              />
-            </FormField>
-          </div>
+                </FormField>
+                <FormField
+                  label='Tháng'
+                  htmlFor='report-month'
+                  className='admin-filter-field'
+                  data-filter-width='month'
+                >
+                  <Combobox
+                    value={draftFilters.month ? String(draftFilters.month) : ALL}
+                    onValueChange={(value) =>
+                      setDraftFilters((old) => ({
+                        ...old,
+                        month: value === ALL ? undefined : Number(value),
+                      }))
+                    }
+                  >
+                    <ComboboxAnchor>
+                      <ComboboxInput id='report-month' placeholder='Cả năm' />
+                      <ComboboxTrigger aria-label='Mở danh sách tháng' />
+                    </ComboboxAnchor>
+                    <ComboboxContent>
+                      <ComboboxEmpty>Không tìm thấy tháng phù hợp.</ComboboxEmpty>
+                      <ComboboxItem value={ALL}>Cả năm</ComboboxItem>
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
+                        <ComboboxItem key={m} value={String(m)}>
+                          Tháng {m}
+                        </ComboboxItem>
+                      ))}
+                    </ComboboxContent>
+                  </Combobox>
+                </FormField>
+                <FormField
+                  label='Nhóm dòng báo cáo theo'
+                  htmlFor='report-group-by'
+                  className='admin-filter-field'
+                  data-filter-width='group'
+                >
+                  <Combobox
+                    value={draftFilters.groupBy ?? 'month'}
+                    onValueChange={(value) =>
+                      setDraftFilters((old) => ({
+                        ...old,
+                        groupBy: value as ReportGroupBy,
+                      }))
+                    }
+                  >
+                    <ComboboxAnchor>
+                      <ComboboxInput id='report-group-by' />
+                      <ComboboxTrigger aria-label='Mở danh sách nhóm dòng báo cáo' />
+                    </ComboboxAnchor>
+                    <ComboboxContent>
+                      <ComboboxEmpty>Không tìm thấy nhóm báo cáo.</ComboboxEmpty>
+                      {(Object.keys(GROUP_BY_LABELS) as ReportGroupBy[]).map((key) => (
+                        <ComboboxItem key={key} value={key}>
+                          {GROUP_BY_LABELS[key]}
+                        </ComboboxItem>
+                      ))}
+                    </ComboboxContent>
+                  </Combobox>
+                </FormField>
+              </>
+            }
+          />
         </form>
 
         {activeError && (

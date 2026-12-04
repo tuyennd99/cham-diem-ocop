@@ -8,16 +8,20 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { OtpPurpose, PendingAuthKind } from '@prisma/client';
 import {
-  OtpPurpose,
-  PendingAuthKind,
-  Role,
-  StaffPermission,
-} from '@prisma/client';
-import type { OrganizationUnitSummary } from '@ocop/shared';
+  accessOf,
+  isEnumValue,
+  STAFF_PERMISSION,
+  USER_KIND,
+  type OrganizationUnitSummary,
+  type StaffPermission,
+  type StaffRoleSummary,
+  type UserKind,
+} from '@ocop/shared';
 import bcrypt from 'bcryptjs';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { env } from '../config/env';
+import { env, isRegistrationOtpRequired } from '../config/env';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   GOOGLE_CHALLENGE_STATUS,
@@ -32,6 +36,7 @@ import {
   type GoogleAuthIntent,
 } from '../constants/auth';
 import { isUniqueConstraint } from '../prisma/errors';
+import { toStaffRoleSummaries, type UserRoleLinkRow } from '../prisma/selects';
 import { assertPasswordLength, hashPassword } from '../utils/password';
 import { AuthRepository } from '../repositories/auth.repository';
 import { MailService } from './mail.service';
@@ -42,10 +47,6 @@ import type {
   AuthenticatedPrincipal,
   PublicUser,
 } from '../types/auth';
-import {
-  effectiveStaffPermissions,
-  effectiveUserRoles,
-} from '../utils/staff-permissions';
 
 const DUMMY_BCRYPT_HASH = bcrypt.hashSync(
   randomBytes(32).toString('hex'),
@@ -148,7 +149,7 @@ export class AuthService {
           {
             sub: user.id,
             email: user.email,
-            role: user.role,
+            kind: user.kind,
             tokenVersion: user.tokenVersion,
           },
           this.publicUser(user),
@@ -190,11 +191,35 @@ export class AuthService {
     fullName: string;
     phone?: string;
   }) {
+    const profile = {
+      fullName: input.fullName.trim(),
+      phone: input.phone?.trim() || null,
+    };
+    if (!isRegistrationOtpRequired(process.env)) {
+      let created: { email: string } | null;
+      try {
+        created = await this.repository.completeGoogleRegistrationWithoutOtp(
+          this.otpService.hashToken(input.registrationToken),
+          profile,
+        );
+      } catch (error) {
+        if (isUniqueConstraint(error))
+          throw new ConflictException('Email is already registered');
+        throw error;
+      }
+      if (!created)
+        throw new UnauthorizedException('Invalid or expired registration');
+      return {
+        email: created.email,
+        registered: true as const,
+        message: 'Registration completed',
+      };
+    }
     const { pending, code, registrationToken } =
-      await this.otpService.issueGoogleRegistration(input.registrationToken, {
-        fullName: input.fullName.trim(),
-        phone: input.phone?.trim() || null,
-      });
+      await this.otpService.issueGoogleRegistration(
+        input.registrationToken,
+        profile,
+      );
     await this.sendRegistrationOtp(pending.email!, code);
     return {
       registrationToken,
@@ -228,7 +253,7 @@ export class AuthService {
         {
           sub: user.id,
           email: user.email,
-          role: user.role,
+          kind: user.kind,
           tokenVersion: user.tokenVersion,
         },
         this.publicUser(user),
@@ -267,10 +292,12 @@ export class AuthService {
   }) {
     const email = this.normalizeEmail(input.email);
     assertPasswordLength(input.password);
+    const otpRequired = isRegistrationOtpRequired(process.env);
     const existing = await this.repository.findUserByEmail(email);
     if (existing) {
       if (
-        existing.role === Role.REGISTRANT &&
+        otpRequired &&
+        existing.kind === USER_KIND.REGISTRANT &&
         existing.verified === false &&
         existing.isActive
       ) {
@@ -287,6 +314,25 @@ export class AuthService {
         };
       }
       throw new ConflictException('Email is already registered');
+    }
+    if (!otpRequired) {
+      try {
+        await this.repository.createVerifiedRegistrant({
+          email,
+          passwordHash: await hashPassword(input.password),
+          fullName: input.fullName.trim(),
+          phone: input.phone?.trim() || null,
+        });
+      } catch (error) {
+        if (isUniqueConstraint(error))
+          throw new ConflictException('Email is already registered');
+        throw error;
+      }
+      return {
+        email,
+        registered: true as const,
+        message: 'Registration completed',
+      };
     }
     const { registrationToken, pending, code } =
       await this.otpService.issueRegistration({
@@ -362,7 +408,11 @@ export class AuthService {
   async resendLegacyRegistrationOtp(rawEmail: string) {
     const email = this.normalizeEmail(rawEmail);
     const user = await this.repository.findUserByEmail(email);
-    if (user?.role === Role.REGISTRANT && !user.verified && user.isActive) {
+    if (
+      user?.kind === USER_KIND.REGISTRANT &&
+      !user.verified &&
+      user.isActive
+    ) {
       try {
         const code = await this.otpService.issue(
           email,
@@ -396,7 +446,7 @@ export class AuthService {
       {
         sub: user.id,
         email: user.email,
-        role: user.role,
+        kind: user.kind,
         tokenVersion: user.tokenVersion,
       },
       this.publicUser(user),
@@ -406,13 +456,19 @@ export class AuthService {
   async seedAccounts() {
     if (process.env.NODE_ENV === 'production') return [];
     const users = await this.repository.findSeedAccounts();
-    return users.map((user) => ({
-      email: user.email,
-      fullName: user.fullName,
-      role: user.role,
-      roles: effectiveUserRoles(user),
-      staffPermissions: effectiveStaffPermissions(user),
-    }));
+    return users.map((user) => {
+      const access = accessOf({
+        kind: user.kind,
+        roles: toStaffRoleSummaries(user.userRoles),
+      });
+      return {
+        email: user.email,
+        fullName: user.fullName,
+        kind: access.kind,
+        roles: access.roles,
+        staffPermissions: access.permissions,
+      };
+    });
   }
 
   async forgotPassword(rawEmail: string) {
@@ -499,7 +555,7 @@ export class AuthService {
         email: loadedUser.email,
         fullName: loadedUser.fullName,
         phone: loadedUser.phone ?? null,
-        role: loadedUser.role,
+        kind: loadedUser.kind,
         roles: loadedUser.roles,
         verified: loadedUser.verified,
         staffPermissions: loadedUser.staffPermissions,
@@ -573,22 +629,36 @@ export class AuthService {
     email: string;
     fullName: string;
     phone: string | null;
-    role: Role;
-    roles?: Role[];
+    kind: UserKind;
+    roles?: readonly StaffRoleSummary[] | readonly string[];
+    userRoles?: readonly UserRoleLinkRow[];
     verified: boolean;
-    staffPermissions: StaffPermission[];
+    staffPermissions?: readonly string[];
     organizationUnitId: string | null;
     organizationUnit: OrganizationUnitSummary | null;
   }): PublicUser {
+    const roles: readonly StaffRoleSummary[] | undefined = user.userRoles
+      ? toStaffRoleSummaries(user.userRoles)
+      : user.roles?.filter(
+          (r): r is StaffRoleSummary => typeof r === 'object' && r !== null,
+        );
+    const staffPermissions = user.staffPermissions?.filter(
+      (p): p is StaffPermission => isEnumValue(STAFF_PERMISSION, p),
+    );
+    const access = accessOf({
+      kind: user.kind,
+      roles,
+      staffPermissions,
+    });
     return {
       id: user.id,
       email: user.email,
       fullName: user.fullName,
       phone: user.phone,
-      role: user.role,
-      roles: effectiveUserRoles(user),
+      kind: access.kind ?? user.kind,
+      roles: access.roles as StaffRoleSummary[],
       verified: user.verified,
-      staffPermissions: effectiveStaffPermissions(user),
+      staffPermissions: access.permissions as StaffPermission[],
       organizationUnitId: user.organizationUnitId,
       organizationUnit: user.organizationUnit,
     };

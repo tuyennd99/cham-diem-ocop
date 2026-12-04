@@ -6,7 +6,7 @@ export const Route = createFileRoute('/_auth')({
   ssr: false,
   beforeLoad: ({ context }) => {
     const session = context.getSession();
-    if (session) throw redirect({ to: homeFor(session.user.role, session.user.staffPermissions) });
+    if (session) throw redirect({ to: homeFor(session.user) });
   },
   component: AuthLayout,
 });

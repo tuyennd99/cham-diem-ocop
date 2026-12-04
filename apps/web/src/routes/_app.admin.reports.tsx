@@ -5,7 +5,7 @@ import { requirePermission } from '../lib/route-guards';
 import { AdminReportsPage } from '../pages/admin/AdminReportsPage';
 
 export const Route = createFileRoute('/_app/admin/reports')({
-  beforeLoad: requirePermission(STAFF_PERMISSION.VIEW),
+  beforeLoad: requirePermission(STAFF_PERMISSION.ADMIN_VIEW),
   validateSearch: parseAdminReportsSearch,
   component: ReportsRoute,
 });

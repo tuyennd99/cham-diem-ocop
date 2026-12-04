@@ -48,6 +48,14 @@ export function useAdminProductResults(id: string, canManage: boolean) {
   });
 }
 
+export function useProductApprovalJudges(id: string, enabled = true) {
+  return useQuery({
+    queryKey: ['admin-products', 'approval-judges', id] as const,
+    queryFn: async () => (await adminProductsApi.approvalJudges(id)).data,
+    enabled: Boolean(id) && enabled,
+  });
+}
+
 export function useProductEligibleJudges(id: string, enabled = true) {
   return useQuery({
     queryKey: ['admin-products', 'eligible-judges', id] as const,
@@ -132,90 +140,138 @@ export function invalidateProductDraftQueries(
   }
 }
 
-export function useAdminProductMutations(id: string, mode: AdminProductMode, canManage: boolean) {
+export function invalidateProductQueries(
+  queryClient: ReturnType<typeof useQueryClient>,
+  options: {
+    id?: string;
+    mode?: AdminProductMode;
+    canManage?: boolean;
+  } = {},
+) {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.adminProducts.all });
+  if (options.id && options.mode !== undefined && options.canManage !== undefined) {
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.adminProducts.detail(options.mode, options.canManage, options.id),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.adminProducts.results(options.canManage, options.id),
+    });
+  }
+  void queryClient.invalidateQueries({ queryKey: queryKeys.admin.all });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.judge.all });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.myProducts.all });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.publicProducts.all });
+}
+
+export function useAdminProductMutations(
+  boundId?: string,
+  mode?: AdminProductMode,
+  canManage?: boolean,
+) {
   const queryClient = useQueryClient();
-  const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.adminProducts.all });
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.adminProducts.detail(mode, canManage, id),
-    });
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.adminProducts.results(canManage, id),
-    });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.admin.all });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.judge.all });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.myProducts.all });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.publicProducts.all });
+  const resolveId = (targetId?: string) => {
+    const resolved = targetId ?? boundId;
+    if (!resolved) throw new Error('Thiếu mã hồ sơ sản phẩm.');
+    return resolved;
   };
+  const invalidate = (targetId?: string) =>
+    invalidateProductQueries(queryClient, {
+      id: targetId ?? boundId,
+      mode,
+      canManage,
+    });
+
   const submit = useMutation({
-    mutationFn: (reason: string) => adminProductsApi.submit(id, reason),
-    onSuccess: () => {
-      invalidate();
+    mutationFn: ({ id, reason }: { id?: string; reason: string }) =>
+      adminProductsApi.submit(resolveId(id), reason),
+    onSuccess: (_res, vars) => {
+      invalidate(vars.id);
       toast.success('Đã nộp hồ sơ thay người đăng ký.');
     },
     onError: (err) => toast.error(messageOf(err)),
     retry: false,
   });
   const remove = useMutation({
-    mutationFn: (reason: string) => adminProductsApi.remove(id, reason),
-    onSuccess: () => {
-      invalidate();
+    mutationFn: ({ id, reason }: { id?: string; reason: string }) =>
+      adminProductsApi.remove(resolveId(id), reason),
+    onSuccess: (_res, vars) => {
+      invalidate(vars.id);
       toast.success('Đã xóa bản nháp hồ sơ.');
     },
     onError: (err) => toast.error(messageOf(err)),
     retry: false,
   });
   const removeAttachment = useMutation({
-    mutationFn: ({ attachmentId, reason }: { attachmentId: string; reason: string }) =>
-      adminProductsApi.removeAttachment(id, attachmentId, reason),
-    onSuccess: () => {
-      invalidate();
+    mutationFn: ({
+      id,
+      attachmentId,
+      reason,
+    }: {
+      id?: string;
+      attachmentId: string;
+      reason: string;
+    }) => adminProductsApi.removeAttachment(resolveId(id), attachmentId, reason),
+    onSuccess: (_res, vars) => {
+      invalidate(vars.id);
       toast.success('Đã xóa tệp đính kèm.');
     },
     onError: (err) => toast.error(messageOf(err)),
     retry: false,
   });
   const approve = useMutation({
-    mutationFn: (reason?: string) => adminProductsApi.approve(id, reason),
-    onSuccess: () => {
-      invalidate();
-      toast.success('Đã duyệt hồ sơ và tự động phân công giám khảo theo cơ quan quản lý.');
+    mutationFn: ({ id, reason, judgeIds }: { id?: string; reason?: string; judgeIds?: string[] }) =>
+      adminProductsApi.approve(resolveId(id), { reason, judgeIds }),
+    onSuccess: (_res, vars) => {
+      invalidate(vars.id);
+      toast.success('Đã duyệt hồ sơ và phân công giám khảo chấm điểm.');
     },
     onError: (err) => toast.error(messageOf(err)),
     retry: false,
   });
   const returnProduct = useMutation({
-    mutationFn: (reason: string) => adminProductsApi.returnProduct(id, reason),
-    onSuccess: () => {
-      invalidate();
+    mutationFn: ({ id, reason }: { id?: string; reason: string }) =>
+      adminProductsApi.returnProduct(resolveId(id), reason),
+    onSuccess: (_res, vars) => {
+      invalidate(vars.id);
       toast.success('Đã trả lại hồ sơ cho người đăng ký.');
     },
     onError: (err) => toast.error(messageOf(err)),
     retry: false,
   });
   const publishResults = useMutation({
-    mutationFn: (reason?: string) => adminProductsApi.publishResults(id, reason),
-    onSuccess: () => {
-      invalidate();
+    mutationFn: ({ id, reason }: { id?: string; reason?: string }) =>
+      adminProductsApi.publishResults(resolveId(id), reason),
+    onSuccess: (_res, vars) => {
+      invalidate(vars.id);
       toast.success('Đã công bố kết quả chấm điểm cho người đăng ký.');
     },
     onError: (err) => toast.error(messageOf(err)),
     retry: false,
   });
   const reopen = useMutation({
-    mutationFn: (reason: string) => adminProductsApi.reopen(id, reason),
-    onSuccess: () => {
-      invalidate();
+    mutationFn: ({ id, reason }: { id?: string; reason: string }) =>
+      adminProductsApi.reopen(resolveId(id), reason),
+    onSuccess: (_res, vars) => {
+      invalidate(vars.id);
       toast.success('Đã mở lại hồ sơ để tiếp tục phân công/chấm điểm.');
     },
     onError: (err) => toast.error(messageOf(err)),
     retry: false,
   });
   const addAssignment = useMutation({
-    mutationFn: (data: { judgeId: string; reason?: string; confirmRestore?: boolean }) =>
-      adminProductsApi.addAssignment(id, data),
-    onSuccess: (res) => {
-      invalidate();
+    mutationFn: (data: {
+      id?: string;
+      judgeId: string;
+      reason?: string;
+      confirmRestore?: boolean;
+    }) =>
+      adminProductsApi.addAssignment(resolveId(data.id), {
+        judgeId: data.judgeId,
+        reason: data.reason,
+        confirmRestore: data.confirmRestore,
+      }),
+    onSuccess: (res, vars) => {
+      invalidate(vars.id);
       if (!('requiresRestoreConfirmation' in res.data && res.data.requiresRestoreConfirmation)) {
         toast.success('Đã cập nhật phân công giám khảo.');
       }
@@ -224,20 +280,27 @@ export function useAdminProductMutations(id: string, mode: AdminProductMode, can
     retry: false,
   });
   const removeAssignment = useMutation({
-    mutationFn: ({ judgeId, reason }: { judgeId: string; reason?: string }) =>
-      adminProductsApi.removeAssignment(id, judgeId, reason),
-    onSuccess: () => {
-      invalidate();
+    mutationFn: ({ id, judgeId, reason }: { id?: string; judgeId: string; reason?: string }) =>
+      adminProductsApi.removeAssignment(resolveId(id), judgeId, reason),
+    onSuccess: (_res, vars) => {
+      invalidate(vars.id);
       toast.success('Đã gỡ giám khảo khỏi hồ sơ.');
     },
     onError: (err) => toast.error(messageOf(err)),
     retry: false,
   });
   const reopenEvaluation = useMutation({
-    mutationFn: ({ evaluationId, reason }: { evaluationId: string; reason?: string }) =>
-      adminProductsApi.reopenEvaluation(id, evaluationId, reason),
-    onSuccess: () => {
-      invalidate();
+    mutationFn: ({
+      id,
+      evaluationId,
+      reason,
+    }: {
+      id?: string;
+      evaluationId: string;
+      reason?: string;
+    }) => adminProductsApi.reopenEvaluation(resolveId(id), evaluationId, reason),
+    onSuccess: (_res, vars) => {
+      invalidate(vars.id);
       toast.success('Đã mở lại phiếu chấm để giám khảo chỉnh sửa.');
     },
     onError: (err) => toast.error(messageOf(err)),
@@ -245,20 +308,25 @@ export function useAdminProductMutations(id: string, mode: AdminProductMode, can
   });
 
   return {
-    submit: (reason: string) => submit.mutateAsync(reason),
-    remove: (reason: string) => remove.mutateAsync(reason),
-    removeAttachment: (attachmentId: string, reason: string) =>
-      removeAttachment.mutateAsync({ attachmentId, reason }),
-    approve: (reason?: string) => approve.mutateAsync(reason),
-    returnProduct: (reason: string) => returnProduct.mutateAsync(reason),
-    publishResults: (reason?: string) => publishResults.mutateAsync(reason),
-    reopen: (reason: string) => reopen.mutateAsync(reason),
-    addAssignment: (data: { judgeId: string; reason?: string; confirmRestore?: boolean }) =>
-      addAssignment.mutateAsync(data),
-    removeAssignment: (judgeId: string, reason?: string) =>
-      removeAssignment.mutateAsync({ judgeId, reason }),
-    reopenEvaluation: (evaluationId: string, reason?: string) =>
-      reopenEvaluation.mutateAsync({ evaluationId, reason }),
+    submit: (reason: string, id?: string) => submit.mutateAsync({ id, reason }),
+    remove: (reason: string, id?: string) => remove.mutateAsync({ id, reason }),
+    removeAttachment: (attachmentId: string, reason: string, id?: string) =>
+      removeAttachment.mutateAsync({ id, attachmentId, reason }),
+    approve: (reason?: string, id?: string, judgeIds?: string[]) =>
+      approve.mutateAsync({ id, reason, judgeIds }),
+    returnProduct: (reason: string, id?: string) => returnProduct.mutateAsync({ id, reason }),
+    publishResults: (reason?: string, id?: string) => publishResults.mutateAsync({ id, reason }),
+    reopen: (reason: string, id?: string) => reopen.mutateAsync({ id, reason }),
+    addAssignment: (data: {
+      id?: string;
+      judgeId: string;
+      reason?: string;
+      confirmRestore?: boolean;
+    }) => addAssignment.mutateAsync(data),
+    removeAssignment: (judgeId: string, reason?: string, id?: string) =>
+      removeAssignment.mutateAsync({ id, judgeId, reason }),
+    reopenEvaluation: (evaluationId: string, reason?: string, id?: string) =>
+      reopenEvaluation.mutateAsync({ id, evaluationId, reason }),
   };
 }
 

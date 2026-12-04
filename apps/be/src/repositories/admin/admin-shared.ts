@@ -1,11 +1,7 @@
 import { AttachmentType, Prisma } from '@prisma/client';
-import type { ManagingAgencySummary } from '@ocop/shared';
+import type { RequestMeta } from '../../types/auth';
 
-export type AdminRequestMeta = {
-  ipAddress?: string;
-  userAgent?: string;
-  requestId?: string;
-};
+export type AdminRequestMeta = RequestMeta;
 
 export const adminProductSelect = {
   id: true,
@@ -181,32 +177,19 @@ export const adminProductDetailSelect = {
       createdAt: true,
     },
   },
+  statusEvents: {
+    orderBy: [{ sequence: 'asc' as const }],
+    select: {
+      fromStatus: true,
+      toStatus: true,
+      sequence: true,
+      actorId: true,
+      actor: { select: { id: true, fullName: true } },
+      reason: true,
+      createdAt: true,
+    },
+  },
 } satisfies Prisma.ProductSelect;
-
-export function parseSnapshotAgencies(
-  raw: Prisma.JsonValue,
-): ManagingAgencySummary[] {
-  if (!Array.isArray(raw)) return [];
-  const items: ManagingAgencySummary[] = [];
-  for (const entry of raw) {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
-    const rec = entry as Record<string, unknown>;
-    if (
-      typeof rec.id === 'string' &&
-      typeof rec.code === 'string' &&
-      typeof rec.name === 'string'
-    ) {
-      items.push({
-        id: rec.id,
-        code: rec.code,
-        name: rec.name,
-        order: typeof rec.order === 'number' ? rec.order : 0,
-        isActive: typeof rec.isActive === 'boolean' ? rec.isActive : true,
-      });
-    }
-  }
-  return items;
-}
 
 export function escapeSqlLike(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);

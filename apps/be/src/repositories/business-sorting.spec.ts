@@ -5,7 +5,7 @@ import {
   PRODUCT_DATE_BASIS,
   PRODUCT_SORT_BY,
   SORT_DIRECTION,
-} from '../constants/products';
+} from '@ocop/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminProductsRepository } from './admin/admin-products.repository';
 import { AdminScoringRepository } from './admin/admin-scoring.repository';
@@ -226,10 +226,12 @@ describe('Business list sorting (#55)', () => {
       },
       { canManage: true, canView: true, scorerUserId: 'admin-1' },
     );
-    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(queryRaw).toHaveBeenCalledTimes(2);
     const sqlText = queryRaw.mock.calls[0]?.[0]?.strings?.join(' ') ?? '';
     expect(sqlText).toContain('ORDER BY');
     expect(sqlText).toContain('DESC');
+    const countSqlText = queryRaw.mock.calls[1]?.[0]?.strings?.join(' ') ?? '';
+    expect(countSqlText).toContain('COUNT(*)');
   });
 
   it('uses prebuilt SQL order expressions for evalStatus/totalScore and Prisma orderBy for other judge queue sorts', async () => {

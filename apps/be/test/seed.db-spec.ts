@@ -1,4 +1,4 @@
-import { EvaluationStatus, ProductStatus, Role } from '@prisma/client';
+import { EvaluationStatus, ProductStatus } from '@prisma/client';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
@@ -151,7 +151,7 @@ async function createEvaluation(prisma: PrismaService, categoryId: string) {
         email: `seed-registrant-${suffix}@example.invalid`,
         password: 'unused',
         fullName: 'Seed test registrant',
-        role: Role.REGISTRANT,
+        kind: 'REGISTRANT',
       },
     }),
     prisma.user.create({
@@ -159,7 +159,8 @@ async function createEvaluation(prisma: PrismaService, categoryId: string) {
         email: `seed-judge-${suffix}@example.invalid`,
         password: 'unused',
         fullName: 'Seed test judge',
-        role: Role.JUDGE,
+        kind: 'STAFF',
+        userRoles: { create: [{ roleId: 'role-judge' }] },
       },
     }),
   ]);
@@ -520,6 +521,60 @@ it('seeds sample OCOP products across multiple categories and all 4 statuses ide
       const secondRun = runWithSampleData();
       expect(secondRun.status).toBe(0);
       expect(await prisma.product.count()).toBe(products.length);
+
+      // Verify #70 idempotent system roles and user_roles separation
+      const systemRoles = await prisma.staffRole.findMany({
+        where: { isSystem: true },
+        orderBy: { order: 'asc' },
+      });
+      expect(systemRoles.map((r) => r.code)).toEqual([
+        'ADMIN',
+        'VIEWER',
+        'JUDGE',
+      ]);
+      expect(systemRoles[0].permissions).toHaveLength(7);
+      expect(systemRoles[1].permissions).toHaveLength(4);
+      expect(systemRoles[2].permissions).toEqual(['PRODUCT_SCORE']);
+
+      const seededUsers = await prisma.user.findMany({
+        where: {
+          email: {
+            in: [
+              'admin@ocop.test',
+              'admin.score@ocop.test',
+              'viewer@ocop.test',
+              'viewer.score@ocop.test',
+              'judge@ocop.test',
+              'registrant@ocop.test',
+              'htx.uminh@ocop.test',
+              'htx.rachgoc@ocop.test',
+            ],
+          },
+        },
+        include: { userRoles: { include: { role: true } } },
+      });
+      const byEmail = new Map(seededUsers.map((u) => [u.email, u]));
+      expect(byEmail.get('admin@ocop.test')?.kind).toBe('STAFF');
+      expect(
+        byEmail
+          .get('admin@ocop.test')
+          ?.userRoles.map((ur) => ur.role.code)
+          .sort(),
+      ).toEqual(['ADMIN', 'VIEWER']);
+      expect(
+        byEmail
+          .get('viewer.score@ocop.test')
+          ?.userRoles.map((ur) => ur.role.code)
+          .sort(),
+      ).toEqual(['JUDGE', 'VIEWER']);
+      for (const regEmail of [
+        'registrant@ocop.test',
+        'htx.uminh@ocop.test',
+        'htx.rachgoc@ocop.test',
+      ]) {
+        expect(byEmail.get(regEmail)?.kind).toBe('REGISTRANT');
+        expect(byEmail.get(regEmail)?.userRoles).toEqual([]);
+      }
     } finally {
       rmSync(sandbox.root, { recursive: true, force: true });
     }

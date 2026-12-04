@@ -66,18 +66,21 @@ it('keeps inactive locality filters and selected catalog tab', () => {
   assert.equal(query.provinceName, 'Hà Nội');
 });
 
-it('preserves legacy judge filter and false user filters', () => {
+it('preserves judge permission filter, role filter, and false user filters', () => {
   const query = parseAdminUsersSearch({
-    permission: 'SCORE',
+    permission: 'PRODUCT_SCORE',
+    roleId: 'role-viewer',
     verified: false,
     isActive: 'false',
     page: '2',
-    tab: 'users',
+    tab: 'roles',
   });
-  assert.equal(query.permission, 'SCORE');
+  assert.equal(query.permission, 'PRODUCT_SCORE');
+  assert.equal(query.roleId, 'role-viewer');
   assert.equal(query.verified, false);
   assert.equal(query.isActive, false);
   assert.equal(query.page, 2);
+  assert.equal(query.tab, 'roles');
   assert.equal(parseAdminUsersSearch({ permission: 'ROOT' }).permission, undefined);
 });
 

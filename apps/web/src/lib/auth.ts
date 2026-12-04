@@ -1,18 +1,12 @@
-import { STAFF_PERMISSION, type Role, type StaffPermission } from '@ocop/shared';
-import { hasStaffPermission } from './session-contract';
+import { accessOf, type AccessSubject, type WorkspaceHomePath } from '@ocop/shared';
 
 export { getSession, setSession, useSession } from '../stores/session-store';
 
 export function homeFor(
-  role: Role,
-  staffPermissions: StaffPermission[] = [],
+  user: AccessSubject | null | undefined,
   registrantPath: '/my/products' | '/my/products/new' = '/my/products',
-): '/admin/products' | '/judge' | '/my/products' | '/my/products/new' {
-  const user = { role, staffPermissions };
-  if (hasStaffPermission(user, STAFF_PERMISSION.MANAGE)) return '/admin/products';
-  if (hasStaffPermission(user, STAFF_PERMISSION.SCORE)) return '/judge';
-  if (hasStaffPermission(user, STAFF_PERMISSION.VIEW)) return '/admin/products';
-  return registrantPath;
+): WorkspaceHomePath {
+  return accessOf(user, { registrantHome: registrantPath }).homePath;
 }
 
 const utf8Encoder = new TextEncoder();

@@ -10,19 +10,14 @@ import {
 } from '@nestjs/common';
 import { unlink } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
-import {
-  AttachmentType,
-  Prisma,
-  ProductStatus,
-  StaffPermission,
-} from '@prisma/client';
+import { AttachmentType, Prisma, ProductStatus } from '@prisma/client';
+import { accessOf, STAFF_PERMISSION } from '@ocop/shared';
 import { PRODUCT_MUTATION_ACTOR_KIND } from '../constants/products';
 import { computePaginationSkip } from '../dtos/common.dto';
 import {
   MyProductsQueryDto,
   ProductUpdateDto,
   ProductWriteDto,
-  RegistrationUnitWriteDto,
 } from '../dtos/products.dto';
 import {
   AdminProductCreateDto,
@@ -51,11 +46,10 @@ import {
   buildPublicProductDetailCacheKey,
   buildPublicProductsListCacheKey,
   CACHE_KEYS,
-  CACHE_PREFIXES,
-  invalidatePublicCachePrefixes,
+  invalidatePublicCacheForMutation,
+  type PublicCacheMutationEffects,
   readThroughPublicCache,
 } from '../utils/public-cache';
-import { effectiveStaffPermissions } from '../utils/staff-permissions';
 import { RedisService } from './redis.service';
 
 const publicStatuses = new Set<ProductStatus>([
@@ -331,10 +325,6 @@ export class ProductsService {
         filePath: file.filename,
       });
       if (!attachment) await this.assertDraftAvailable(id, actor);
-      await invalidatePublicCachePrefixes(
-        this.redis,
-        CACHE_PREFIXES.PUBLIC_PRODUCTS,
-      );
       return attachment;
     } catch (error) {
       try {
@@ -395,10 +385,6 @@ export class ProductsService {
         `Failed to unlink removed attachment after DB delete: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
     return { id: attachmentId };
   }
 
@@ -407,8 +393,8 @@ export class ProductsService {
     attachmentId: string,
     principal: AuthenticatedPrincipal,
   ) {
-    const canManage = effectiveStaffPermissions(principal).includes(
-      StaffPermission.MANAGE,
+    const canManage = accessOf(principal).can(
+      STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
     );
     const file = await this.repository.findAdminAttachment(
       id,
@@ -436,6 +422,7 @@ export class ProductsService {
     actor: ProductMutationActor,
     managerRegistrantId?: string,
   ) {
+    const effects: PublicCacheMutationEffects = {};
     const created = await this.repository.create(
       {
         registrantId:
@@ -449,12 +436,13 @@ export class ProductsService {
         localityId: input.localityId ?? null,
       },
       actor,
+      effects,
     );
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-      CACHE_PREFIXES.LOCALITIES,
-    );
+    if (effects.localityCreated) {
+      await invalidatePublicCacheForMutation(this.redis, {
+        kind: 'locality-created',
+      });
+    }
     return created;
   }
 
@@ -478,13 +466,19 @@ export class ProductsService {
       changes.description = input.description?.trim() || null;
     if (input.formData !== undefined)
       changes.formData = input.formData as Prisma.InputJsonValue;
-    const product = await this.repository.updateDraft(id, actor, changes);
-    if (!product) await this.assertDraftAvailable(id, actor);
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-      CACHE_PREFIXES.LOCALITIES,
+    const effects: PublicCacheMutationEffects = {};
+    const product = await this.repository.updateDraft(
+      id,
+      actor,
+      changes,
+      effects,
     );
+    if (!product) await this.assertDraftAvailable(id, actor);
+    if (effects.localityCreated) {
+      await invalidatePublicCacheForMutation(this.redis, {
+        kind: 'locality-created',
+      });
+    }
     return product;
   }
 
@@ -506,21 +500,17 @@ export class ProductsService {
         }
       }),
     );
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
     return { id };
   }
 
   private async submitDraft(id: string, actor: ProductMutationActor) {
-    const product = await this.repository.submitDraft(id, actor);
+    const effects: PublicCacheMutationEffects = {};
+    const product = await this.repository.submitDraft(id, actor, effects);
     if (!product) await this.assertDraftAvailable(id, actor);
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-      CACHE_PREFIXES.LOCALITIES,
-    );
+    await invalidatePublicCacheForMutation(this.redis, {
+      kind: 'product-submitted',
+      localityCreated: effects.localityCreated,
+    });
     return product;
   }
 
@@ -574,69 +564,6 @@ export class ProductsService {
     rangeHeader?: string,
   ) {
     return openStoredFile(storageKey, originalName, this.root, rangeHeader);
-  }
-
-  listRegistrationUnits(registrantId: string) {
-    return this.repository.listRegistrationUnits(registrantId);
-  }
-
-  createRegistrationUnit(
-    registrantId: string,
-    input: RegistrationUnitWriteDto,
-  ) {
-    return this.repository.createRegistrationUnit(
-      registrantId,
-      this.normalizeRegistrationUnitInput(input),
-    );
-  }
-
-  async updateRegistrationUnit(
-    id: string,
-    registrantId: string,
-    input: RegistrationUnitWriteDto,
-  ) {
-    const updated = await this.repository.updateRegistrationUnit(
-      id,
-      registrantId,
-      this.normalizeRegistrationUnitInput(input),
-    );
-    if (!updated) {
-      throw new NotFoundException('Registration unit not found');
-    }
-    return updated;
-  }
-
-  async removeRegistrationUnit(id: string, registrantId: string) {
-    const removed = await this.repository.removeRegistrationUnit(
-      id,
-      registrantId,
-    );
-    if (!removed) {
-      throw new NotFoundException('Registration unit not found');
-    }
-    return { deleted: true };
-  }
-
-  private normalizeRegistrationUnitInput(input: RegistrationUnitWriteDto) {
-    return {
-      entityName: this.requiredText(input.entityName, 'Entity name'),
-      representativeName: this.requiredText(
-        input.representativeName,
-        'Representative name',
-      ),
-      representativeTitle: this.requiredText(
-        input.representativeTitle,
-        'Representative title',
-      ),
-      contactAddress: this.requiredText(
-        input.contactAddress,
-        'Contact address',
-      ),
-      provinceName: this.requiredText(input.provinceName, 'Province name'),
-      localityName: this.requiredText(input.localityName, 'Locality name'),
-      localityCode: input.localityCode?.trim() || null,
-      phone: input.phone?.trim() || null,
-    };
   }
 
   private async safeUnlink(path: string) {

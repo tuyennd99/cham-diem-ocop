@@ -4,22 +4,18 @@ import {
   Prisma,
   ProductPublicationState,
   ProductStatus,
-  Role,
-  StaffPermission,
 } from '@prisma/client';
-import type {
-  AdminCriteriaSetDetail,
-  AdminCriteriaSetRecord,
-  AdminCriteriaSetSortBy,
-  AdminEvaluationRecord,
-  AdminEvaluationSortBy,
-  SortDirection,
-} from '@ocop/shared';
 import {
   ADMIN_CRITERIA_SET_SORT_BY,
   ADMIN_EVALUATION_SORT_BY,
   SORT_DIRECTION,
-} from '../../constants/products';
+  type AdminCriteriaSetDetail,
+  type AdminCriteriaSetRecord,
+  type AdminCriteriaSetSortBy,
+  type AdminEvaluationRecord,
+  type AdminEvaluationSortBy,
+  type SortDirection,
+} from '@ocop/shared';
 import { computePaginationSkip } from '../../dtos/common.dto';
 import type {
   AdminCriteriaSetsQueryDto,
@@ -28,6 +24,7 @@ import type {
 import { type OrderByBuilder, resolveOrderBy } from '../../prisma/order-by';
 import { PrismaService } from '../../prisma/prisma.service';
 import { databaseObject } from '../../prisma/sql';
+import { judgeVisibleCategoryWhere } from '../../utils/judge-assignment';
 import {
   buildBlankCriteriaPrintData,
   buildEvaluationPrintData,
@@ -132,55 +129,7 @@ export class AdminScoringRepository {
         is: {
           ...(categoryId ? { id: categoryId } : {}),
           ...(!access.canViewAll && access.scorerUserId
-            ? {
-                OR: [
-                  {
-                    assignments: {
-                      some: {
-                        judgeId: access.scorerUserId,
-                        judge: {
-                          is: {
-                            role: { not: Role.REGISTRANT },
-                            staffPermissions: { has: StaffPermission.SCORE },
-                            isActive: true,
-                            verified: true,
-                          },
-                        },
-                      },
-                    },
-                  },
-                  {
-                    products: {
-                      some: {
-                        judgeAssignments: {
-                          some: {
-                            judgeId: access.scorerUserId,
-                            isActive: true,
-                          },
-                        },
-                      },
-                    },
-                  },
-                  {
-                    agencyLinks: {
-                      some: {
-                        agency: {
-                          organizationUnits: {
-                            some: {
-                              users: {
-                                some: {
-                                  id: access.scorerUserId,
-                                  isActive: true,
-                                },
-                              },
-                            },
-                          },
-                        },
-                      },
-                    },
-                  },
-                ],
-              }
+            ? judgeVisibleCategoryWhere(access.scorerUserId)
             : {}),
         },
       },
@@ -280,55 +229,7 @@ export class AdminScoringRepository {
         ...(!access.canViewAll && access.scorerUserId
           ? {
               category: {
-                is: {
-                  OR: [
-                    {
-                      assignments: {
-                        some: {
-                          judgeId: access.scorerUserId,
-                          judge: {
-                            is: {
-                              role: { not: Role.REGISTRANT },
-                              staffPermissions: { has: StaffPermission.SCORE },
-                              isActive: true,
-                              verified: true,
-                            },
-                          },
-                        },
-                      },
-                    },
-                    {
-                      products: {
-                        some: {
-                          judgeAssignments: {
-                            some: {
-                              judgeId: access.scorerUserId,
-                              isActive: true,
-                            },
-                          },
-                        },
-                      },
-                    },
-                    {
-                      agencyLinks: {
-                        some: {
-                          agency: {
-                            organizationUnits: {
-                              some: {
-                                users: {
-                                  some: {
-                                    id: access.scorerUserId,
-                                    isActive: true,
-                                  },
-                                },
-                              },
-                            },
-                          },
-                        },
-                      },
-                    },
-                  ],
-                },
+                is: judgeVisibleCategoryWhere(access.scorerUserId),
               },
             }
           : {}),
@@ -595,8 +496,7 @@ export class AdminScoringRepository {
               scopeCountSql,
               dir,
             );
-            const idRows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-              SELECT e."id"
+            const sqlFromAndWhere = Prisma.sql`
               FROM ${databaseObject('evaluations')} e
               JOIN ${databaseObject('products')} p ON p."id" = e."productId"
               JOIN ${databaseObject('users')} ju ON ju."id" = e."judgeId"
@@ -610,10 +510,19 @@ export class AdminScoringRepository {
               LEFT JOIN ${databaseObject('judge_assignments')} ja
                 ON ja."categoryId" = p."categoryId" AND ja."judgeId" = e."judgeId"
               WHERE ${Prisma.join(sqlWhere, ' AND ')}
-              ORDER BY ${scopeOrderSql}
-              LIMIT ${limit} OFFSET ${skip}
-            `);
-            txTotal = await tx.evaluation.count({ where });
+            `;
+            const [idRows, countRows] = await Promise.all([
+              tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+                SELECT e."id"
+                ${sqlFromAndWhere}
+                ORDER BY ${scopeOrderSql}
+                LIMIT ${limit} OFFSET ${skip}
+              `),
+              tx.$queryRaw<Array<{ count: number }>>(
+                Prisma.sql`SELECT COUNT(*)::int AS "count" ${sqlFromAndWhere}`,
+              ),
+            ]);
+            txTotal = countRows[0]?.count ?? 0;
             const orderedIds = idRows.map((item) => item.id);
             if (!orderedIds.length) {
               txRows = [];

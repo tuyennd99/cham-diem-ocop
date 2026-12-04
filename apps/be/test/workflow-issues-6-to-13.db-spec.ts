@@ -1,9 +1,8 @@
+import { STAFF_PERMISSION } from '@ocop/shared';
 import {
   EvaluationStatus,
   ProductPublicationState,
   ProductStatus,
-  Role,
-  StaffPermission,
 } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
@@ -11,81 +10,241 @@ import { apiRequest, withTestApp } from './support/db-app';
 import { adminFixture, draftPayload } from './support/admin-fixture';
 
 describe('Issue #6 & Tickets #7–#13 workflow specification', () => {
-  it('#7: enforces four roles, allows multi-role accounts, and rejects REGISTRANT + JUDGE (SCORE) on the same account', async () => {
+  it('#7 & #72: enforces strict STAFF vs REGISTRANT separation, supports multi-role staff, and verifies custom ADMIN_VIEW / PRODUCT_SCORE roles', async () => {
     await withTestApp(async ({ app, prisma, baseUrl }) => {
       const f = await adminFixture(app, prisma, baseUrl);
 
-      // 1. Creating a user with both REGISTRANT and JUDGE / SCORE must fail with 400
+      // 1. REGISTRANT cannot access admin/judge routes, and STAFF cannot access /my/* routes
+      expect((await f.call('owner', '/admin/dashboard')).status).toBe(403);
+      expect((await f.call('owner', '/judge/products')).status).toBe(403);
+      expect((await f.call('manager', '/my/products')).status).toBe(403);
+      expect((await f.call('viewer', '/my/products')).status).toBe(403);
+      expect((await f.call('scorer', '/my/registration-units')).status).toBe(403);
+
+      // 2. Staff creation/update cannot attach REGISTRANT or nonexistent roles, and cannot assign roles to a REGISTRANT account
       const invalidCreate1 = await f.call('manager', '/admin/users', 'POST', {
         email: `conflict-1-${randomUUID()}@example.invalid`,
-        fullName: 'Conflict Registrant Judge',
+        fullName: 'Invalid Role Staff',
         password: 'StaffPassword1!',
         organizationUnitId: f.unit.id,
-        staffPermissions: ['SCORE'],
-        roles: ['REGISTRANT', 'JUDGE'],
+        roleIds: ['REGISTRANT'],
         reason: 'Attempt invalid combination',
       });
       expect(invalidCreate1.status).toBe(400);
 
-      const invalidCreate2 = await f.call('manager', '/admin/users', 'POST', {
-        email: `conflict-2-${randomUUID()}@example.invalid`,
-        fullName: 'Conflict Registrant Score',
-        password: 'StaffPassword1!',
-        organizationUnitId: f.unit.id,
-        staffPermissions: ['SCORE'],
-        roles: ['REGISTRANT'],
-        reason: 'Attempt invalid combination',
-      });
-      expect(invalidCreate2.status).toBe(400);
-
-      // 2. Creating a multi-role user with VIEWER (Chủ trì) + REGISTRANT (Người dùng) succeeds
-      const multiRoleEmail = `chair-registrant-${randomUUID()}@example.invalid`;
-      const multiCreate = await f.call('manager', '/admin/users', 'POST', {
-        email: multiRoleEmail,
-        fullName: 'Chủ trì kiêm Người đăng ký',
-        password: 'StaffPassword1!',
-        organizationUnitId: f.unit.id,
-        staffPermissions: ['VIEW'],
-        roles: ['VIEWER', 'REGISTRANT'],
-        reason: 'Valid multi-role Chair + Registrant',
-      });
-      expect(multiCreate.status).toBe(201);
-      expect(multiCreate.body.data.roles).toEqual(
-        expect.arrayContaining(['VIEWER', 'REGISTRANT']),
-      );
-      const multiUserId = multiCreate.body.data.id as string;
-
-      // 3. Updating staff-access to add SCORE while keeping REGISTRANT role is rejected with 400
-      const invalidUpdate = await f.call(
+      const assignRegistrant = await f.call(
         'manager',
-        `/admin/users/${multiUserId}/staff-access`,
+        `/admin/users/${f.owner.id}/staff-access`,
         'PUT',
         {
-          staffPermissions: ['VIEW', 'SCORE'],
-          roles: ['VIEWER', 'REGISTRANT', 'JUDGE'],
+          roleIds: ['role-viewer'],
           organizationUnitId: f.unit.id,
-          reason: 'Try adding Judge to Registrant',
+          reason: 'Cannot grant staff role to registrant',
         },
       );
-      expect(invalidUpdate.status).toBe(400);
+      expect(assignRegistrant.status).toBe(400);
 
-      // 4. Updating staff-access to VIEWER + JUDGE (Chủ trì + Giám khảo, without REGISTRANT) succeeds
+      // 3. Multi-role staff VIEWER + JUDGE (Chủ trì + Giám khảo) works via roleIds
+      const multiRoleEmail = `chair-judge-${randomUUID()}@example.invalid`;
+      const multiCreate = await f.call('manager', '/admin/users', 'POST', {
+        email: multiRoleEmail,
+        fullName: 'Chủ trì kiêm Giám khảo',
+        password: 'StaffPassword1!',
+        organizationUnitId: f.unit.id,
+        roleIds: ['role-viewer'],
+        reason: 'Create Chair staff',
+      });
+      expect(multiCreate.status).toBe(201);
+      const multiUserId = multiCreate.body.data.id as string;
+
       const validChairJudge = await f.call(
         'manager',
         `/admin/users/${multiUserId}/staff-access`,
         'PUT',
         {
-          staffPermissions: ['VIEW', 'SCORE'],
-          roles: ['VIEWER', 'JUDGE'],
+          roleIds: ['role-viewer', 'role-judge'],
           organizationUnitId: f.unit.id,
           reason: 'Switch to Chair + Judge',
         },
       );
       expect(validChairJudge.status).toBe(200);
-      expect(validChairJudge.body.data.roles).toEqual(
-        expect.arrayContaining(['VIEWER', 'JUDGE']),
+      expect(
+        validChairJudge.body.data.roles.map((r: { code: string }) => r.code),
+      ).toEqual(expect.arrayContaining(['VIEWER', 'JUDGE']));
+      expect(validChairJudge.body.data.staffPermissions).toEqual(
+        expect.arrayContaining([
+          STAFF_PERMISSION.ADMIN_VIEW,
+          STAFF_PERMISSION.PRODUCT_REVIEW,
+          STAFF_PERMISSION.PRODUCT_SCORE,
+        ]),
       );
-      expect(validChairJudge.body.data.roles).not.toContain('REGISTRANT');
+
+      // 4. Custom role with ONLY ADMIN_VIEW reads dashboard/reports/products/categories but gets 403 on review/assign/publish/write-on-behalf
+      const viewOnlyRoleRes = await f.call('manager', '/admin/roles', 'POST', {
+        code: 'STAT_READONLY',
+        name: 'Cán bộ thống kê',
+        permissions: [STAFF_PERMISSION.ADMIN_VIEW],
+        reason: 'Tạo vai trò chỉ xem',
+      });
+      expect(viewOnlyRoleRes.status).toBe(201);
+      const statUserEmail = `stat-${randomUUID()}@example.invalid`;
+      const statUserRes = await f.call('manager', '/admin/users', 'POST', {
+        email: statUserEmail,
+        fullName: 'Thống kê viên',
+        password: 'StaffPassword1!',
+        organizationUnitId: f.unit.id,
+        roleIds: [viewOnlyRoleRes.body.data.id],
+        reason: 'Gán vai trò chỉ xem',
+      });
+      expect(statUserRes.status).toBe(201);
+      const statLogin = await apiRequest<{ data: { accessToken: string } }>(
+        baseUrl,
+        '/auth/login',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: statUserEmail,
+            password: 'StaffPassword1!',
+          }),
+        },
+      );
+      expect(statLogin.status).toBe(200);
+      const statHeaders = {
+        Authorization: `Bearer ${statLogin.body.data.accessToken}`,
+        'Content-Type': 'application/json',
+      };
+
+      const category = await prisma.productCategory.findFirstOrThrow({
+        where: { isActive: true },
+      });
+      const submittedProduct = await prisma.product.create({
+        data: {
+          name: 'Hồ sơ kiểm thử quyền ADMIN_VIEW',
+          registrantId: f.owner.id,
+          categoryId: category.id,
+          localityId: f.locality.id,
+          status: ProductStatus.SUBMITTED,
+          submittedAt: new Date(),
+          formData: {},
+        },
+      });
+
+      expect((await apiRequest(baseUrl, '/admin/dashboard', { headers: statHeaders })).status).toBe(200);
+      expect((await apiRequest(baseUrl, '/admin/reports/registrations', { headers: statHeaders })).status).toBe(200);
+      expect((await apiRequest(baseUrl, `/admin/products/${submittedProduct.id}`, { headers: statHeaders })).status).toBe(200);
+      expect((await apiRequest(baseUrl, '/admin/categories', { headers: statHeaders })).status).toBe(200);
+      expect(
+        (
+          await apiRequest(baseUrl, `/admin/products/${submittedProduct.id}/approve`, {
+            method: 'POST',
+            headers: statHeaders,
+            body: JSON.stringify({ reason: 'Unauthorized review' }),
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await apiRequest(baseUrl, `/admin/products/${submittedProduct.id}/eligible-judges`, {
+            headers: statHeaders,
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await apiRequest(baseUrl, `/admin/products/${submittedProduct.id}/publish-results`, {
+            method: 'POST',
+            headers: statHeaders,
+            body: JSON.stringify({ reason: 'Unauthorized publish' }),
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await apiRequest(baseUrl, '/admin/products', {
+            method: 'POST',
+            headers: statHeaders,
+            body: JSON.stringify({
+              ...draftPayload(category.id, f.locality.id),
+              registrantId: f.owner.id,
+              reason: 'Unauthorized create on behalf',
+            }),
+          })
+        ).status,
+      ).toBe(403);
+
+      // 5. Custom role with PRODUCT_SCORE (not coded JUDGE) is auto-assigned on approval and can score on /judge/*
+      const customScoreRoleRes = await f.call('manager', '/admin/roles', 'POST', {
+        code: 'EXPERT_PANEL',
+        name: 'Chuyên gia chấm điểm',
+        permissions: [STAFF_PERMISSION.PRODUCT_SCORE],
+        reason: 'Vai trò chấm điểm tùy chỉnh',
+      });
+      expect(customScoreRoleRes.status).toBe(201);
+      const unitWithAgency = await prisma.organizationUnit.create({
+        data: {
+          code: `UNIT-AGENCY-${randomUUID().slice(0, 8)}`,
+          name: 'Đơn vị chuyên môn',
+          isActive: true,
+          managingAgencyId: (
+            await prisma.productCategoryAgency.findFirstOrThrow({
+              where: { categoryId: category.id },
+              select: { agencyId: true },
+            })
+          ).agencyId,
+        },
+      });
+      const expertEmail = `expert-${randomUUID()}@example.invalid`;
+      const expertRes = await f.call('manager', '/admin/users', 'POST', {
+        email: expertEmail,
+        fullName: 'Chuyên gia tùy chỉnh',
+        password: 'StaffPassword1!',
+        organizationUnitId: unitWithAgency.id,
+        roleIds: [customScoreRoleRes.body.data.id],
+        reason: 'Gán vai trò chấm điểm tùy chỉnh',
+      });
+      expect(expertRes.status).toBe(201);
+      const expertLogin = await apiRequest<{ data: { accessToken: string } }>(
+        baseUrl,
+        '/auth/login',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: expertEmail,
+            password: 'StaffPassword1!',
+          }),
+        },
+      );
+      expect(expertLogin.status).toBe(200);
+      const expertHeaders = {
+        Authorization: `Bearer ${expertLogin.body.data.accessToken}`,
+        'Content-Type': 'application/json',
+      };
+
+      const approveRes = await f.call(
+        'viewer',
+        `/admin/products/${submittedProduct.id}/approve`,
+        'POST',
+        { reason: 'Duyệt để kiểm tra tự phân công custom scorer' },
+      );
+      expect(approveRes.status).toBe(201);
+
+      const expertQueue = await apiRequest<{ data: Array<{ id: string }> }>(
+        baseUrl,
+        '/judge/products',
+        { headers: expertHeaders },
+      );
+      expect(expertQueue.status).toBe(200);
+      expect(expertQueue.body.data.map((i) => i.id)).toContain(
+        submittedProduct.id,
+      );
+      const evalDetail = await apiRequest(
+        baseUrl,
+        `/judge/products/${submittedProduct.id}/evaluation`,
+        { headers: expertHeaders },
+      );
+      expect(evalDetail.status).toBe(200);
     });
   });
 
@@ -309,12 +468,11 @@ describe('Issue #6 & Tickets #7–#13 workflow specification', () => {
             email,
             password: passwordHash,
             fullName: `Giám khảo ${label}`,
-            role: Role.JUDGE,
-            roles: [Role.JUDGE],
-            staffPermissions: [StaffPermission.SCORE],
+            kind: 'STAFF',
             organizationUnitId: unitId,
             verified: true,
             isActive: true,
+            userRoles: { create: [{ roleId: 'role-judge' }] },
           },
         });
         const login = await apiRequest<{ data: { accessToken: string } }>(

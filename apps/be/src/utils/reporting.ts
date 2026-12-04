@@ -17,16 +17,16 @@ import type {
   ResultsReportRow,
   StarBreakdown,
 } from '@ocop/shared';
-import { formatDateTime } from '@ocop/shared';
 import {
   COMPARISON_NOTE,
   DASHBOARD_KPI_ID,
+  formatDateTime,
   KPI_AVAILABILITY,
   KPI_UNIT,
   PRODUCT_DATE_BASIS,
   REPORT_GROUP_BY,
-  REPORT_KIND,
-} from '../constants/products';
+} from '@ocop/shared';
+import { REPORT_KIND } from '../constants/products';
 import { calculateStars } from './scoring';
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;

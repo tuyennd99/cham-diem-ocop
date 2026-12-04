@@ -1,3 +1,4 @@
+import { isEnumValue } from '@ocop/shared';
 import { DRAFT_SAVE_RESULT_KIND, PRODUCT_REGISTRATION_TYPE } from '../constants/consts';
 import type { ApiResult } from '../types/api';
 import type { ProductAttachmentRecord } from '../types/product';
@@ -19,12 +20,6 @@ export function canStartProductDraftSave(state: {
     !state.reviewRequired && !state.createOutcomeUnknown && state.declarationAccepted !== false
   );
 }
-
-const VALID_REGISTRATION_TYPES = new Set<string>([
-  PRODUCT_REGISTRATION_TYPE.FIRST,
-  PRODUCT_REGISTRATION_TYPE.UPGRADE,
-  PRODUCT_REGISTRATION_TYPE.REASSESSMENT,
-]);
 
 export interface DirectSubmitValidationInput {
   name: string;
@@ -139,7 +134,7 @@ export function getProductDraftFieldErrors(
     errors.categoryId =
       'Danh mục của bản nháp đã ngừng sử dụng; hãy chọn danh mục đang hoạt động trước khi nộp.';
   }
-  if (!input.registrationType || !VALID_REGISTRATION_TYPES.has(input.registrationType)) {
+  if (!isEnumValue(PRODUCT_REGISTRATION_TYPE, input.registrationType)) {
     errors.registrationType = `Chọn lần đăng ký đánh giá (hình thức đăng ký) ${actionSuffix}`;
   }
   const sampleQuantity = parseStrictNumber(input.sampleQuantity);

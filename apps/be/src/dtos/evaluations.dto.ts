@@ -16,16 +16,15 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import type {
-  EvaluationRecordStatus,
-  JudgeQueueQuery,
-  JudgeQueueSortBy,
-  SortDirection,
-} from '@ocop/shared';
 import {
-  judgeQueueSortByValues,
-  sortDirectionValues,
-} from '../constants/products';
+  enumValues,
+  JUDGE_QUEUE_SORT_BY,
+  SORT_DIRECTION,
+  type EvaluationRecordStatus,
+  type JudgeQueueQuery,
+  type JudgeQueueSortBy,
+  type SortDirection,
+} from '@ocop/shared';
 
 import { trimSearch as trimString } from './common.dto';
 
@@ -70,14 +69,14 @@ export class JudgeQueueQueryDto implements JudgeQueueQuery {
   @IsEnum(EvaluationStatus)
   evaluationStatus?: EvaluationRecordStatus;
 
-  @ApiPropertyOptional({ enum: judgeQueueSortByValues })
+  @ApiPropertyOptional({ enum: [...enumValues(JUDGE_QUEUE_SORT_BY)] })
   @IsOptional()
-  @IsIn(judgeQueueSortByValues)
+  @IsIn(enumValues(JUDGE_QUEUE_SORT_BY))
   sortBy?: JudgeQueueSortBy;
 
-  @ApiPropertyOptional({ enum: sortDirectionValues })
+  @ApiPropertyOptional({ enum: [...enumValues(SORT_DIRECTION)] })
   @IsOptional()
-  @IsIn(sortDirectionValues)
+  @IsIn(enumValues(SORT_DIRECTION))
   sortDirection?: SortDirection;
 }
 

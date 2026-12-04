@@ -1,16 +1,17 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { toast } from 'sonner';
 import { useAppForm } from '@/components/form';
 import { authApi } from '../api/auth';
-import {
-  GOOGLE_AUTH_INTENT,
-  GOOGLE_RESULT_KIND,
-  GOOGLE_SIGN_IN_PHASE,
-  REGISTRATION_VERIFICATION_MODE,
-} from '../constants/auth';
-import { ApiError, messageOf } from '../lib/api-error';
+import { GOOGLE_AUTH_INTENT, GOOGLE_SIGN_IN_PHASE } from '../constants/auth';
+import { ApiError } from '../lib/api-error';
 import { homeFor, setSession } from '../lib/auth';
-import { optionalText } from '../lib/utils';
+import {
+  createGoogleCredentialHandler,
+  mapGoogleExchangeError,
+  resolveGoogleResultFlow,
+  submitGoogleProfileFlow,
+} from '../lib/auth-flows';
 import { clearPendingEmail, writePendingEmail } from '../pages/auth/pending-email';
 import type { GoogleInput, GoogleProfileResult, GoogleResult } from '../types/auth';
 import AlertError from './alert-error';
@@ -101,46 +102,45 @@ function ConfiguredGoogleSignIn({
   const [profile, setProfile] = useState<GoogleProfileResult | null>(null);
 
   async function accept(result: GoogleResult) {
-    if (result.kind === GOOGLE_RESULT_KIND.SESSION) {
-      clearPendingEmail();
-      setSession({ accessToken: result.accessToken, user: result.user });
-      await navigate({ to: homeFor(result.user.role, result.user.staffPermissions) });
-    } else if (result.kind === GOOGLE_RESULT_KIND.PROFILE) {
-      setProfile(result);
-      profileForm.setFieldValue('fullName', result.suggestedName ?? '');
-    } else {
-      writePendingEmail({ ...result, mode: REGISTRATION_VERIFICATION_MODE.GOOGLE_LINK });
-      await navigate({ to: '/verify-otp', search: {} });
+    const outcome = resolveGoogleResultFlow(result, {
+      clearPendingEmail,
+      writePendingEmail,
+      setSession,
+      homeFor,
+    });
+    if (outcome.kind === 'profile') {
+      setProfile(outcome.profile);
+      profileForm.setFieldValue('fullName', outcome.suggestedName);
+      return;
     }
+    await navigate({
+      to: outcome.to,
+      ...(outcome.search ? { search: outcome.search } : {}),
+    });
   }
 
   const profileForm = useAppForm({
     defaultValues: { fullName: '', phone: '' },
     onSubmit: async ({ value }) => {
-      const signal = attemptSignal.current;
-      if (!profile || !signal || signal.aborted) return;
       setError('');
-      if (!value.fullName.trim()) {
-        setError('Nhập tên người đăng ký hoặc đơn vị.');
+      const outcome = await submitGoogleProfileFlow(profile, value, attemptSignal.current, {
+        clearPendingEmail,
+        writePendingEmail,
+        googleRegister: authApi.googleRegister,
+      });
+      if (outcome.kind === 'aborted') return;
+      if (outcome.kind === 'error') {
+        setError(outcome.error);
         return;
       }
-      try {
-        const { data } = await authApi.googleRegister({
-          registrationToken: profile.registrationToken,
-          fullName: value.fullName.trim(),
-          phone: optionalText(value.phone),
-        });
-        if (signal.aborted) return;
-        writePendingEmail({ ...data, mode: 'register' });
-        await navigate({ to: '/verify-otp', search: {} });
-      } catch (cause) {
-        if (signal.aborted) return;
-        setError(
-          cause instanceof ApiError && cause.status === 409
-            ? 'Tài khoản Google hoặc email này đã được dùng. Vui lòng đăng nhập.'
-            : messageOf(cause),
-        );
+      if (outcome.to === '/login') {
+        setProfile(null);
+        setAttempt((current) => current + 1);
+        toast.success(outcome.toastMessage);
+        await navigate({ to: outcome.to });
+        return;
       }
+      await navigate({ to: outcome.to, search: outcome.search });
     },
   });
 
@@ -149,49 +149,45 @@ function ConfiguredGoogleSignIn({
     const controller = new AbortController();
     const { signal } = controller;
     attemptSignal.current = signal;
-    let used = false;
-    setPhase('loading');
+    setPhase(GOOGLE_SIGN_IN_PHASE.LOADING);
     async function prepare() {
       try {
         const google = await loadGoogleIdentity();
         if (signal.aborted) return;
         const { data: challenge } = await authApi.googleChallenge();
         if (signal.aborted || !container.current) return;
+        const credentialHandler = createGoogleCredentialHandler({
+          signal,
+          onCancel: (message) => {
+            setError(message);
+            setPhase(GOOGLE_SIGN_IN_PHASE.ERROR);
+          },
+          onCredential: (credential) => {
+            setPhase(GOOGLE_SIGN_IN_PHASE.POSTING);
+            setError('');
+            void (async () => {
+              try {
+                const { data } = await authApi.google({
+                  challengeToken: challenge.challengeToken,
+                  credential,
+                  intent,
+                });
+                if (!signal.aborted) await accept(data);
+              } catch (cause: unknown) {
+                if (signal.aborted) return;
+                setError(mapGoogleExchangeError(cause));
+                setPhase(GOOGLE_SIGN_IN_PHASE.ERROR);
+              }
+            })();
+          },
+        });
         google.initialize({
           client_id: clientId,
           nonce: challenge.nonce,
           auto_select: false,
           ux_mode: 'popup',
           callback: (response) => {
-            if (signal.aborted || used) return;
-            if (!response.credential) {
-              setError('Đăng nhập Google đã bị hủy hoặc không hoàn tất. Vui lòng thử lại.');
-              setPhase('error');
-              return;
-            }
-            used = true;
-            setPhase('posting');
-            setError('');
-            void (async () => {
-              try {
-                const { data } = await authApi.google({
-                  challengeToken: challenge.challengeToken,
-                  credential: response.credential as string,
-                  intent,
-                });
-                if (!signal.aborted) await accept(data);
-              } catch (cause: unknown) {
-                if (signal.aborted) return;
-                setError(
-                  cause instanceof ApiError
-                    ? cause.status === 409
-                      ? 'Tài khoản Google này đã được dùng. Vui lòng đăng nhập.'
-                      : cause.message
-                    : 'Chưa thể đăng nhập Google. Kiểm tra kết nối và thử lại.',
-                );
-                setPhase('error');
-              }
-            })();
+            credentialHandler.handle(response);
           },
         });
         container.current.replaceChildren();
@@ -202,7 +198,7 @@ function ConfiguredGoogleSignIn({
           locale: 'vi',
           text: intent === GOOGLE_AUTH_INTENT.LOGIN ? 'signin_with' : 'signup_with',
           click_listener: () => {
-            if (!signal.aborted && !used) {
+            if (!signal.aborted && !credentialHandler.isUsed()) {
               setError('');
               setPhase(GOOGLE_SIGN_IN_PHASE.WAITING);
             }
@@ -247,7 +243,7 @@ function ConfiguredGoogleSignIn({
               }}
             >
               <p className='form-note'>
-                Xác nhận tên người đăng ký hoặc đơn vị trước khi nhận mã OTP.
+                Xác nhận tên người đăng ký hoặc đơn vị để hoàn tất đăng ký.
               </p>
               <FormField label='Email Google' htmlFor='google-profile-email'>
                 <Input
@@ -295,7 +291,7 @@ function ConfiguredGoogleSignIn({
                 )}
               </profileForm.Field>
               <Button type='submit' loading={busy} disabled={busy}>
-                {busy ? 'Đang gửi…' : 'Gửi mã xác thực email'}
+                {busy ? 'Đang xử lý…' : 'Hoàn tất đăng ký'}
               </Button>
               <Button type='button' variant='secondary' disabled={busy} onClick={restart}>
                 Chọn lại tài khoản Google

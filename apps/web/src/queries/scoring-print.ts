@@ -4,11 +4,12 @@ import { scoringPrintApi } from '../api/scoring-print';
 import { PRODUCT_WORKSPACE_MODE } from '../constants/consts';
 import { queryKeys } from '../constants/query-key';
 
-export function useAdminCriteriaSets(query: AdminCriteriaSetQuery) {
+export function useAdminCriteriaSets(query: AdminCriteriaSetQuery, enabled = true) {
   return useQuery({
     queryKey: queryKeys.scoringPrint.criteriaSets.list(query),
     queryFn: () => scoringPrintApi.criteriaSets(query),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

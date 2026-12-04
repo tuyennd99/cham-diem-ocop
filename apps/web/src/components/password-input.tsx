@@ -23,8 +23,8 @@ export default function PasswordInput({ className, ref, ...props }: PasswordInpu
         type='button'
         onClick={() => setShowPassword((prev) => !prev)}
         className='text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 right-0 flex items-center rounded-r-md px-3 focus-visible:ring-2 focus-visible:outline-none'
-        aria-label={showPassword ? 'Hide password' : 'Show password'}
-        tabIndex={-1}
+        aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+        aria-pressed={showPassword}
       >
         {showPassword ? <EyeOff className='size-4' /> : <Eye className='size-4' />}
       </button>

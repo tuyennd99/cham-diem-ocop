@@ -3,7 +3,7 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import { OtpPurpose, Role } from '@prisma/client';
+import { OtpPurpose, UserKind } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { createHash, createHmac } from 'node:crypto';
 import { AuthRepository } from '../repositories/auth.repository';
@@ -21,6 +21,15 @@ describe('AuthService', () => {
     findCredentialsById: jest.fn(),
     changePassword: jest.fn(),
     updateProfile: jest.fn(),
+    createVerifiedRegistrant: jest.fn(
+      (_data: {
+        email: string;
+        fullName: string;
+        phone: string | null;
+        passwordHash: string;
+      }) => Promise.resolve({} as Record<string, unknown>),
+    ),
+    completeGoogleRegistrationWithoutOtp: jest.fn(),
   };
   const jwtService = { signAsync: jest.fn().mockResolvedValue('signed-token') };
   const otpService = {
@@ -86,11 +95,11 @@ describe('AuthService', () => {
       password: await bcrypt.hash('ValidPassword1!', 4),
       fullName: 'Person',
       phone: null,
-      role: Role.REGISTRANT,
+      kind: 'REGISTRANT',
       verified: true,
       isActive: true,
       tokenVersion: 2,
-      staffPermissions: [],
+      userRoles: [],
       organizationUnitId: null,
       organizationUnit: null,
     });
@@ -106,7 +115,7 @@ describe('AuthService', () => {
         {
           sub: 'user-1',
           email: 'person@example.com',
-          role: Role.REGISTRANT,
+          kind: 'REGISTRANT',
           tokenVersion: 2,
         },
         expect.any(Object),
@@ -122,7 +131,7 @@ describe('AuthService', () => {
   it('sends a registration code only to an active, unverified registrant', async () => {
     repository.findUserByEmail.mockResolvedValue({
       id: 'user-1',
-      role: Role.REGISTRANT,
+      kind: 'REGISTRANT',
       verified: false,
       isActive: true,
     });
@@ -179,7 +188,7 @@ describe('AuthService', () => {
   it('resends legacy OTP when unverified active registrant re-registers with the same email', async () => {
     repository.findUserByEmail.mockResolvedValue({
       id: 'legacy-unverified',
-      role: Role.REGISTRANT,
+      kind: 'REGISTRANT',
       verified: false,
       isActive: true,
     });
@@ -216,8 +225,8 @@ describe('AuthService', () => {
       email: 'person@example.com',
       fullName: 'Person',
       phone: '0909123456',
-      role: Role.REGISTRANT,
-      roles: [Role.REGISTRANT],
+      kind: 'REGISTRANT' as const,
+      roles: [],
       verified: true,
       isActive: true,
       tokenVersion: 1,
@@ -298,6 +307,73 @@ describe('AuthService', () => {
       }),
     ).rejects.toThrow('Email is already registered');
     expect(otpService.issueRegistration).not.toHaveBeenCalled();
+  });
+
+  it('creates a verified registrant directly without OTP or mail when AUTH_REGISTRATION_OTP_REQUIRED=false', async () => {
+    const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'false';
+    repository.findUserByEmail.mockResolvedValue(null);
+    repository.createVerifiedRegistrant.mockResolvedValue({ id: 'new-user' });
+    try {
+      await expect(
+        service.register({
+          email: ' Direct@Example.com ',
+          password: 'Password1!',
+          fullName: ' HTX A ',
+          phone: ' 0912345678 ',
+        }),
+      ).resolves.toEqual({
+        email: 'direct@example.com',
+        registered: true,
+        message: 'Registration completed',
+      });
+      const created = repository.createVerifiedRegistrant.mock.calls[0]?.[0];
+      expect(created).toMatchObject({
+        email: 'direct@example.com',
+        fullName: 'HTX A',
+        phone: '0912345678',
+      });
+      expect(await bcrypt.compare('Password1!', created.passwordHash)).toBe(
+        true,
+      );
+      expect(otpService.issueRegistration).not.toHaveBeenCalled();
+      expect(mailService.sendOtp).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prev;
+    }
+  });
+
+  it('completes Google registration directly without OTP when AUTH_REGISTRATION_OTP_REQUIRED=false', async () => {
+    const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'false';
+    otpService.hashToken.mockReturnValue('hashed-token');
+    repository.completeGoogleRegistrationWithoutOtp.mockResolvedValue({
+      email: 'google@example.com',
+    });
+    try {
+      await expect(
+        service.googleRegister({
+          registrationToken: 'profile-token',
+          fullName: ' HTX Google ',
+          phone: '  ',
+        }),
+      ).resolves.toEqual({
+        email: 'google@example.com',
+        registered: true,
+        message: 'Registration completed',
+      });
+      expect(
+        repository.completeGoogleRegistrationWithoutOtp,
+      ).toHaveBeenCalledWith('hashed-token', {
+        fullName: 'HTX Google',
+        phone: null,
+      });
+      expect(mailService.sendOtp).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prev;
+    }
   });
 
   it('maps a competing email verification to conflict instead of completing registration', async () => {
@@ -408,11 +484,10 @@ describe('AuthService', () => {
       email: 'person@example.com',
       fullName: 'Old Name',
       phone: null,
-      role: Role.REGISTRANT,
+      kind: UserKind.REGISTRANT,
       verified: true,
       isActive: true,
       tokenVersion: 1,
-      staffPermissions: [],
       organizationUnitId: null,
       organizationUnit: null,
     });
@@ -421,11 +496,10 @@ describe('AuthService', () => {
       email: 'person@example.com',
       fullName: 'New Name',
       phone: '0901234567',
-      role: Role.REGISTRANT,
+      kind: UserKind.REGISTRANT,
       verified: true,
       isActive: true,
       tokenVersion: 1,
-      staffPermissions: [],
       organizationUnitId: null,
       organizationUnit: null,
     });
@@ -452,11 +526,10 @@ describe('AuthService', () => {
       email: 'person@example.com',
       fullName: 'Old Name',
       phone: '0909999999',
-      role: Role.REGISTRANT,
+      kind: UserKind.REGISTRANT,
       verified: true,
       isActive: true,
       tokenVersion: 1,
-      staffPermissions: [],
       organizationUnitId: null,
       organizationUnit: null,
     });
@@ -465,11 +538,10 @@ describe('AuthService', () => {
       email: 'person@example.com',
       fullName: 'Updated Name',
       phone: '0909999999',
-      role: Role.REGISTRANT,
+      kind: UserKind.REGISTRANT,
       verified: true,
       isActive: true,
       tokenVersion: 1,
-      staffPermissions: [],
       organizationUnitId: null,
       organizationUnit: null,
     });
@@ -487,22 +559,39 @@ describe('AuthService', () => {
   });
 
   it('returns active seed accounts from DB in non-production and empty list in production', async () => {
+    const viewerRole = {
+      id: 'role-viewer',
+      code: 'VIEWER',
+      name: 'Chủ trì',
+      isSystem: true,
+      isActive: true,
+      permissions: [
+        'ADMIN_VIEW',
+        'PRODUCT_REVIEW',
+        'JUDGE_ASSIGN',
+        'RESULT_PUBLISH',
+      ],
+    };
     repository.findSeedAccounts.mockResolvedValue([
       {
         email: 'viewer@ocop.test',
         fullName: 'Cán bộ Chủ trì (Chủ trì)',
-        role: Role.VIEWER,
-        roles: [Role.VIEWER],
-        staffPermissions: ['VIEW'],
+        kind: 'STAFF',
+        userRoles: [{ role: viewerRole }],
       },
     ]);
     await expect(service.seedAccounts()).resolves.toEqual([
       {
         email: 'viewer@ocop.test',
         fullName: 'Cán bộ Chủ trì (Chủ trì)',
-        role: Role.VIEWER,
-        roles: [Role.VIEWER],
-        staffPermissions: ['VIEW'],
+        kind: 'STAFF',
+        roles: [viewerRole],
+        staffPermissions: [
+          'ADMIN_VIEW',
+          'PRODUCT_REVIEW',
+          'JUDGE_ASSIGN',
+          'RESULT_PUBLISH',
+        ],
       },
     ]);
     const prevNodeEnv = process.env.NODE_ENV;
@@ -807,6 +896,14 @@ describe('Google authentication contracts', () => {
   });
 
   it('issues the existing account token with tokenVersion and no credential fields', async () => {
+    const adminRole = {
+      id: 'role-admin',
+      code: 'ADMIN',
+      name: 'Quản trị',
+      isSystem: true,
+      isActive: true,
+      permissions: ['ADMIN_VIEW', 'USER_MANAGE'],
+    };
     repository.consumeGoogleChallenge.mockResolvedValue({
       status: 'session',
       user: {
@@ -814,10 +911,10 @@ describe('Google authentication contracts', () => {
         email: identity.email,
         fullName: 'Original name',
         phone: null,
-        role: Role.ADMIN,
+        kind: 'STAFF',
         verified: true,
         tokenVersion: 7,
-        staffPermissions: ['MANAGE', 'VIEW'],
+        userRoles: [{ role: adminRole }],
         organizationUnitId: null,
         organizationUnit: null,
       },
@@ -830,13 +927,19 @@ describe('Google authentication contracts', () => {
     expect(result).toMatchObject({
       kind: 'session',
       accessToken: 'jwt',
-      user: { id: 'user-1', fullName: 'Original name', role: Role.ADMIN },
+      user: {
+        id: 'user-1',
+        fullName: 'Original name',
+        kind: 'STAFF',
+        roles: [adminRole],
+        staffPermissions: ['ADMIN_VIEW', 'USER_MANAGE'],
+      },
     });
     expect(jwt.signAsync).toHaveBeenCalledWith(
       {
         sub: 'user-1',
         email: identity.email,
-        role: Role.ADMIN,
+        kind: 'STAFF',
         tokenVersion: 7,
       },
       expect.any(Object),

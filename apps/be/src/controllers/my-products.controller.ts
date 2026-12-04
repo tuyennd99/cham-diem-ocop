@@ -11,12 +11,12 @@ import {
   UseInterceptors,
   StreamableFile,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { USER_KIND } from '@ocop/shared';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CurrentUser } from '../decorators/current-user.decorator';
-import { Roles } from '../decorators/roles.decorator';
+import { UserKinds } from '../decorators/user-kind.decorator';
 import { ResponseMessage } from '../decorators/response-message.decorator';
 import {
   MyProductsQueryDto,
@@ -31,7 +31,7 @@ import { asDownload, productUploadOptions } from '../utils/private-storage';
 
 @ApiTags('My products')
 @ApiBearerAuth()
-@Roles(Role.REGISTRANT)
+@UserKinds(USER_KIND.REGISTRANT)
 @Controller('my/products')
 export class MyProductsController {
   constructor(

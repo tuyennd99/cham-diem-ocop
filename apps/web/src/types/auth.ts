@@ -1,14 +1,17 @@
-import type { OrganizationUnitSummary, Role, StaffPermission } from '@ocop/shared';
-
-export type AppRole = Role;
+import type {
+  OrganizationUnitSummary,
+  StaffPermission,
+  StaffRoleSummary,
+  UserKind,
+} from '@ocop/shared';
 
 export interface SessionUser {
   id: string;
   email: string;
   fullName: string;
   phone: string | null;
-  role: Role;
-  roles?: Role[];
+  kind: UserKind;
+  roles: StaffRoleSummary[];
   verified: boolean;
   staffPermissions: StaffPermission[];
   organizationUnitId: string | null;
@@ -18,8 +21,8 @@ export interface SessionUser {
 export interface SeedAccount {
   email: string;
   fullName: string;
-  role: Role;
-  roles: Role[];
+  kind: UserKind;
+  roles: StaffRoleSummary[];
   staffPermissions: StaffPermission[];
 }
 
@@ -70,7 +73,14 @@ export interface LegacyPendingRegistrationResponse {
   legacyPending: true;
   message: string;
 }
-export type RegisterResponse = RegistrationResponse | LegacyPendingRegistrationResponse;
+export interface DirectRegistrationResponse {
+  email: string;
+  registered: true;
+  message: string;
+}
+export type RegisterResponse =
+  RegistrationResponse | LegacyPendingRegistrationResponse | DirectRegistrationResponse;
+export type GoogleRegisterResponse = RegistrationResponse | DirectRegistrationResponse;
 export interface RegistrationStatus extends OtpTiming {
   mode: 'register' | 'google-link';
   email: string;

@@ -210,7 +210,7 @@ describe('admin product mutations and registration snapshots', () => {
           email: 'unverified-' + f.owner.id + '@example.invalid',
           password: 'not-used',
           fullName: 'Unverified registrant',
-          role: 'REGISTRANT',
+          kind: 'REGISTRANT',
           verified: false,
         },
       });
@@ -219,7 +219,7 @@ describe('admin product mutations and registration snapshots', () => {
           email: 'inactive-' + f.owner.id + '@example.invalid',
           password: 'not-used',
           fullName: 'Inactive registrant',
-          role: 'REGISTRANT',
+          kind: 'REGISTRANT',
           verified: true,
           isActive: false,
         },
@@ -593,9 +593,9 @@ describe('admin product mutations and registration snapshots', () => {
           email: `${draft.id}@example.invalid`,
           password: 'test-only',
           fullName: 'Second judge',
-          role: 'JUDGE',
+          kind: 'STAFF',
           verified: true,
-          staffPermissions: ['SCORE'],
+          userRoles: { create: [{ roleId: 'role-judge' }] },
         },
       });
       await prisma.evaluation.createMany({
@@ -1157,6 +1157,103 @@ describe('admin product mutations and registration snapshots', () => {
       expect(adminPage2.body.data.map((p: any) => p.id)).toEqual([
         'sort-prod-null',
       ]);
+    });
+  });
+
+  it('returns ordered statusEvents with actor and reason on GET /admin/products/:id (#75)', async () => {
+    await withTestApp(async ({ app, prisma, baseUrl }) => {
+      const f = await adminFixture(app, prisma, baseUrl);
+      const category = await prisma.productCategory.findFirstOrThrow({
+        where: { isActive: true },
+      });
+
+      const created = await f.call('owner', '/my/products', 'POST', {
+        ...draftPayload(category.id, f.locality.id),
+      });
+      expect(created.status).toBe(201);
+      const productId = created.body.data.id as string;
+
+      expect(
+        (await f.call('owner', `/my/products/${productId}/submit`, 'POST'))
+          .status,
+      ).toBe(201);
+
+      expect(
+        (
+          await f.call('viewer', `/admin/products/${productId}/return`, 'POST', {
+            reason: 'Cần bổ sung minh chứng nguồn gốc',
+          })
+        ).status,
+      ).toBe(201);
+
+      expect(
+        (await f.call('owner', `/my/products/${productId}/submit`, 'POST'))
+          .status,
+      ).toBe(201);
+
+      expect(
+        (
+          await f.call(
+            'viewer',
+            `/admin/products/${productId}/approve`,
+            'POST',
+            { reason: 'Hồ sơ đủ điều kiện chấm điểm' },
+          )
+        ).status,
+      ).toBe(201);
+
+      const detail = await f.call('viewer', `/admin/products/${productId}`);
+      expect(detail.status).toBe(200);
+      expect(detail.body.data.statusEvents).toHaveLength(5);
+      expect(
+        detail.body.data.statusEvents.map((e: any) => ({
+          sequence: e.sequence,
+          fromStatus: e.fromStatus,
+          toStatus: e.toStatus,
+          actor: e.actor,
+          reason: e.reason,
+        })),
+      ).toEqual([
+        {
+          sequence: 1,
+          fromStatus: null,
+          toStatus: 'DRAFT',
+          actor: { id: f.owner.id, fullName: f.owner.fullName },
+          reason: null,
+        },
+        {
+          sequence: 2,
+          fromStatus: 'DRAFT',
+          toStatus: 'SUBMITTED',
+          actor: { id: f.owner.id, fullName: f.owner.fullName },
+          reason: null,
+        },
+        {
+          sequence: 3,
+          fromStatus: 'SUBMITTED',
+          toStatus: 'RETURNED',
+          actor: { id: f.viewer.id, fullName: f.viewer.fullName },
+          reason: 'Cần bổ sung minh chứng nguồn gốc',
+        },
+        {
+          sequence: 4,
+          fromStatus: 'RETURNED',
+          toStatus: 'SUBMITTED',
+          actor: { id: f.owner.id, fullName: f.owner.fullName },
+          reason: null,
+        },
+        {
+          sequence: 5,
+          fromStatus: 'SUBMITTED',
+          toStatus: 'APPROVED',
+          actor: { id: f.viewer.id, fullName: f.viewer.fullName },
+          reason: 'Hồ sơ đủ điều kiện chấm điểm',
+        },
+      ]);
+      for (const event of detail.body.data.statusEvents) {
+        expect(typeof event.createdAt).toBe('string');
+        expect(Number.isNaN(Date.parse(event.createdAt))).toBe(false);
+      }
     });
   });
 });

@@ -1,20 +1,20 @@
-import { STAFF_PERMISSION, type Role, type StaffPermission } from '@ocop/shared';
-import type { UpdateAdminUserStaffAccessInput } from '../types/admin';
-import { hasStaffPermission } from './session-contract';
+import {
+  accessOf,
+  USER_KIND,
+  type StaffRoleSummary,
+  type UpdateAdminUserStaffAccessInput,
+  type UserKind,
+} from '@ocop/shared';
 
-export function staffPermissionsForForm(input: StaffPermission[]): StaffPermission[] {
-  const permissions = [...new Set(input)];
-  if (permissions.includes(STAFF_PERMISSION.MANAGE) && !permissions.includes(STAFF_PERMISSION.VIEW))
-    permissions.push(STAFF_PERMISSION.VIEW);
-  return permissions;
+export function staffRoleIdsForForm(roleIds: readonly string[]): string[] {
+  return [...new Set(roleIds.map((id) => id.trim()).filter(Boolean))];
 }
 
 export function staffAccessPayloadForForm(
   input: UpdateAdminUserStaffAccessInput,
 ): UpdateAdminUserStaffAccessInput {
   return {
-    staffPermissions: staffPermissionsForForm(input.staffPermissions),
-    ...(input.roles ? { roles: [...new Set(input.roles)] } : {}),
+    roleIds: staffRoleIdsForForm(input.roleIds),
     organizationUnitId: input.organizationUnitId,
     reason: input.reason,
   };
@@ -23,22 +23,17 @@ export function staffAccessPayloadForForm(
 export function staffAccessWouldRevokeSession(
   current:
     | {
-        role: Role;
-        roles?: Role[];
-        staffPermissions: StaffPermission[];
+        kind: UserKind;
+        roles?: readonly StaffRoleSummary[];
         organizationUnitId: string | null;
       }
     | null
     | undefined,
-  next: UpdateAdminUserStaffAccessInput,
+  nextRoles: readonly StaffRoleSummary[],
+  nextOrganizationUnitId: string | null,
 ): boolean {
-  if (!current) return false;
-  const nextAccess = { ...current, staffPermissions: next.staffPermissions };
-  return (
-    current.organizationUnitId !== next.organizationUnitId ||
-    ([STAFF_PERMISSION.MANAGE, STAFF_PERMISSION.VIEW, STAFF_PERMISSION.SCORE] as const).some(
-      (permission) =>
-        hasStaffPermission(current, permission) !== hasStaffPermission(nextAccess, permission),
-    )
-  );
+  if (!current || current.kind !== USER_KIND.STAFF) return false;
+  const currentScope = accessOf({ kind: current.kind, roles: current.roles }).scopeKey;
+  const nextScope = accessOf({ kind: USER_KIND.STAFF, roles: nextRoles }).scopeKey;
+  return current.organizationUnitId !== nextOrganizationUnitId || currentScope !== nextScope;
 }

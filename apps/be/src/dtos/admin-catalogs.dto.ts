@@ -21,23 +21,22 @@ import {
   type ValidationArguments,
   type ValidatorConstraintInterface,
 } from 'class-validator';
-import type {
-  AdminCategoryQuery,
-  AdminCategorySortBy,
-  CreateAdminCategoryInput,
-  CreateLocalityInput,
-  LocalityQuery,
-  LocalitySortBy,
-  PublicLocalityQuery,
-  SortDirection,
-  UpdateLocalityInput,
-  UpdateAdminCategoryInput,
-} from '@ocop/shared';
 import {
-  adminCategorySortByValues,
-  localitySortByValues,
-  sortDirectionValues,
-} from '../constants/products';
+  ADMIN_CATEGORY_SORT_BY,
+  enumValues,
+  LOCALITY_SORT_BY,
+  SORT_DIRECTION,
+  type AdminCategoryQuery,
+  type AdminCategorySortBy,
+  type CreateAdminCategoryInput,
+  type CreateLocalityInput,
+  type LocalityQuery,
+  type LocalitySortBy,
+  type PublicLocalityQuery,
+  type SortDirection,
+  type UpdateLocalityInput,
+  type UpdateAdminCategoryInput,
+} from '@ocop/shared';
 
 import {
   parseQueryBoolean as strictBoolean,
@@ -139,14 +138,14 @@ export class AdminCategoriesQueryDto
   @MaxLength(100)
   managingAgencyId?: string;
 
-  @ApiPropertyOptional({ enum: adminCategorySortByValues })
+  @ApiPropertyOptional({ enum: [...enumValues(ADMIN_CATEGORY_SORT_BY)] })
   @IsOptional()
-  @IsIn(adminCategorySortByValues)
+  @IsIn(enumValues(ADMIN_CATEGORY_SORT_BY))
   sortBy?: AdminCategorySortBy;
 
-  @ApiPropertyOptional({ enum: sortDirectionValues })
+  @ApiPropertyOptional({ enum: [...enumValues(SORT_DIRECTION)] })
   @IsOptional()
-  @IsIn(sortDirectionValues)
+  @IsIn(enumValues(SORT_DIRECTION))
   sortDirection?: SortDirection;
 }
 
@@ -157,6 +156,20 @@ export class CreateAdminCategoryDto implements CreateAdminCategoryInput {
   @MinLength(1)
   @MaxLength(255)
   name!: string;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 255 })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(255)
+  groupName?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 255 })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(255)
+  subGroupName?: string | null;
 
   @ApiPropertyOptional({ nullable: true, maxLength: 10000 })
   @IsOptional()
@@ -197,6 +210,20 @@ export class UpdateAdminCategoryDto implements UpdateAdminCategoryInput {
   @MinLength(1)
   @MaxLength(255)
   name?: string;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 255 })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(255)
+  groupName?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 255 })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(255)
+  subGroupName?: string | null;
 
   @ApiPropertyOptional({ nullable: true, maxLength: 10000 })
   @IsOptional()
@@ -269,14 +296,14 @@ abstract class LocalitiesQueryDto {
   @MaxLength(255)
   provinceName?: string;
 
-  @ApiPropertyOptional({ enum: localitySortByValues })
+  @ApiPropertyOptional({ enum: [...enumValues(LOCALITY_SORT_BY)] })
   @IsOptional()
-  @IsIn(localitySortByValues)
+  @IsIn(enumValues(LOCALITY_SORT_BY))
   sortBy?: LocalitySortBy;
 
-  @ApiPropertyOptional({ enum: sortDirectionValues })
+  @ApiPropertyOptional({ enum: [...enumValues(SORT_DIRECTION)] })
   @IsOptional()
-  @IsIn(sortDirectionValues)
+  @IsIn(enumValues(SORT_DIRECTION))
   sortDirection?: SortDirection;
 }
 

@@ -4,24 +4,16 @@ import { JUDGE_QUEUE_SORT_BY, SORT_DIRECTION, type EvaluationRecordStatus } from
 import { Link } from '@tanstack/react-router';
 import { Archive, CheckCircle2, Clock, Inbox, Paperclip, RotateCcw } from 'lucide-react';
 import AlertError from '@/components/alert-error';
+import { CategoryCombobox } from '@/components/category-combobox';
 import { FormField } from '@/components/form-field';
 import PageSpin from '@/components/page-spin';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import {
-  Combobox,
-  ComboboxAnchor,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxTrigger,
-} from '@/components/ui/combobox';
 import { DataTable, type DataTableColumnDef } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
-import { ALL, DEFAULT_PAGE_SIZE, PRODUCT_STATUS } from '../../constants/consts';
+import { DEFAULT_PAGE_SIZE, PRODUCT_STATUS } from '../../constants/consts';
 import { ADMIN_DASHBOARD_STATUS_LABEL, EVALUATION_STATUS } from '../../constants/product-status';
-import { usePaginatedList } from '../../hooks/use-paginated-list';
+import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
 import { formatDateTime } from '../../lib/admin-date';
 import {
   parseJudgeQueueSearch,
@@ -104,13 +96,7 @@ export function JudgeQueuePage({
     setDraftCategoryId(appliedSearch.categoryId ?? '');
   }, [appliedSearch.q, appliedSearch.categoryId]);
 
-  useEffect(() => {
-    if (loading || !meta) return;
-    const maxPage = Math.max(1, meta.totalPages);
-    if (requestedPage > maxPage) {
-      setPage(maxPage);
-    }
-  }, [loading, meta, requestedPage, setPage]);
+  useClampPage(requestedPage, meta?.totalPages, loading, setPage);
 
   function selectStatus(evaluationStatus?: EvaluationRecordStatus) {
     applySearch({
@@ -161,7 +147,7 @@ export function JudgeQueuePage({
       {
         id: JUDGE_QUEUE_SORT_BY.CATEGORY,
         accessorFn: (row) => row.category.name,
-        header: 'Danh mục sản phẩm',
+        header: 'Loại sản phẩm',
         cell: ({ row }) => (
           <span className='judge-category-text' title={row.original.category.name}>
             {row.original.category.name}
@@ -283,7 +269,7 @@ export function JudgeQueuePage({
   return (
     <PageContainer>
       <PageHeader
-        title='Hàng chờ chấm'
+        title='Danh sách hồ sơ được phân công'
         description='Danh sách hồ sơ sản phẩm được phân công chấm điểm cho hội đồng, ưu tiên hồ sơ cập nhật mới nhất.'
         actions={
           <Button
@@ -383,29 +369,17 @@ export function JudgeQueuePage({
           </FormField>
 
           <FormField
-            label='Danh mục sản phẩm'
+            label='Loại sản phẩm'
             htmlFor='judge-queue-category'
             className='admin-filter-field'
             data-filter-width='group'
           >
-            <Combobox
-              value={draftCategoryId || ALL}
-              onValueChange={(value) => setDraftCategoryId(value === ALL ? '' : value)}
-            >
-              <ComboboxAnchor>
-                <ComboboxInput id='judge-queue-category' placeholder='Tất cả danh mục' />
-                <ComboboxTrigger aria-label='Mở danh sách danh mục' />
-              </ComboboxAnchor>
-              <ComboboxContent>
-                <ComboboxEmpty>Không tìm thấy danh mục.</ComboboxEmpty>
-                <ComboboxItem value={ALL}>Tất cả danh mục</ComboboxItem>
-                {categories.map((cat) => (
-                  <ComboboxItem key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </ComboboxItem>
-                ))}
-              </ComboboxContent>
-            </Combobox>
+            <CategoryCombobox
+              id='judge-queue-category'
+              value={draftCategoryId}
+              categories={categories}
+              onValueChange={setDraftCategoryId}
+            />
           </FormField>
 
           <div className='admin-actions admin-filter-actions'>

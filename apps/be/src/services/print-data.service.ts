@@ -1,5 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { accessOf, STAFF_PERMISSION } from '@ocop/shared';
 import { AdminScoringRepository } from '../repositories/admin/admin-scoring.repository';
+import type { AuthenticatedPrincipal } from '../types/auth';
+import { resolveStaffScoringAccess } from '../utils/staff-access';
 
 @Injectable()
 export class PrintDataService {
@@ -27,19 +34,21 @@ export class PrintDataService {
     return data;
   }
 
-  async getCriteriaSetPrintData(
-    id: string,
-    access: { canViewAll: boolean; scorerUserId?: string },
-  ) {
-    const data = await this.scoring.findCriteriaSetPrintData(id, access);
+  async getCriteriaSetPrintData(id: string, principal: AuthenticatedPrincipal) {
+    const access = resolveStaffScoringAccess(principal);
+    const data = await this.scoring.findCriteriaSetPrintData(id, {
+      canViewAll: access.canView,
+      scorerUserId: access.scorerUserId,
+    });
     if (!data) throw new NotFoundException('Criteria set not found');
     return data;
   }
 
   async getEvaluationPrintData(
     evaluationId: string,
-    access: { canManage: boolean; canView: boolean; scorerUserId: string },
+    principal: AuthenticatedPrincipal,
   ) {
+    const access = resolveStaffScoringAccess(principal);
     const data = await this.scoring.findEvaluationPrintData(
       evaluationId,
       access,
@@ -50,8 +59,9 @@ export class PrintDataService {
 
   async productRegistrationPrintData(
     productId: string,
-    access: { canManage: boolean; canView: boolean },
+    principal: AuthenticatedPrincipal,
   ) {
+    const access = this.resolveStaffProductPrintAccess(principal);
     const data = await this.scoring.findProductRegistrationPrintData(
       productId,
       access,
@@ -62,13 +72,24 @@ export class PrintDataService {
 
   async productResultsPrintData(
     productId: string,
-    access: { canManage: boolean; canView: boolean },
+    principal: AuthenticatedPrincipal,
   ) {
+    const access = this.resolveStaffProductPrintAccess(principal);
     const data = await this.scoring.findProductResultsPrintData(
       productId,
       access,
     );
     if (!data) throw new NotFoundException('Product not found');
     return data;
+  }
+
+  private resolveStaffProductPrintAccess(principal: AuthenticatedPrincipal) {
+    const access = accessOf(principal);
+    const canManage = access.can(STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
+    const canView = access.can(STAFF_PERMISSION.ADMIN_VIEW);
+    if (!canManage && !canView) {
+      throw new ForbiddenException('Insufficient role');
+    }
+    return { canManage, canView };
   }
 }

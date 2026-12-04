@@ -406,5 +406,18 @@ describe('edit registration unit dialog hydration & combobox preservation (#34)'
       resolveWardLocalityCode('Tân Cương', loadedWards, ''),
       'XP19001',
     );
+
+    const fullNamedWards = [
+      { code: '00004', name: 'Ba Đình', name_with_type: 'Phường Ba Đình' },
+      { code: '19001', name: 'Tân Cương', name_with_type: 'Xã Tân Cương' },
+    ];
+    assert.equal(
+      resolveWardLocalityCode('Phường Ba Đình', fullNamedWards, ''),
+      'XP00004',
+    );
+    assert.equal(
+      resolveWardLocalityCode('Ba Đình', fullNamedWards, ''),
+      'XP00004',
+    );
   });
 });

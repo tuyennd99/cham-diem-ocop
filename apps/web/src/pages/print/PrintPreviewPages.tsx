@@ -40,7 +40,7 @@ export function BlankCriteriaPrintPreviewPage({ criteriaSetId }: { criteriaSetId
     <section className='print-preview-page'>
       <PrintPageToolbar
         backTo='/admin/scoring-forms'
-        backLabel='Phiếu chấm OCOP'
+        backLabel='Danh sách phiếu đã đánh giá'
         title='Xem trước Mẫu phiếu trắng A4'
       />
       {isPending && <PageSpin />}
@@ -109,8 +109,8 @@ export function ProductRegistrationPrintPreviewPage({
 }) {
   const session = useSession();
   const isStaffViewer =
-    hasStaffPermission(session?.user, STAFF_PERMISSION.VIEW) ||
-    hasStaffPermission(session?.user, STAFF_PERMISSION.MANAGE);
+    hasStaffPermission(session?.user, STAFF_PERMISSION.ADMIN_VIEW) ||
+    hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
   const mode = isStaffViewer ? PRODUCT_WORKSPACE_MODE.ADMIN : PRODUCT_WORKSPACE_MODE.OWNER;
   const backTo = isStaffViewer
     ? `/admin/${search.returnMode ?? PRODUCT_WORKSPACE_MODE.REGISTRATIONS}/${encodeURIComponent(productId)}`
@@ -143,8 +143,8 @@ export function ProductResultsPrintPreviewPage({
 }) {
   const session = useSession();
   const isStaffViewer =
-    hasStaffPermission(session?.user, STAFF_PERMISSION.VIEW) ||
-    hasStaffPermission(session?.user, STAFF_PERMISSION.MANAGE);
+    hasStaffPermission(session?.user, STAFF_PERMISSION.ADMIN_VIEW) ||
+    hasStaffPermission(session?.user, STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF);
   const mode = isStaffViewer ? PRODUCT_WORKSPACE_MODE.ADMIN : PRODUCT_WORKSPACE_MODE.OWNER;
   const backTo = isStaffViewer
     ? `/admin/${search.returnMode ?? PRODUCT_WORKSPACE_MODE.PRODUCTS}/${encodeURIComponent(productId)}`

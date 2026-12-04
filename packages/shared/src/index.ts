@@ -1,15 +1,120 @@
-export const USER_ROLE = {
-  REGISTRANT: "REGISTRANT",
-  JUDGE: "JUDGE",
-  ADMIN: "ADMIN",
-  VIEWER: "VIEWER",
-} as const;
-export type Role = (typeof USER_ROLE)[keyof typeof USER_ROLE];
+export type EnumValue<T extends Record<string, string>> = T[keyof T];
+
+interface EnumCacheEntry {
+  readonly values: readonly string[];
+  readonly set: ReadonlySet<string>;
+}
+
+const enumCache = new WeakMap<Record<string, string>, EnumCacheEntry>();
+
+function getEnumCacheEntry<const T extends Record<string, string>>(
+  map: T,
+): EnumCacheEntry {
+  let entry = enumCache.get(map);
+  if (!entry) {
+    const values = Object.freeze(Object.values(map));
+    entry = {
+      values,
+      set: new Set(values),
+    };
+    enumCache.set(map, entry);
+  }
+  return entry;
+}
+
+export function enumValues<const T extends Record<string, string>>(
+  map: T,
+): readonly EnumValue<T>[] {
+  return getEnumCacheEntry(map).values as readonly EnumValue<T>[];
+}
+
+export function isEnumValue<const T extends Record<string, string>>(
+  map: T,
+  value: unknown,
+): value is EnumValue<T> {
+  return typeof value === "string" && getEnumCacheEntry(map).set.has(value);
+}
+
+export function parseEnum<const T extends Record<string, string>>(
+  map: T,
+  value: unknown,
+): EnumValue<T> | undefined;
+export function parseEnum<const T extends Record<string, string>>(
+  map: T,
+  value: unknown,
+  fallback: EnumValue<T>,
+): EnumValue<T>;
+export function parseEnum<const T extends Record<string, string>>(
+  map: T,
+  value: unknown,
+  fallback?: EnumValue<T>,
+): EnumValue<T> | undefined {
+  return isEnumValue(map, value) ? value : fallback;
+}
+
+export type WireInput<T> = [T] extends [never]
+  ? never
+  : T extends string
+    ? string extends T
+      ? string | Date
+      : T
+    : T extends number | boolean | bigint | symbol | null | undefined
+      ? T
+      : T extends ReadonlyArray<infer U>
+        ? ReadonlyArray<WireInput<U>>
+        : T extends object
+          ? { [K in keyof T]: WireInput<T[K]> }
+          : T;
+
+function serializeWireValue(value: unknown, active: Set<object>): unknown {
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (
+    value instanceof Date ||
+    Object.prototype.toString.call(value) === "[object Date]"
+  ) {
+    const ms = (value as Date).getTime();
+    if (!Number.isFinite(ms)) {
+      throw new RangeError("Invalid Date cannot be serialized to wire contract");
+    }
+    return (value as Date).toISOString();
+  }
+  if (active.has(value)) {
+    throw new RangeError(
+      "Circular reference cannot be serialized to wire contract",
+    );
+  }
+  active.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) => serializeWireValue(item, active));
+    }
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      out[key] = serializeWireValue(entry, active);
+    }
+    return out;
+  } finally {
+    active.delete(value);
+  }
+}
+
+export function toWireContract<TContract>(
+  input: WireInput<TContract>,
+): TContract {
+  return serializeWireValue(input, new Set<object>()) as TContract;
+}
 
 export const STAFF_PERMISSION = {
-  MANAGE: "MANAGE",
-  VIEW: "VIEW",
-  SCORE: "SCORE",
+  ADMIN_VIEW: "ADMIN_VIEW",
+  PRODUCT_REVIEW: "PRODUCT_REVIEW",
+  JUDGE_ASSIGN: "JUDGE_ASSIGN",
+  RESULT_PUBLISH: "RESULT_PUBLISH",
+  PRODUCT_WRITE_ON_BEHALF: "PRODUCT_WRITE_ON_BEHALF",
+  CATALOG_MANAGE: "CATALOG_MANAGE",
+  USER_MANAGE: "USER_MANAGE",
+  PRODUCT_SCORE: "PRODUCT_SCORE",
 } as const;
 export type StaffPermission =
   (typeof STAFF_PERMISSION)[keyof typeof STAFF_PERMISSION];
@@ -19,6 +124,284 @@ export const USER_KIND = {
   REGISTRANT: "REGISTRANT",
 } as const;
 export type UserKind = (typeof USER_KIND)[keyof typeof USER_KIND];
+
+export type WorkspaceHomePath =
+  | "/admin/products"
+  | "/admin/registrations"
+  | "/judge"
+  | "/my/products"
+  | "/my/products/new"
+  | "/";
+
+export interface StaffRoleSummary {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly isSystem: boolean;
+  readonly isActive: boolean;
+  readonly permissions: readonly StaffPermission[];
+}
+
+export const STAFF_ROLE_SORT_BY = {
+  ORDER: "order",
+  CODE: "code",
+  NAME: "name",
+  IS_ACTIVE: "isActive",
+  USER_COUNT: "userCount",
+  CREATED_AT: "createdAt",
+} as const;
+export type StaffRoleSortBy =
+  (typeof STAFF_ROLE_SORT_BY)[keyof typeof STAFF_ROLE_SORT_BY];
+
+export interface StaffRoleRecord extends StaffRoleSummary {
+  readonly description: string | null;
+  readonly order: number;
+  readonly userCount: number;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface StaffRoleQuery {
+  page?: number;
+  limit?: number;
+  q?: string;
+  isActive?: boolean;
+  sortBy?: StaffRoleSortBy;
+  sortDirection?: SortDirection;
+}
+
+export interface CreateStaffRoleInput {
+  code: string;
+  name: string;
+  description?: string | null;
+  permissions: StaffPermission[];
+  isActive?: boolean;
+  order?: number;
+  reason: string;
+}
+
+export interface UpdateStaffRoleInput {
+  code?: string;
+  name?: string;
+  description?: string | null;
+  permissions?: StaffPermission[];
+  isActive?: boolean;
+  order?: number;
+  reason: string;
+}
+
+export interface AccessSubject {
+  readonly kind?: UserKind;
+  readonly roles?: readonly StaffRoleSummary[] | null;
+  readonly staffPermissions?: readonly StaffPermission[] | null;
+}
+
+export interface AccessProfile {
+  readonly authenticated: boolean;
+  readonly kind: UserKind | null;
+  readonly isRegistrant: boolean;
+  readonly isStaff: boolean;
+  readonly roles: readonly StaffRoleSummary[];
+  readonly permissions: readonly StaffPermission[];
+  readonly can: (permission: StaffPermission) => boolean;
+  readonly canAny: (permissions: readonly StaffPermission[]) => boolean;
+  readonly canAll: (permissions: readonly StaffPermission[]) => boolean;
+  readonly homePath: WorkspaceHomePath;
+  readonly scopeKey: string;
+}
+
+const ADMIN_WORKSPACE_PERMISSIONS: readonly StaffPermission[] = [
+  STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+  STAFF_PERMISSION.CATALOG_MANAGE,
+  STAFF_PERMISSION.USER_MANAGE,
+];
+
+const CHAIR_WORKSPACE_PERMISSIONS: readonly StaffPermission[] = [
+  STAFF_PERMISSION.ADMIN_VIEW,
+  STAFF_PERMISSION.PRODUCT_REVIEW,
+  STAFF_PERMISSION.JUDGE_ASSIGN,
+  STAFF_PERMISSION.RESULT_PUBLISH,
+];
+
+function normalizeStaffPermissions(
+  permissions: readonly unknown[] | null | undefined,
+): StaffPermission[] {
+  if (!Array.isArray(permissions) || permissions.length === 0) return [];
+  const present = new Set<StaffPermission>();
+  for (const permission of permissions) {
+    if (isEnumValue(STAFF_PERMISSION, permission)) {
+      present.add(permission);
+    }
+  }
+  return enumValues(STAFF_PERMISSION).filter((permission) =>
+    present.has(permission),
+  );
+}
+
+export function accessOf(
+  subject: AccessSubject | null | undefined,
+  options?: { readonly registrantHome?: "/my/products" | "/my/products/new" },
+): AccessProfile {
+  const hasIdentity =
+    subject !== null &&
+    subject !== undefined &&
+    (subject.kind !== undefined ||
+      subject.roles !== undefined && subject.roles !== null ||
+      subject.staffPermissions !== undefined &&
+        subject.staffPermissions !== null);
+
+  if (!hasIdentity) {
+    return {
+      authenticated: false,
+      kind: null,
+      isRegistrant: false,
+      isStaff: false,
+      roles: Object.freeze([]),
+      permissions: Object.freeze([]),
+      can: () => false,
+      canAny: () => false,
+      canAll: () => false,
+      homePath: "/",
+      scopeKey: "anon",
+    };
+  }
+
+  const kind: UserKind = subject.kind ?? USER_KIND.STAFF;
+  if (kind === USER_KIND.REGISTRANT) {
+    return {
+      authenticated: true,
+      kind: USER_KIND.REGISTRANT,
+      isRegistrant: true,
+      isStaff: false,
+      roles: Object.freeze([]),
+      permissions: Object.freeze([]),
+      can: () => false,
+      canAny: () => false,
+      canAll: () => false,
+      homePath: options?.registrantHome ?? "/my/products",
+      scopeKey: USER_KIND.REGISTRANT,
+    };
+  }
+
+  const activeRoles = Array.isArray(subject.roles)
+    ? subject.roles
+        .filter((role) => role.isActive)
+        .map((role) => ({
+          ...role,
+          permissions: Object.freeze(
+            normalizeStaffPermissions(role.permissions),
+          ),
+        }))
+    : [];
+
+  const permissions = Object.freeze(
+    Array.isArray(subject.roles)
+      ? normalizeStaffPermissions(activeRoles.flatMap((role) => role.permissions))
+      : normalizeStaffPermissions(subject.staffPermissions),
+  );
+  const permissionSet = new Set<StaffPermission>(permissions);
+
+  const can = (permission: StaffPermission): boolean =>
+    permissionSet.has(permission);
+  const canAny = (required: readonly StaffPermission[]): boolean =>
+    required.some((permission) => permissionSet.has(permission));
+  const canAll = (required: readonly StaffPermission[]): boolean =>
+    required.every((permission) => permissionSet.has(permission));
+
+  let homePath: WorkspaceHomePath = "/";
+  if (canAny(ADMIN_WORKSPACE_PERMISSIONS)) {
+    homePath = "/admin/products";
+  } else if (can(STAFF_PERMISSION.PRODUCT_SCORE)) {
+    homePath = "/judge";
+  } else if (canAny(CHAIR_WORKSPACE_PERMISSIONS)) {
+    homePath = "/admin/registrations";
+  }
+
+  const roleKey = activeRoles
+    .map((role) => role.id)
+    .sort()
+    .join(",");
+  const scopeKey = `${USER_KIND.STAFF}|roles:${roleKey}|perms:${permissions.join(",")}`;
+
+  return {
+    authenticated: true,
+    kind: USER_KIND.STAFF,
+    isRegistrant: false,
+    isStaff: true,
+    roles: Object.freeze(activeRoles),
+    permissions,
+    can,
+    canAny,
+    canAll,
+    homePath,
+    scopeKey,
+  };
+}
+
+export function satisfiesAccess(
+  subject: AccessSubject | null | undefined,
+  requirement: {
+    readonly kind?: UserKind;
+    readonly allPermissions?: readonly StaffPermission[];
+    readonly anyPermission?: readonly StaffPermission[];
+  },
+): boolean {
+  const profile = accessOf(subject);
+  if (!profile.authenticated) return false;
+  if (requirement.kind !== undefined && profile.kind !== requirement.kind) {
+    return false;
+  }
+  if (
+    requirement.allPermissions &&
+    requirement.allPermissions.length > 0 &&
+    !profile.canAll(requirement.allPermissions)
+  ) {
+    return false;
+  }
+  if (
+    requirement.anyPermission &&
+    requirement.anyPermission.length > 0 &&
+    !profile.canAny(requirement.anyPermission)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function planStaffRolePermissions(input: {
+  readonly roleCode?: string;
+  readonly isSystem?: boolean;
+  readonly permissions: readonly StaffPermission[];
+}):
+  | { readonly ok: true; readonly permissions: StaffPermission[] }
+  | {
+      readonly ok: false;
+      readonly code: "EMPTY_PERMISSIONS" | "ADMIN_REQUIRED_PERMISSIONS";
+      readonly message: string;
+    } {
+  const permissions = normalizeStaffPermissions(input.permissions);
+  if (permissions.length === 0) {
+    return {
+      ok: false,
+      code: "EMPTY_PERMISSIONS",
+      message: "Vai trò nội bộ phải có ít nhất một quyền.",
+    };
+  }
+  if (input.roleCode?.trim().toUpperCase() === "ADMIN") {
+    if (
+      !permissions.includes(STAFF_PERMISSION.USER_MANAGE) ||
+      !permissions.includes(STAFF_PERMISSION.ADMIN_VIEW)
+    ) {
+      return {
+        ok: false,
+        code: "ADMIN_REQUIRED_PERMISSIONS",
+        message:
+          "Vai trò Quản trị (ADMIN) luôn phải giữ tối thiểu quyền USER_MANAGE và ADMIN_VIEW.",
+      };
+    }
+  }
+  return { ok: true, permissions };
+}
 
 export interface ManagingAgencySummary {
   id: string;
@@ -91,8 +474,8 @@ export interface AdminUserRecord {
   email: string;
   fullName: string;
   phone: string | null;
-  role: Role;
-  roles?: Role[];
+  kind: UserKind;
+  roles: StaffRoleSummary[];
   staffPermissions: StaffPermission[];
   organizationUnitId: string | null;
   organizationUnit: OrganizationUnitSummary | null;
@@ -117,11 +500,11 @@ export interface AdminUserQuery {
   limit?: number;
   q?: string;
   permission?: StaffPermission;
-  role?: Role;
+  roleId?: string;
   organizationUnitId?: string;
   isActive?: boolean;
   verified?: boolean;
-  kind?: "STAFF" | "REGISTRANT";
+  kind?: UserKind;
   sortBy?: AdminUserSortBy;
   sortDirection?: SortDirection;
 }
@@ -131,9 +514,15 @@ export interface CreateAdminUserInput {
   fullName: string;
   phone?: string | null;
   password: string;
-  organizationUnitId?: string | null;
-  staffPermissions?: StaffPermission[];
-  roles?: Role[];
+  organizationUnitId: string;
+  roleIds: string[];
+  reason: string;
+}
+
+export interface UpdateAdminUserStaffAccessInput {
+  roleIds: string[];
+  organizationUnitId: string | null;
+  isActive?: boolean;
   reason: string;
 }
 
@@ -239,6 +628,8 @@ export interface CatalogCriterion extends Omit<Criterion, "subCriteria"> {
 export interface AdminCategoryRecord {
   id: string;
   name: string;
+  groupName: string | null;
+  subGroupName: string | null;
   description: string | null;
   order: number;
   isActive: boolean;
@@ -280,6 +671,8 @@ export interface AdminCategoryQuery {
 
 export interface CreateAdminCategoryInput {
   name: string;
+  groupName?: string | null;
+  subGroupName?: string | null;
   description?: string | null;
   order?: number;
   managingAgencyIds?: string[];
@@ -288,6 +681,8 @@ export interface CreateAdminCategoryInput {
 
 export interface UpdateAdminCategoryInput {
   name?: string;
+  groupName?: string | null;
+  subGroupName?: string | null;
   description?: string | null;
   order?: number;
   isActive?: boolean;
@@ -523,7 +918,19 @@ export type RegistrationSnapshot =
 export interface ProductCategory {
   id: string;
   name: string;
+  groupName?: string | null;
+  subGroupName?: string | null;
   managingAgencies?: ManagingAgencySummary[];
+}
+
+export interface ApprovalJudgeCandidate {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  organizationUnitId: string | null;
+  organizationUnit: OrganizationUnitSummary | null;
+  isRecommended: boolean;
 }
 
 export interface ProductAttachment {

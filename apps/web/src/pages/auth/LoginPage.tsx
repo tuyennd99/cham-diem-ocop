@@ -4,6 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import AlertError from '@/components/alert-error';
 import { useAppForm } from '@/components/form';
 import { FormField } from '@/components/form-field';
+import { resolveFieldDescribedBy } from '@/components/form/form-errors';
 import { GoogleSignIn } from '@/components/google-sign-in';
 import PasswordInput from '@/components/password-input';
 import { SimpleCombobox } from '@/components/simple-combobox';
@@ -11,31 +12,36 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { authApi } from '../../api';
 import { AUTH_FRAME_MODE, GOOGLE_AUTH_INTENT } from '../../constants/auth';
+import { USER_KIND } from '../../constants/consts';
 import { messageOf } from '../../lib/api-error';
 import { homeFor, setSession } from '../../lib/auth';
+import {
+  validateLoginEmail,
+  validateLoginForm,
+  validateLoginPassword,
+  type LoginFieldErrors,
+} from '../../lib/auth-flows';
+import { normalizeEmail } from '../../lib/utils';
 import type { SeedAccount } from '../../types/auth';
 import { AuthFrame } from './AuthFrame';
-
-const ROLE_SHORT_LABEL: Record<string, string> = {
-  ADMIN: 'Quản trị',
-  VIEWER: 'Chủ trì',
-  JUDGE: 'Giám khảo',
-  REGISTRANT: 'Người dùng',
-};
 
 function formatSeedAccountLabel(account: SeedAccount): string {
   if (account.fullName.includes('(')) {
     return `${account.fullName} — ${account.email}`;
   }
-  const roleNames = (account.roles?.length ? account.roles : [account.role])
-    .map((role) => ROLE_SHORT_LABEL[role] ?? role)
-    .join(' + ');
+  const roleNames =
+    account.kind === USER_KIND.REGISTRANT
+      ? 'Người dùng'
+      : account.roles.length > 0
+        ? account.roles.map((r) => r.name).join(' + ')
+        : 'Nội bộ';
   return `${account.fullName} (${roleNames}) — ${account.email}`;
 }
 
 export function LoginPage() {
   const navigate = useNavigate();
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [isSamplePasswordFilled, setIsSamplePasswordFilled] = useState(false);
   const seedAccountsQuery = useQuery({
     queryKey: ['auth', 'seed-accounts'],
@@ -59,19 +65,39 @@ export function LoginPage() {
     defaultValues: { email: '', password: '' },
     onSubmit: async ({ value }) => {
       setError('');
+      const nextErrors = validateLoginForm(value);
+      setFieldErrors(nextErrors);
+      const firstInvalidKey = (['email', 'password'] as const).find((key) => nextErrors[key]);
+      if (firstInvalidKey) {
+        document.getElementById(`login-${firstInvalidKey}`)?.focus();
+        return;
+      }
+
       try {
-        const { data } = await authApi.login(value);
+        const { data } = await authApi.login({
+          email: normalizeEmail(value.email),
+          password: value.password,
+        });
         setSession({ accessToken: data.accessToken, user: data.user });
-        await navigate({ to: homeFor(data.user.role, data.user.staffPermissions) });
+        await navigate({ to: homeFor(data.user) });
       } catch (cause) {
         setError(messageOf(cause));
       }
     },
   });
 
+  const setFieldError = (key: keyof LoginFieldErrors, message: string | undefined) => {
+    setFieldErrors((prev) => {
+      if (prev[key] === message) return prev;
+      const next = { ...prev };
+      if (message) next[key] = message;
+      else delete next[key];
+      return next;
+    });
+  };
+
   const loginAside = (
     <aside className='auth-aside' aria-label='Phân quyền hệ thống'>
-      <p className='eyebrow'>KHU VỰC HỆ THỐNG</p>
       <h2 className='auth-register-heading'>Làm việc theo vai trò được phân quyền</h2>
       <p className='auth-aside-lead'>
         Hệ thống tự động chuyển hướng tới không gian làm việc tương ứng ngay sau khi đăng nhập thành
@@ -133,6 +159,7 @@ export function LoginPage() {
         {({ busy, email }) => (
           <form
             className='account-form'
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
               if (busy) return;
@@ -149,6 +176,8 @@ export function LoginPage() {
                   onChange={(nextEmail) => {
                     form.setFieldValue('email', nextEmail);
                     form.setFieldValue('password', 'OcopTest@2026!');
+                    setError('');
+                    setFieldErrors({});
                     setIsSamplePasswordFilled(true);
                   }}
                   placeholder='Chọn nhanh tài khoản seed...'
@@ -157,18 +186,39 @@ export function LoginPage() {
             )}
             <form.Field name='email'>
               {(field) => (
-                <FormField label='Email' htmlFor={`login-${field.name}`}>
+                <FormField
+                  label='Email'
+                  required
+                  htmlFor={`login-${field.name}`}
+                  error={fieldErrors.email}
+                >
                   <Input
                     id={`login-${field.name}`}
                     name={field.name}
                     type='email'
                     autoComplete='email'
                     placeholder='Ví dụ: lienhe@htxcheshan.vn'
+                    maxLength={320}
                     disabled={busy}
                     value={field.state.value}
-                    onBlur={field.handleBlur}
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    aria-describedby={resolveFieldDescribedBy(
+                      `login-${field.name}`,
+                      false,
+                      Boolean(fieldErrors.email),
+                    )}
+                    onBlur={() => {
+                      field.handleBlur();
+                      if (field.state.value.length > 0 || fieldErrors.email) {
+                        setFieldError('email', validateLoginEmail(field.state.value));
+                      }
+                    }}
                     onChange={(event) => {
-                      field.handleChange(event.target.value);
+                      const next = event.target.value;
+                      field.handleChange(next);
+                      if (fieldErrors.email) {
+                        setFieldError('email', validateLoginEmail(next));
+                      }
                       if (isSamplePasswordFilled) {
                         form.setFieldValue('password', '');
                         setIsSamplePasswordFilled(false);
@@ -181,17 +231,38 @@ export function LoginPage() {
             </form.Field>
             <form.Field name='password'>
               {(field) => (
-                <FormField label='Mật khẩu' htmlFor={`login-${field.name}`}>
+                <FormField
+                  label='Mật khẩu'
+                  required
+                  htmlFor={`login-${field.name}`}
+                  error={fieldErrors.password}
+                >
                   <PasswordInput
                     id={`login-${field.name}`}
                     name={field.name}
                     autoComplete='current-password'
                     placeholder='Nhập mật khẩu của bạn'
+                    maxLength={72}
                     disabled={busy}
                     value={field.state.value}
-                    onBlur={field.handleBlur}
+                    aria-invalid={Boolean(fieldErrors.password)}
+                    aria-describedby={resolveFieldDescribedBy(
+                      `login-${field.name}`,
+                      false,
+                      Boolean(fieldErrors.password),
+                    )}
+                    onBlur={() => {
+                      field.handleBlur();
+                      if (field.state.value.length > 0 || fieldErrors.password) {
+                        setFieldError('password', validateLoginPassword(field.state.value));
+                      }
+                    }}
                     onChange={(event) => {
-                      field.handleChange(event.target.value);
+                      const next = event.target.value;
+                      field.handleChange(next);
+                      if (fieldErrors.password) {
+                        setFieldError('password', validateLoginPassword(next));
+                      }
                       if (isSamplePasswordFilled) {
                         setIsSamplePasswordFilled(false);
                       }

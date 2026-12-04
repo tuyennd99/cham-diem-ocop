@@ -14,6 +14,7 @@ export interface AppEnv {
   readonly allowedOrigins: readonly string[];
   readonly googleClientId: string | undefined;
   readonly redisUrl: string | undefined;
+  readonly registrationOtpRequired: boolean;
   readonly smtpHost: string;
   readonly smtpPort: number;
   readonly smtpUser: string;
@@ -41,6 +42,15 @@ export function getRedisUrl(
   return values.REDIS_URL?.trim() || undefined;
 }
 
+export function isRegistrationOtpRequired(
+  values: NodeJS.ProcessEnv = process.env,
+): boolean {
+  const raw = values.AUTH_REGISTRATION_OTP_REQUIRED?.trim().toLowerCase();
+  if (!raw || raw === 'true') return true;
+  if (raw === 'false') return false;
+  throw new Error('AUTH_REGISTRATION_OTP_REQUIRED must be "true" or "false"');
+}
+
 function buildEnvSignature(values: NodeJS.ProcessEnv): string {
   return [
     values.PORT ?? '',
@@ -49,6 +59,7 @@ function buildEnvSignature(values: NodeJS.ProcessEnv): string {
     values.JWT_SECRET ?? '',
     values.GOOGLE_CLIENT_ID ?? '',
     values.REDIS_URL ?? '',
+    values.AUTH_REGISTRATION_OTP_REQUIRED ?? '',
     values.SMTP_HOST ?? '',
     values.SMTP_PORT ?? '',
     values.SMTP_USER ?? '',
@@ -90,6 +101,7 @@ function parseEnv(values: NodeJS.ProcessEnv): AppEnv {
     allowedOrigins,
     googleClientId: getGoogleClientId(values),
     redisUrl: getRedisUrl(values),
+    registrationOtpRequired: isRegistrationOtpRequired(values),
     smtpHost,
     smtpPort,
     smtpUser,

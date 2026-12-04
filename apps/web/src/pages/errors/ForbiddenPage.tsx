@@ -6,7 +6,7 @@ import { homeFor, useSession } from '../../lib/auth';
 
 export function ForbiddenPage() {
   const session = useSession();
-  const home = session ? homeFor(session.user.role, session.user.staffPermissions) : '/';
+  const home = session ? homeFor(session.user) : '/';
   return (
     <main
       id='content'
@@ -24,7 +24,7 @@ export function ForbiddenPage() {
         </header>
         <div className='flex flex-col items-start gap-6 px-6 py-8 sm:px-10 sm:py-10'>
           <div className='flex flex-col gap-4'>
-            <h1 id='forbidden-title' className='mb-0! text-3xl! leading-tight! sm:text-4xl!'>
+            <h1 id='forbidden-title' className='mb-0 text-3xl leading-tight sm:text-4xl'>
               Bạn không có quyền truy cập trang này
             </h1>
             <p className='text-muted-foreground text-base leading-relaxed'>

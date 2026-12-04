@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageContainer, PageHeader } from '@/layouts/PageLayout';
-import { ATTACHMENT_TYPE, EVALUATION_STATUS, type Criterion, type ScoreOption } from '@ocop/shared';
-import { useQueryClient } from '@tanstack/react-query';
+import { ATTACHMENT_TYPE, EVALUATION_STATUS, type ScoreOption } from '@ocop/shared';
 import { Link, useBlocker } from '@tanstack/react-router';
 import { ArrowLeft, Check } from 'lucide-react';
 import { toast } from 'sonner';
@@ -15,21 +14,30 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
-import { judgeApi } from '../../api';
-import { queryKeys } from '../../constants/query-key';
+import { HTTP_STATUS } from '../../constants/http-status';
 import { ApiError, errorText, messageOf } from '../../lib/api-error';
 import { useSession } from '../../lib/auth';
 import { groupJudgeCriteria } from '../../lib/judge-criteria-groups';
+import {
+  areStringRecordsEqual,
+  buildEvaluationScoresPayload,
+  clearStoredJudgeDraft,
+  isEvaluationLocked,
+  judgeDraftStorageKey,
+  readStoredJudgeDraft,
+  reconcileRemoteEvaluation,
+  scoreSubCriteria,
+  summarizeEvaluationProgress,
+  writeStoredJudgeDraft,
+} from '../../lib/judge-evaluation';
 import { displayProductCode } from '../../lib/print-format';
 import { partitionFormEntries } from '../../lib/utils';
-import { useEvaluation } from '../../queries/judge';
+import { useEvaluation, useSaveEvaluation, useSubmitEvaluation } from '../../queries/judge';
 import type { EvaluationData } from '../../types/judge';
 import {
   openProductAttachmentByMode,
   PrivateAttachmentThumbnail,
 } from '../registrant/AttachmentLink';
-
-type SubCriterion = Criterion['subCriteria'][number];
 
 const JUDGE_WORKSPACE_STORAGE_KEY = 'ocop:judge-workspace-widths:v1';
 const JUDGE_WORKSPACE_COLUMNS = {
@@ -38,118 +46,9 @@ const JUDGE_WORKSPACE_COLUMNS = {
 };
 const JUDGE_WORKSPACE_CENTER_MIN_WIDTH = 420;
 
-function areStringRecordsEqual(a: Record<string, string>, b: Record<string, string>): boolean {
-  const keysA = Object.keys(a);
-  const keysB = Object.keys(b);
-  if (keysA.length !== keysB.length) return false;
-  return keysA.every((key) => a[key] === b[key]);
-}
-
-interface StoredJudgeDraft {
-  baseVersionToken?: string;
-  selected: Record<string, string>;
-  notes: Record<string, string>;
-}
-
-function judgeDraftStorageKey(userId: string, productId: string): string {
-  return `ocop:judge-draft:${userId}:${productId}`;
-}
-
-function readStoredJudgeDraft(storageKey: string): StoredJudgeDraft | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.sessionStorage.getItem(storageKey);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object') return null;
-    const record = parsed as Record<string, unknown>;
-    const selected =
-      record.selected && typeof record.selected === 'object'
-        ? (record.selected as Record<string, string>)
-        : {};
-    const notes =
-      record.notes && typeof record.notes === 'object'
-        ? (record.notes as Record<string, string>)
-        : {};
-    const baseVersionToken =
-      typeof record.baseVersionToken === 'string' ? record.baseVersionToken : undefined;
-    return { baseVersionToken, selected, notes };
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredJudgeDraft(storageKey: string, draft: StoredJudgeDraft): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(draft));
-  } catch {
-    // ignore storage quota failures
-  }
-}
-
-function clearStoredJudgeDraft(storageKey: string): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.sessionStorage.removeItem(storageKey);
-  } catch {
-    // ignore
-  }
-}
-
-function scoreSubCriteria(items: SubCriterion[], selected: Record<string, string>): number {
-  return items.reduce(
-    (sum, sub) => sum + (sub.options.find((option) => option.id === selected[sub.id])?.points ?? 0),
-    0,
-  );
-}
-
-function buildServerEvaluationState(remoteData: EvaluationData) {
-  const validSubCriterionIds = new Set<string>();
-  const validOptionsBySubCriterion = new Map<string, Set<string>>();
-  for (const criterion of remoteData.criteria) {
-    for (const sub of criterion.subCriteria) {
-      validSubCriterionIds.add(sub.id);
-      validOptionsBySubCriterion.set(sub.id, new Set(sub.options.map((opt) => opt.id)));
-    }
-  }
-  const initialSelected: Record<string, string> = {};
-  const initialNotes: Record<string, string> = {};
-  for (const score of remoteData.evaluation.scores) {
-    if (validOptionsBySubCriterion.get(score.subCriterionId)?.has(score.optionId)) {
-      initialSelected[score.subCriterionId] = score.optionId;
-    }
-    if (validSubCriterionIds.has(score.subCriterionId) && score.note) {
-      initialNotes[score.subCriterionId] = score.note;
-    }
-  }
-  return { validSubCriterionIds, validOptionsBySubCriterion, initialSelected, initialNotes };
-}
-
-function filterDraftToAssigned(
-  draft: StoredJudgeDraft,
-  validSubCriterionIds: Set<string>,
-  validOptionsBySubCriterion: Map<string, Set<string>>,
-): { selected: Record<string, string>; notes: Record<string, string> } {
-  const selected: Record<string, string> = {};
-  for (const [subId, optionId] of Object.entries(draft.selected)) {
-    if (validOptionsBySubCriterion.get(subId)?.has(optionId)) {
-      selected[subId] = optionId;
-    }
-  }
-  const notes: Record<string, string> = {};
-  for (const [subId, note] of Object.entries(draft.notes)) {
-    if (validSubCriterionIds.has(subId) && note) {
-      notes[subId] = note;
-    }
-  }
-  return { selected, notes };
-}
-
 export function JudgeEvaluationPage({ productId }: { productId: string }) {
   const session = useSession();
   const draftStorageKey = judgeDraftStorageKey(session?.user.id ?? 'anon', productId);
-  const queryClient = useQueryClient();
   const {
     data: remoteData = null,
     error: loadError,
@@ -157,6 +56,8 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
     isFetching,
     refetch,
   } = useEvaluation(productId);
+  const saveMutation = useSaveEvaluation(productId);
+  const submitMutation = useSubmitEvaluation(productId);
   const [data, setData] = useState<EvaluationData | null>(null);
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -200,84 +101,38 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
     if (!remoteData) return;
     setData(remoteData);
     const seedKey = `${session?.user.id ?? 'anon'}:${remoteData.product.id}`;
-    const { validSubCriterionIds, validOptionsBySubCriterion, initialSelected, initialNotes } =
-      buildServerEvaluationState(remoteData);
-    const remoteLocked =
-      remoteData.evaluation.status === EVALUATION_STATUS.SUBMITTED ||
-      remoteData.evaluation.status === EVALUATION_STATUS.EXCLUDED;
-
-    if (seededProductIdRef.current !== seedKey) {
+    const isInitialSeed = seededProductIdRef.current !== seedKey;
+    if (isInitialSeed) {
       seededProductIdRef.current = seedKey;
-      setSavedSelected(initialSelected);
-      setSavedNotes(initialNotes);
-
-      const storedDraft = !remoteLocked ? readStoredJudgeDraft(draftStorageKey) : null;
-      const filteredDraft = storedDraft
-        ? filterDraftToAssigned(storedDraft, validSubCriterionIds, validOptionsBySubCriterion)
+    }
+    const storedDraft =
+      isInitialSeed && !isEvaluationLocked(remoteData.evaluation.status)
+        ? readStoredJudgeDraft(draftStorageKey)
         : null;
-      const draftDiffers =
-        filteredDraft !== null &&
-        (!areStringRecordsEqual(filteredDraft.selected, initialSelected) ||
-          !areStringRecordsEqual(filteredDraft.notes, initialNotes));
-
-      if (draftDiffers && filteredDraft && storedDraft) {
-        setSelected(filteredDraft.selected);
-        setNotes(filteredDraft.notes);
-        setVersionToken(storedDraft.baseVersionToken ?? remoteData.evaluation.versionToken);
-        if (
-          storedDraft.baseVersionToken &&
-          remoteData.evaluation.versionToken &&
-          storedDraft.baseVersionToken !== remoteData.evaluation.versionToken
-        ) {
-          setHasConflict(true);
-          setError(
-            'Phiếu chấm trên máy chủ đã thay đổi từ một phiên khác. Bản nháp cục bộ của bạn vẫn được giữ lại.',
-          );
-          setNotice('Đang giữ bản nháp cục bộ (có xung đột phiên bản với máy chủ)');
-        } else {
-          setHasConflict(false);
-          setNotice('Đã khôi phục bản nháp chưa lưu từ phiên làm việc trước.');
-        }
-      } else {
-        setSelected(initialSelected);
-        setNotes(initialNotes);
-        setVersionToken(remoteData.evaluation.versionToken);
-        setHasConflict(false);
-        if (remoteLocked) {
-          clearStoredJudgeDraft(draftStorageKey);
-        }
-      }
-      setActiveCriterionId(remoteData.criteria[0]?.id ?? '');
-      return;
-    }
-
-    const snap = localStateRef.current;
-    const currentlyClean =
-      areStringRecordsEqual(snap.selected, snap.savedSelected) &&
-      areStringRecordsEqual(snap.notes, snap.savedNotes) &&
-      !snap.hasConflict;
-
-    if (remoteLocked || currentlyClean) {
-      setSavedSelected(initialSelected);
-      setSavedNotes(initialNotes);
-      setSelected(initialSelected);
-      setNotes(initialNotes);
+    const outcome = reconcileRemoteEvaluation({
+      remoteData,
+      isInitialSeed,
+      storedDraft,
+      localSnapshot: localStateRef.current,
+    });
+    if (outcome.savedSelected !== undefined) setSavedSelected(outcome.savedSelected);
+    if (outcome.savedNotes !== undefined) setSavedNotes(outcome.savedNotes);
+    if (outcome.selected !== undefined) setSelected(outcome.selected);
+    if (outcome.notes !== undefined) setNotes(outcome.notes);
+    if ('versionToken' in outcome && outcome.versionToken !== undefined)
+      setVersionToken(outcome.versionToken);
+    else if (outcome.savedSelected !== undefined)
       setVersionToken(remoteData.evaluation.versionToken);
-      setHasConflict(false);
-      if (remoteLocked) {
-        clearStoredJudgeDraft(draftStorageKey);
-      }
-    }
-    if (!remoteData.criteria.some((criterion) => criterion.id === snap.activeCriterionId)) {
-      setActiveCriterionId(remoteData.criteria[0]?.id ?? '');
-    }
+    if (outcome.hasConflict !== undefined) setHasConflict(outcome.hasConflict);
+    if (outcome.error !== undefined) setError(outcome.error);
+    if (outcome.notice !== undefined) setNotice(outcome.notice);
+    if (outcome.clearDraft) clearStoredJudgeDraft(draftStorageKey);
+    if (outcome.activeCriterionId !== undefined) setActiveCriterionId(outcome.activeCriterionId);
   }, [remoteData, draftStorageKey, session?.user.id]);
 
   const sectionGroups = useMemo(() => (data ? groupJudgeCriteria(data.criteria) : []), [data]);
 
-  const isLocked =
-    data?.evaluation.status === EVALUATION_STATUS.SUBMITTED ||
-    data?.evaluation.status === EVALUATION_STATUS.EXCLUDED;
+  const isLocked = isEvaluationLocked(data?.evaluation.status);
   const isDirty =
     Boolean(data) &&
     !isLocked &&
@@ -334,37 +189,13 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
     () => data?.criteria.flatMap((criterion) => criterion.subCriteria) ?? [],
     [data],
   );
-  const total = scoreSubCriteria(subcriteria, selected);
-  const maxPossibleScore = subcriteria.reduce(
-    (sum, sub) =>
-      sum +
-      Math.max(
-        0,
-        sub.options.reduce((maxPts, opt) => Math.max(maxPts, opt.points), 0),
-      ),
-    0,
+  const { total, maxPossibleScore, completed, completedCriteria } = useMemo(
+    () => summarizeEvaluationProgress(data?.criteria ?? [], selected),
+    [data?.criteria, selected],
   );
-  const completedCriteria =
-    data?.criteria.filter(
-      (criterion) =>
-        criterion.subCriteria.length > 0 &&
-        criterion.subCriteria.every((sub) => Boolean(selected[sub.id])),
-    ).length ?? 0;
   const activeIndex =
     data?.criteria.findIndex((criterion) => criterion.id === activeCriterionId) ?? -1;
   const activeCriterion = activeIndex >= 0 ? data?.criteria[activeIndex] : undefined;
-  const completed = subcriteria.filter((sub) => Boolean(selected[sub.id])).length;
-
-  const buildScores = () => {
-    const validSubIds = new Set(subcriteria.map((sub) => sub.id));
-    return Object.entries(selected)
-      .filter(([subCriterionId]) => validSubIds.has(subCriterionId))
-      .map(([subCriterionId, optionId]) => ({
-        subCriterionId,
-        optionId,
-        ...(notes[subCriterionId] ? { note: notes[subCriterionId] } : {}),
-      }));
-  };
 
   async function save() {
     if (!data || busy) return;
@@ -372,8 +203,8 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
     setError('');
     setNotice('');
     try {
-      const { data: saved } = await judgeApi.save(productId, {
-        scores: buildScores(),
+      const saved = await saveMutation.mutateAsync({
+        scores: buildEvaluationScoresPayload(data.criteria, selected, notes),
         versionToken,
       });
       setSavedSelected(selected);
@@ -382,15 +213,11 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
       setHasConflict(false);
       clearStoredJudgeDraft(draftStorageKey);
       setNotice('Đã lưu nháp lên máy chủ.');
-      toast.success('Đã lưu nháp lên máy chủ.');
-      void queryClient.invalidateQueries({ queryKey: queryKeys.judge.queueAll });
     } catch (cause) {
-      const msg = messageOf(cause);
-      if (cause instanceof ApiError && cause.status === 409) {
+      if (cause instanceof ApiError && cause.status === HTTP_STATUS.CONFLICT) {
         setHasConflict(true);
       }
-      setError(msg);
-      toast.error(msg);
+      setError(messageOf(cause));
     } finally {
       setActiveAction(null);
     }
@@ -403,16 +230,13 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
   }
 
   async function submit() {
-    if (busy) return;
+    if (!data || busy) return;
     setActiveAction('submit');
     setError('');
     try {
-      const { data: saved } = await judgeApi.save(productId, {
-        scores: buildScores(),
+      const { saved, result } = await submitMutation.mutateAsync({
+        scores: buildEvaluationScoresPayload(data.criteria, selected, notes),
         versionToken,
-      });
-      const { data: result } = await judgeApi.submit(productId, {
-        versionToken: saved.versionToken,
       });
       setSavedSelected(selected);
       setSavedNotes(notes);
@@ -434,16 +258,11 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
       );
       setSubmitConfirmOpen(false);
       setNotice('Đã nộp phiếu chấm chính thức.');
-      toast.success('Đã nộp phiếu chấm chính thức.');
-      void queryClient.invalidateQueries({ queryKey: queryKeys.judge.all });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.all });
     } catch (cause) {
-      const msg = messageOf(cause);
-      if (cause instanceof ApiError && cause.status === 409) {
+      if (cause instanceof ApiError && cause.status === HTTP_STATUS.CONFLICT) {
         setHasConflict(true);
       }
-      setError(msg);
-      toast.error(msg);
+      setError(messageOf(cause));
     } finally {
       setActiveAction(null);
     }
@@ -510,7 +329,7 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
         backLink={
           <Link className='text-link inline-flex items-center gap-1 text-sm' to='/judge'>
             <ArrowLeft className='size-4' aria-hidden='true' />
-            <span>Hàng chờ chấm</span>
+            <span>Danh sách hồ sơ được phân công</span>
           </Link>
         }
         title={data.product.name}

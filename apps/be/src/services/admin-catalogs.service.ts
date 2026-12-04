@@ -13,8 +13,7 @@ import type {
 import type { RequestMeta } from '../types/auth';
 import {
   buildPublicLocalitiesCacheKey,
-  CACHE_PREFIXES,
-  invalidatePublicCachePrefixes,
+  invalidatePublicCacheForMutation,
   readThroughPublicCache,
 } from '../utils/public-cache';
 import { RedisService } from './redis.service';
@@ -67,11 +66,7 @@ export class AdminCatalogsService {
     meta: RequestMeta,
   ) {
     const locality = await this.repository.createLocality(input, actorId, meta);
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.LOCALITIES,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
+    await invalidatePublicCacheForMutation(this.redis, { kind: 'localities' });
     return locality;
   }
 
@@ -88,11 +83,7 @@ export class AdminCatalogsService {
       meta,
     );
     if (!locality) throw new NotFoundException('Locality not found');
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.LOCALITIES,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
+    await invalidatePublicCacheForMutation(this.redis, { kind: 'localities' });
     return locality;
   }
 
@@ -122,11 +113,7 @@ export class AdminCatalogsService {
   ) {
     const category = await this.repository.createCategory(input, actorId, meta);
     if (!category) throw new NotFoundException('Product category not found');
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.CATEGORIES,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
+    await invalidatePublicCacheForMutation(this.redis, { kind: 'categories' });
     return category;
   }
 
@@ -143,11 +130,7 @@ export class AdminCatalogsService {
       meta,
     );
     if (!category) throw new NotFoundException('Product category not found');
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.CATEGORIES,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
+    await invalidatePublicCacheForMutation(this.redis, { kind: 'categories' });
     return category;
   }
 }

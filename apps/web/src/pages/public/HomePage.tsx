@@ -1,19 +1,11 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { CategoryCombobox } from '@/components/category-combobox';
 import { FormField } from '@/components/form-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Combobox,
-  ComboboxAnchor,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxTrigger,
-} from '@/components/ui/combobox';
 import { publicAttachmentUrl } from '../../constants/api';
-import { ALL, USER_ROLE } from '../../constants/consts';
+import { USER_KIND } from '../../constants/consts';
 import {
   PUBLIC_PRODUCT_STATUS_LABEL,
   PUBLIC_PRODUCT_STATUS_TONE,
@@ -26,9 +18,7 @@ import type { FeaturedProduct } from '../../types/public';
 
 export function HomePage() {
   const session = useSession();
-  const workPath = session
-    ? homeFor(session.user.role, session.user.staffPermissions)
-    : homeFor(USER_ROLE.REGISTRANT);
+  const workPath = session ? homeFor(session.user) : homeFor({ kind: USER_KIND.REGISTRANT });
   const [categoryId, setCategoryId] = useState('');
   const categoryRequest = useCategories();
   const productRequest = usePublicProducts<FeaturedProduct>({
@@ -143,26 +133,14 @@ export function HomePage() {
                 Hồ sơ hiển thị thông tin công bố, trạng thái xử lý và kết quả xếp hạng.
               </p>
             </div>
-            <FormField label='Danh mục sản phẩm' htmlFor='home-1' className='field featured-filter'>
-              <Combobox
-                value={categoryId || ALL}
-                onValueChange={(value) => setCategoryId(value === ALL ? '' : value)}
+            <FormField label='Loại sản phẩm' htmlFor='home-1' className='field featured-filter'>
+              <CategoryCombobox
+                id='home-1'
+                value={categoryId}
+                categories={categories}
+                onValueChange={setCategoryId}
                 disabled={Boolean(error) && categories.length === 0}
-              >
-                <ComboboxAnchor>
-                  <ComboboxInput id='home-1' placeholder='Tất cả danh mục' />
-                  <ComboboxTrigger />
-                </ComboboxAnchor>
-                <ComboboxContent>
-                  <ComboboxEmpty>Không tìm thấy danh mục.</ComboboxEmpty>
-                  <ComboboxItem value={ALL}>Tất cả danh mục</ComboboxItem>
-                  {categories.map((category) => (
-                    <ComboboxItem key={category.id} value={category.id}>
-                      {category.name}
-                    </ComboboxItem>
-                  ))}
-                </ComboboxContent>
-              </Combobox>
+              />
             </FormField>
           </div>
 

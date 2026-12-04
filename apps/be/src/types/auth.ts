@@ -1,5 +1,9 @@
-import type { Role, StaffPermission } from '@prisma/client';
-import type { OrganizationUnitSummary } from '@ocop/shared';
+import type {
+  OrganizationUnitSummary,
+  StaffPermission,
+  StaffRoleSummary,
+  UserKind,
+} from '@ocop/shared';
 
 export interface RequestMeta {
   ipAddress?: string;
@@ -10,8 +14,7 @@ export interface RequestMeta {
 export interface AccessTokenPayload {
   sub: string;
   email: string;
-  role: Role;
-  roles?: Role[];
+  kind: UserKind;
   tokenVersion: number;
   iat?: number;
   exp?: number;
@@ -23,7 +26,8 @@ export interface AuthenticatedPrincipal extends AccessTokenPayload {
   phone?: string | null;
   verified?: boolean;
   isActive?: boolean;
-  roles: Role[];
+  kind: UserKind;
+  roles: StaffRoleSummary[];
   staffPermissions: StaffPermission[];
   organizationUnitId: string | null;
   organizationUnit: OrganizationUnitSummary | null;
@@ -34,8 +38,8 @@ export interface PublicUser {
   email: string;
   fullName: string;
   phone: string | null;
-  role: Role;
-  roles?: Role[];
+  kind: UserKind;
+  roles: StaffRoleSummary[];
   verified: boolean;
   staffPermissions: StaffPermission[];
   organizationUnitId: string | null;

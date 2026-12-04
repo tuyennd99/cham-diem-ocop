@@ -7,7 +7,7 @@ import { AdminProductGroupsPage } from '../pages/admin/AdminProductGroupsPage';
 
 export const Route = createFileRoute('/_app/admin/product-groups')({
   beforeLoad: (args) => {
-    requirePermission(STAFF_PERMISSION.VIEW)(args);
+    requirePermission(STAFF_PERMISSION.ADMIN_VIEW)(args);
     if (args.search.tab === ADMIN_CATALOG_TAB.LOCALITIES) {
       throw redirect({
         to: '/admin/localities',

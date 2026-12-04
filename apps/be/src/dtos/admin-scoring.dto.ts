@@ -13,19 +13,18 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import type {
-  AdminCriteriaSetQuery,
-  AdminCriteriaSetSortBy,
-  AdminEvaluationQuery,
-  AdminEvaluationSortBy,
-  EvaluationRecordStatus,
-  SortDirection,
-} from '@ocop/shared';
 import {
-  adminCriteriaSetSortByValues,
-  adminEvaluationSortByValues,
-  sortDirectionValues,
-} from '../constants/products';
+  ADMIN_CRITERIA_SET_SORT_BY,
+  ADMIN_EVALUATION_SORT_BY,
+  enumValues,
+  SORT_DIRECTION,
+  type AdminCriteriaSetQuery,
+  type AdminCriteriaSetSortBy,
+  type AdminEvaluationQuery,
+  type AdminEvaluationSortBy,
+  type EvaluationRecordStatus,
+  type SortDirection,
+} from '@ocop/shared';
 
 import {
   parseQueryBoolean as strictBoolean,
@@ -74,14 +73,14 @@ export class AdminCriteriaSetsQueryDto implements AdminCriteriaSetQuery {
   @IsBoolean()
   isActive?: boolean;
 
-  @ApiPropertyOptional({ enum: adminCriteriaSetSortByValues })
+  @ApiPropertyOptional({ enum: [...enumValues(ADMIN_CRITERIA_SET_SORT_BY)] })
   @IsOptional()
-  @IsIn(adminCriteriaSetSortByValues)
+  @IsIn(enumValues(ADMIN_CRITERIA_SET_SORT_BY))
   sortBy?: AdminCriteriaSetSortBy;
 
-  @ApiPropertyOptional({ enum: sortDirectionValues })
+  @ApiPropertyOptional({ enum: [...enumValues(SORT_DIRECTION)] })
   @IsOptional()
-  @IsIn(sortDirectionValues)
+  @IsIn(enumValues(SORT_DIRECTION))
   sortDirection?: SortDirection;
 }
 
@@ -142,13 +141,13 @@ export class AdminEvaluationsQueryDto implements AdminEvaluationQuery {
   @IsEnum(EvaluationStatus)
   status?: EvaluationRecordStatus;
 
-  @ApiPropertyOptional({ enum: adminEvaluationSortByValues })
+  @ApiPropertyOptional({ enum: [...enumValues(ADMIN_EVALUATION_SORT_BY)] })
   @IsOptional()
-  @IsIn(adminEvaluationSortByValues)
+  @IsIn(enumValues(ADMIN_EVALUATION_SORT_BY))
   sortBy?: AdminEvaluationSortBy;
 
-  @ApiPropertyOptional({ enum: sortDirectionValues })
+  @ApiPropertyOptional({ enum: [...enumValues(SORT_DIRECTION)] })
   @IsOptional()
-  @IsIn(sortDirectionValues)
+  @IsIn(enumValues(SORT_DIRECTION))
   sortDirection?: SortDirection;
 }

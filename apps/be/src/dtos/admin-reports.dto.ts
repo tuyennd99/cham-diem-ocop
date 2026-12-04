@@ -10,20 +10,17 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import type {
-  AdminReportFilterQuery,
-  AdminReportQuery,
-  ProductRegistrationType,
-  ReportGroupBy,
-} from '@ocop/shared';
 import {
-  productRegistrationTypes,
-  reportGroupByValues,
-} from '../constants/products';
+  enumValues,
+  PRODUCT_REGISTRATION_TYPE,
+  REPORT_GROUP_BY,
+  type AdminReportFilterQuery,
+  type AdminReportQuery,
+  type ProductRegistrationType,
+  type ReportGroupBy,
+} from '@ocop/shared';
 
 import { trimSearch as trimString } from './common.dto';
-
-export { reportGroupByValues };
 
 export class AdminReportFilterQueryDto implements AdminReportFilterQuery {
   @ApiPropertyOptional({ minimum: 2020, maximum: 2100 })
@@ -58,9 +55,9 @@ export class AdminReportFilterQueryDto implements AdminReportFilterQuery {
   @MaxLength(100)
   categoryId?: string;
 
-  @ApiPropertyOptional({ enum: productRegistrationTypes })
+  @ApiPropertyOptional({ enum: [...enumValues(PRODUCT_REGISTRATION_TYPE)] })
   @IsOptional()
-  @IsIn(productRegistrationTypes)
+  @IsIn(enumValues(PRODUCT_REGISTRATION_TYPE))
   registrationType?: ProductRegistrationType;
 
   @ApiPropertyOptional({ minimum: 2020, maximum: 2100 })
@@ -108,8 +105,8 @@ export class AdminReportQueryDto
   extends AdminReportFilterQueryDto
   implements AdminReportQuery
 {
-  @ApiPropertyOptional({ enum: reportGroupByValues })
+  @ApiPropertyOptional({ enum: [...enumValues(REPORT_GROUP_BY)] })
   @IsOptional()
-  @IsIn(reportGroupByValues)
+  @IsIn(enumValues(REPORT_GROUP_BY))
   groupBy?: ReportGroupBy;
 }

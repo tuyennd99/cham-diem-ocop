@@ -4,7 +4,7 @@ import { requirePermission } from '../lib/route-guards';
 import { JudgeEvaluationPage } from '../pages/judge/JudgeEvaluationPage';
 
 export const Route = createFileRoute('/_app/judge/products/$id')({
-  beforeLoad: requirePermission(STAFF_PERMISSION.SCORE),
+  beforeLoad: requirePermission(STAFF_PERMISSION.PRODUCT_SCORE),
   component: JudgeProductPage,
 });
 

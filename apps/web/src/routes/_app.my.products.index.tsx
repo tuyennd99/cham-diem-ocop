@@ -1,11 +1,11 @@
-import { USER_ROLE } from '@ocop/shared';
+import { USER_KIND } from '@ocop/shared';
 import { createFileRoute } from '@tanstack/react-router';
 import { parseAdminProductSearch } from '../lib/admin-search';
-import { requireRole } from '../lib/route-guards';
+import { requireUserKind } from '../lib/route-guards';
 import { MyProductsPage } from '../pages/registrant/MyProductsPage';
 
 export const Route = createFileRoute('/_app/my/products/')({
-  beforeLoad: requireRole(USER_ROLE.REGISTRANT),
+  beforeLoad: requireUserKind(USER_KIND.REGISTRANT),
   validateSearch: parseAdminProductSearch,
   component: MyProductsRoute,
 });

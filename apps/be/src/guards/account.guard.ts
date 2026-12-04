@@ -4,13 +4,14 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import {
+  accessOf,
+  type StaffPermission,
+  type StaffRoleSummary,
+} from '@ocop/shared';
 import type { Request } from 'express';
 import { AuthRepository } from '../repositories/auth.repository';
 import type { AccessTokenPayload } from '../types/auth';
-import {
-  effectiveStaffPermissions,
-  effectiveUserRoles,
-} from '../utils/staff-permissions';
 
 @Injectable()
 export class AccountGuard implements CanActivate {
@@ -29,16 +30,20 @@ export class AccountGuard implements CanActivate {
     ) {
       throw new UnauthorizedException('Authentication required');
     }
+    const access = accessOf({
+      kind: user.kind,
+      roles: user.roles,
+    });
     Object.assign(request.user, {
       id: user.id,
       email: user.email,
       fullName: user.fullName,
       phone: user.phone,
-      role: user.role,
-      roles: effectiveUserRoles(user),
+      kind: access.kind,
+      roles: access.roles as StaffRoleSummary[],
       verified: user.verified,
       isActive: user.isActive,
-      staffPermissions: effectiveStaffPermissions(user),
+      staffPermissions: access.permissions as StaffPermission[],
       organizationUnitId: user.organizationUnitId,
       organizationUnit: user.organizationUnit,
     });

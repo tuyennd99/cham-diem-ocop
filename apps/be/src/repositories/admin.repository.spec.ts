@@ -1,8 +1,9 @@
 import { ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { AdminRepository } from './admin.repository';
+import { AdminAssignmentsRepository } from './admin/admin-assignments.repository';
+import { AdminProductsRepository } from './admin/admin-products.repository';
 
-describe('AdminRepository.replaceAssignments', () => {
+describe('AdminAssignmentsRepository.replaceAssignments', () => {
   it('names the category and missing criterion when open work would be left uncovered', async () => {
     const transaction = {
       $queryRaw: jest.fn().mockResolvedValue([]),
@@ -28,7 +29,10 @@ describe('AdminRepository.replaceAssignments', () => {
         operation(transaction),
       ),
     };
-    const repository = new AdminRepository(prisma as unknown as PrismaService);
+    const repository = new AdminAssignmentsRepository(
+      prisma as unknown as PrismaService,
+      {} as AdminProductsRepository,
+    );
     const previousDatabaseUrl = process.env.DATABASE_URL;
     process.env.DATABASE_URL = 'postgresql://127.0.0.1/ocop_test?schema=public';
     try {

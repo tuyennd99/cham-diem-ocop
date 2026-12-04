@@ -9,7 +9,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { StaffPermission } from '@prisma/client';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { CurrentUser } from '../decorators/current-user.decorator';
@@ -21,35 +21,42 @@ import {
   ReplaceAssignmentsDto,
   ResetJudgePasswordDto,
   UpdateJudgeDto,
-  UpdateStaffAccessDto,
 } from '../dtos/admin.dto';
 import { AdminDashboardQueryDto } from '../dtos/admin-reports.dto';
-import { AdminService } from '../services/admin.service';
+import { AdminAnalyticsService } from '../services/admin-analytics.service';
+import { AdminAssignmentsService } from '../services/admin-assignments.service';
+import { AdminUsersService } from '../services/admin-users.service';
 import type { AccessTokenPayload, AuthenticatedPrincipal } from '../types/auth';
 import { requestMeta } from '../utils/request-meta';
 
 @ApiTags('Admin')
 @ApiBearerAuth()
-@Permissions(StaffPermission.MANAGE)
+@Permissions(STAFF_PERMISSION.USER_MANAGE)
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly analytics: AdminAnalyticsService,
+    private readonly assignmentsService: AdminAssignmentsService,
+    private readonly adminUsers: AdminUsersService,
+  ) {}
 
   @Get('dashboard')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   dashboard(
     @Query() query: AdminDashboardQueryDto,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.dashboard(
-      principal.staffPermissions.includes(StaffPermission.MANAGE),
+    return this.analytics.dashboard(
+      principal.staffPermissions.includes(
+        STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+      ),
       query,
     );
   }
 
   @Get('judges')
   listJudges() {
-    return this.admin.listJudges();
+    return this.adminUsers.listJudges();
   }
 
   @Post('judges')
@@ -59,7 +66,11 @@ export class AdminController {
     @CurrentUser() principal: AccessTokenPayload,
     @Req() request: Request,
   ) {
-    return this.admin.createJudge(body, principal.sub, requestMeta(request));
+    return this.adminUsers.createJudge(
+      body,
+      principal.sub,
+      requestMeta(request),
+    );
   }
 
   @Put('judges/:id')
@@ -70,7 +81,7 @@ export class AdminController {
     @CurrentUser() principal: AccessTokenPayload,
     @Req() request: Request,
   ) {
-    return this.admin.updateJudge(
+    return this.adminUsers.updateJudge(
       id,
       body,
       principal.sub,
@@ -86,7 +97,7 @@ export class AdminController {
     @CurrentUser() principal: AccessTokenPayload,
     @Req() request: Request,
   ) {
-    return this.admin.deactivateJudge(
+    return this.adminUsers.deactivateJudge(
       id,
       body.reason,
       principal.sub,
@@ -102,7 +113,7 @@ export class AdminController {
     @CurrentUser() principal: AccessTokenPayload,
     @Req() request: Request,
   ) {
-    return this.admin.resetJudgePassword(
+    return this.adminUsers.resetJudgePassword(
       id,
       body,
       principal.sub,
@@ -111,9 +122,9 @@ export class AdminController {
   }
 
   @Get('assignments')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   assignments() {
-    return this.admin.listAssignments();
+    return this.assignmentsService.listAssignments();
   }
 
   @Put('assignments')
@@ -123,22 +134,7 @@ export class AdminController {
     @CurrentUser() principal: AccessTokenPayload,
     @Req() request: Request,
   ) {
-    return this.admin.replaceAssignments(
-      body,
-      principal.sub,
-      requestMeta(request),
-    );
-  }
-
-  @Put('users/:id/staff-access')
-  updateStaffAccess(
-    @Param('id') id: string,
-    @Body() body: UpdateStaffAccessDto,
-    @CurrentUser() principal: AccessTokenPayload,
-    @Req() request: Request,
-  ) {
-    return this.admin.updateStaffAccess(
-      id,
+    return this.assignmentsService.replaceAssignments(
       body,
       principal.sub,
       requestMeta(request),

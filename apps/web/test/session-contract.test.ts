@@ -1,16 +1,57 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { STAFF_PERMISSION, USER_KIND, type StaffRoleSummary } from '@ocop/shared';
 import { authApi } from '../src/api/auth';
 import baseRequest from '../src/api/base-request';
 import { getSession, homeFor, setSession } from '../src/lib/auth';
 import { queryClient } from '../src/lib/query-client';
 import {
+  getSessionScope,
   hasStaffPermission,
+  isRegistrantUser,
+  isStaffUser,
   normalizeSession,
   parseStoredSession,
 } from '../src/lib/session-contract';
 import { SESSION_STORAGE_KEY, sessionStore } from '../src/stores/session-store';
 import type { Session } from '../src/types/auth';
+
+const viewerRole: StaffRoleSummary = {
+  id: 'role-viewer',
+  code: 'VIEWER',
+  name: 'Chủ trì',
+  isSystem: true,
+  isActive: true,
+  permissions: [
+    STAFF_PERMISSION.ADMIN_VIEW,
+    STAFF_PERMISSION.PRODUCT_REVIEW,
+    STAFF_PERMISSION.JUDGE_ASSIGN,
+    STAFF_PERMISSION.RESULT_PUBLISH,
+  ],
+};
+
+const adminRole: StaffRoleSummary = {
+  id: 'role-admin',
+  code: 'ADMIN',
+  name: 'Quản trị',
+  isSystem: true,
+  isActive: true,
+  permissions: [
+    STAFF_PERMISSION.ADMIN_VIEW,
+    STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+    STAFF_PERMISSION.CATALOG_MANAGE,
+    STAFF_PERMISSION.USER_MANAGE,
+  ],
+};
+
+const judgeRole: StaffRoleSummary = {
+  id: 'role-judge',
+  code: 'JUDGE',
+  name: 'Giám khảo',
+  isSystem: true,
+  isActive: true,
+  permissions: [STAFF_PERMISSION.PRODUCT_SCORE],
+};
 
 const viewer: Session = {
   accessToken: 'token',
@@ -19,17 +60,17 @@ const viewer: Session = {
     email: 'viewer@example.test',
     fullName: 'Viewer',
     phone: null,
-    role: 'VIEWER',
-    roles: ['VIEWER'],
+    kind: USER_KIND.STAFF,
+    roles: [viewerRole],
     verified: true,
-    staffPermissions: ['VIEW'],
+    staffPermissions: [...viewerRole.permissions],
     organizationUnitId: 'unit-1',
     organizationUnit: { id: 'unit-1', code: 'U1', name: 'Unit 1' },
   },
 };
 
 describe('client session permissions', () => {
-  it('persists and restores VIEWER permissions and organization unit', () => {
+  it('persists and restores staff roles, permissions, and organization unit', () => {
     const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
     const values = new Map<string, string>();
     Object.defineProperty(globalThis, 'window', {
@@ -51,12 +92,26 @@ describe('client session permissions', () => {
       if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow);
       else Reflect.deleteProperty(globalThis, 'window');
     }
-    assert.deepEqual(
+  });
+
+  it('rejects stale pre-#72 stored sessions missing user.kind or with non-object roles', () => {
+    assert.equal(
       normalizeSession({
         accessToken: 'legacy',
-        user: { ...viewer.user, staffPermissions: undefined },
-      })?.user.staffPermissions,
-      ['VIEW'],
+        user: {
+          id: 'legacy-1',
+          email: 'legacy@example.test',
+          fullName: 'Legacy User',
+          phone: null,
+          role: 'VIEWER',
+          roles: ['VIEWER'],
+          verified: true,
+          staffPermissions: ['VIEW'],
+          organizationUnitId: null,
+          organizationUnit: null,
+        },
+      }),
+      null,
     );
   });
 
@@ -132,79 +187,96 @@ describe('client session permissions', () => {
     }
   });
 
-  it('normalizes a legacy ADMIN session to MANAGE and VIEW', () => {
-    const normalized = normalizeSession({
-      accessToken: 'token',
+  it('routes Chair to /admin/registrations, Admin to /admin/products, Judge to /judge, and Registrant to /my/products', () => {
+    assert.equal(homeFor(viewer.user), '/admin/registrations');
+    assert.equal(
+      homeFor({
+        kind: USER_KIND.STAFF,
+        roles: [adminRole],
+      }),
+      '/admin/products',
+    );
+    assert.equal(
+      homeFor({
+        kind: USER_KIND.STAFF,
+        roles: [judgeRole],
+      }),
+      '/judge',
+    );
+    assert.equal(
+      homeFor({
+        kind: USER_KIND.STAFF,
+        roles: [viewerRole, judgeRole],
+      }),
+      '/judge',
+    );
+    assert.equal(
+      homeFor({
+        kind: USER_KIND.STAFF,
+        roles: [adminRole, judgeRole],
+      }),
+      '/admin/products',
+    );
+    assert.equal(
+      homeFor({
+        kind: USER_KIND.REGISTRANT,
+        roles: [],
+        staffPermissions: [STAFF_PERMISSION.USER_MANAGE],
+      }),
+      '/my/products',
+    );
+  });
+
+  it('enforces REGISTRANT isolation from staff permissions regardless of stray roles or permissions', () => {
+    const regSession = normalizeSession({
+      accessToken: 'reg-token',
       user: {
         ...viewer.user,
-        role: 'ADMIN',
-        staffPermissions: undefined,
-        organizationUnitId: null,
-        organizationUnit: null,
+        kind: USER_KIND.REGISTRANT,
+        roles: [adminRole],
+        staffPermissions: [STAFF_PERMISSION.USER_MANAGE],
       },
     });
-    assert.deepEqual(normalized?.user.staffPermissions, ['MANAGE', 'VIEW']);
+    assert.ok(regSession);
+    assert.equal(isRegistrantUser(regSession.user), true);
+    assert.equal(isStaffUser(regSession.user), false);
+    assert.deepEqual(regSession.user.roles, []);
+    assert.deepEqual(regSession.user.staffPermissions, []);
+    assert.equal(hasStaffPermission(regSession.user, STAFF_PERMISSION.USER_MANAGE), false);
   });
 
-  it('normalizes legacy JUDGE sessions to SCORE access', () => {
-    const user = normalizeSession({
-      accessToken: 'legacy',
-      user: { ...viewer.user, role: 'JUDGE', staffPermissions: undefined },
-    })?.user;
-    assert.deepEqual(user?.staffPermissions, ['SCORE']);
-    assert.equal(hasStaffPermission(user, 'SCORE'), true);
-    assert.equal(hasStaffPermission(user, 'MANAGE'), false);
-    assert.equal(hasStaffPermission(user, 'VIEW'), false);
-    assert.equal(homeFor(user!.role, user!.staffPermissions), '/judge');
-  });
-
-  it('preserves explicit empty staffPermissions: [] and grants VIEW whenever MANAGE is present', () => {
-    const emptyStaff = normalizeSession({
-      accessToken: 'token',
-      user: { ...viewer.user, role: 'ADMIN', staffPermissions: [] },
-    })?.user;
-    assert.deepEqual(emptyStaff?.staffPermissions, []);
-
-    const manageOnly = normalizeSession({
-      accessToken: 'token',
-      user: { ...viewer.user, role: 'ADMIN', staffPermissions: ['MANAGE'] },
-    })?.user;
-    assert.deepEqual(manageOnly?.staffPermissions, ['MANAGE', 'VIEW']);
-    assert.equal(hasStaffPermission(manageOnly, 'VIEW'), true);
-  });
-
-  it('allows combined MANAGE and SCORE sessions into both areas', () => {
-    const user = {
-      ...viewer.user,
-      role: 'ADMIN' as const,
-      staffPermissions: ['MANAGE', 'VIEW', 'SCORE'] as ('MANAGE' | 'VIEW' | 'SCORE')[],
-    };
-    assert.equal(hasStaffPermission(user, 'MANAGE'), true);
-    assert.equal(hasStaffPermission(user, 'VIEW'), true);
-    assert.equal(hasStaffPermission(user, 'SCORE'), true);
-    assert.equal(homeFor(user.role, user.staffPermissions), '/admin/products');
-  });
-
-  it('prefers SCORE over VIEW for combined VIEW and SCORE sessions', () => {
-    assert.equal(homeFor('JUDGE', ['VIEW', 'SCORE']), '/judge');
-  });
-
-  it('clears private data when the same user loses MANAGE, but not on a name-only update', () => {
+  it('computes effective permissions from active roles only and clears private data when scopeKey changes', () => {
     const manager: Session = {
       ...viewer,
-      user: { ...viewer.user, role: 'ADMIN', staffPermissions: ['MANAGE', 'VIEW'] },
+      user: {
+        ...viewer.user,
+        kind: USER_KIND.STAFF,
+        roles: [adminRole],
+        staffPermissions: [...adminRole.permissions],
+      },
     };
     const key = ['admin-users', 'owners', { page: 1 }];
     sessionStore.setState({ session: manager });
     queryClient.setQueryData(key, [{ id: 'private-owner' }]);
+
+    // Name-only change preserves scopeKey and cached query data.
     sessionStore.setState({
       session: { ...manager, user: { ...manager.user, fullName: 'Renamed' } },
     });
     assert.deepEqual(queryClient.getQueryData(key), [{ id: 'private-owner' }]);
 
+    // Role change changes scopeKey and clears private query data.
     sessionStore.setState({
-      session: { ...manager, user: { ...manager.user, staffPermissions: ['VIEW'] } },
+      session: {
+        ...manager,
+        user: {
+          ...manager.user,
+          roles: [viewerRole],
+          staffPermissions: [...viewerRole.permissions],
+        },
+      },
     });
+    assert.notEqual(getSessionScope(manager), getSessionScope(sessionStore.getState().session));
     assert.equal(queryClient.getQueryData(key), undefined);
     sessionStore.setState({ session: null });
   });

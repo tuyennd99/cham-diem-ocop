@@ -6,7 +6,7 @@ import { AdminUsersPage } from '../pages/admin/AdminUsersPage';
 
 export const Route = createFileRoute('/_app/admin/users')({
   validateSearch: parseAdminUsersSearch,
-  beforeLoad: requirePermission(STAFF_PERMISSION.MANAGE),
+  beforeLoad: requirePermission(STAFF_PERMISSION.USER_MANAGE),
   component: UsersRoute,
 });
 

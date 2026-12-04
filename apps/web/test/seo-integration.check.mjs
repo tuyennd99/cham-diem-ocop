@@ -664,8 +664,9 @@ try {
       const routePaths = Object.values(router.routesById)
         .filter((route) => route.options.path)
         .map((route) => (route.fullPath === '/' ? '/' : route.fullPath.replace(/\/$/, '')));
-      assert.equal(new Set(routePaths).size, 37, 'Router must preserve exact 37 unique page route paths');
+      assert.equal(new Set(routePaths).size, 38, 'Router must preserve exact 38 unique page route paths');
       assert.ok(routePaths.includes('/my/settings'));
+      assert.ok(routePaths.includes('/workflow'));
 
       // Verify client-mode auth & workspace routes render shell with 200 on SSR without server redirect
       for (const clientPath of ['/login', '/my/products', '/admin/products', '/judge']) {
@@ -682,7 +683,8 @@ try {
           email: 'registrant@ocop.vn',
           fullName: 'Người Dùng OCOP',
           phone: null,
-          role: 'REGISTRANT',
+          kind: 'REGISTRANT',
+          roles: [],
           verified: true,
           staffPermissions: [],
           organizationUnitId: null,
@@ -696,9 +698,19 @@ try {
           email: 'chair@ocop.vn',
           fullName: 'Chủ Trì OCOP',
           phone: null,
-          role: 'ADMIN',
+          kind: 'STAFF',
+          roles: [
+            {
+              id: 'role-viewer',
+              code: 'VIEWER',
+              name: 'Chủ trì',
+              isSystem: true,
+              isActive: true,
+              permissions: ['ADMIN_VIEW', 'PRODUCT_REVIEW', 'JUDGE_ASSIGN', 'RESULT_PUBLISH'],
+            },
+          ],
           verified: true,
-          staffPermissions: ['MANAGE', 'VIEW'],
+          staffPermissions: ['ADMIN_VIEW', 'PRODUCT_REVIEW', 'JUDGE_ASSIGN', 'RESULT_PUBLISH'],
           organizationUnitId: null,
           organizationUnit: null,
         },
@@ -710,9 +722,19 @@ try {
           email: 'judge@ocop.vn',
           fullName: 'Giám Khảo OCOP',
           phone: null,
-          role: 'JUDGE',
+          kind: 'STAFF',
+          roles: [
+            {
+              id: 'role-judge',
+              code: 'JUDGE',
+              name: 'Giám khảo',
+              isSystem: true,
+              isActive: true,
+              permissions: ['PRODUCT_SCORE'],
+            },
+          ],
           verified: true,
-          staffPermissions: ['SCORE'],
+          staffPermissions: ['PRODUCT_SCORE'],
           organizationUnitId: null,
           organizationUnit: null,
         },

@@ -9,27 +9,24 @@ import {
   Prisma,
   ProductPublicationState,
   ProductStatus,
-  Role,
-  StaffPermission,
 } from '@prisma/client';
 import {
   isSeoEligibleProduct,
+  PRODUCT_DATE_BASIS,
+  PRODUCT_SORT_BY,
   SEO_ELIGIBLE_PRODUCT_STATUSES,
+  SORT_DIRECTION,
   type ProductSortBy,
 } from '@ocop/shared';
 import { type OrderByBuilder, resolveOrderBy } from '../prisma/order-by';
 import { PrismaService } from '../prisma/prisma.service';
-import { REGISTRATION_UNIT_SELECT } from '../prisma/selects';
 import { databaseObject } from '../prisma/sql';
 import { lockEvaluationCategory } from '../utils/evaluation-result';
 import {
   MAX_ATTACHMENTS_PER_PRODUCT,
   MAX_FILES_PER_PRODUCT,
   MAX_VIDEOS_PER_PRODUCT,
-  PRODUCT_DATE_BASIS,
   PRODUCT_MUTATION_ACTOR_KIND,
-  PRODUCT_SORT_BY,
-  SORT_DIRECTION,
 } from '../constants/products';
 import type { MyProductsQueryDto } from '../dtos/products.dto';
 import { isVideoAttachmentName } from '../utils/product-files';
@@ -39,6 +36,8 @@ import {
   withProductCode,
 } from '../utils/product-code';
 import { recordProductStatusEvent } from '../utils/product-status';
+import { lockProductRow, withLockedProductCategory } from '../utils/product-tx';
+import type { PublicCacheMutationEffects } from '../utils/public-cache';
 import { assertCriteriaSetReady } from '../utils/category-availability';
 import { writeAudit } from '../utils/audit-log';
 import {
@@ -225,6 +224,8 @@ export class ProductsRepository {
       select: {
         id: true,
         name: true,
+        groupName: true,
+        subGroupName: true,
         description: true,
         criteriaSet: {
           select: {
@@ -501,7 +502,11 @@ export class ProductsRepository {
     });
   }
 
-  create(input: ProductDraftCreate, actor: ProductMutationActor) {
+  create(
+    input: ProductDraftCreate,
+    actor: ProductMutationActor,
+    effects?: PublicCacheMutationEffects,
+  ) {
     return this.prisma.$transaction(
       async (tx) => {
         await this.lockCategoryRows(tx, [input.categoryId]);
@@ -517,22 +522,14 @@ export class ProductsRepository {
           const registrant = await tx.user.findUnique({
             where: { id: registrantId },
             select: {
-              role: true,
-              roles: true,
-              staffPermissions: true,
+              kind: true,
               verified: true,
               isActive: true,
             },
           });
-          const hasRegistrantRole =
-            registrant &&
-            registrant.role !== Role.JUDGE &&
-            !registrant.staffPermissions?.includes(StaffPermission.SCORE) &&
-            (registrant.role === Role.REGISTRANT ||
-              Boolean(registrant.roles?.includes(Role.REGISTRANT)));
           if (
             !registrant ||
-            !hasRegistrantRole ||
+            registrant.kind !== 'REGISTRANT' ||
             !registrant.verified ||
             !registrant.isActive
           ) {
@@ -555,6 +552,10 @@ export class ProductsRepository {
             'Không thể lưu hồ sơ: thiếu địa bàn hành chính (xã/phường).',
           );
         }
+        if (effects) {
+          effects.localityCreated =
+            Boolean(effects.localityCreated) || resolvedLocality.created;
+        }
         const created = await tx.product.create({
           data: {
             registrantId,
@@ -562,7 +563,7 @@ export class ProductsRepository {
             name: validated.name,
             description: input.description,
             formData: validated.formData as unknown as Prisma.InputJsonValue,
-            localityId: resolvedLocality.id,
+            localityId: resolvedLocality.locality.id,
             createdById: actor.id,
           },
           include: registrantProductInclude,
@@ -599,6 +600,7 @@ export class ProductsRepository {
     id: string,
     actor: ProductMutationActor,
     input: ProductDraftChanges,
+    effects?: PublicCacheMutationEffects,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const initial = await tx.product.findFirst({
@@ -618,7 +620,7 @@ export class ProductsRepository {
         ),
       ].sort();
       await this.lockCategoryRows(tx, categoryIds);
-      await this.lockProduct(tx, id);
+      await lockProductRow(tx, id);
       const current = await tx.product.findFirst({
         where: {
           ...this.actorWhere(actor),
@@ -683,7 +685,11 @@ export class ProductsRepository {
             'Không thể lưu hồ sơ: thiếu địa bàn hành chính (xã/phường).',
           );
         }
-        nextData.localityId = resolvedLocality.id;
+        if (effects) {
+          effects.localityCreated =
+            Boolean(effects.localityCreated) || resolvedLocality.created;
+        }
+        nextData.localityId = resolvedLocality.locality.id;
       }
 
       const hasChanges = Object.entries(nextData).some(
@@ -737,29 +743,41 @@ export class ProductsRepository {
 
   async deleteDraft(id: string, actor: ProductMutationActor) {
     return this.prisma.$transaction(async (tx) => {
-      const initial = await tx.product.findFirst({
-        where: { ...this.actorWhere(actor), id, status: ProductStatus.DRAFT },
-        select: { categoryId: true },
+      const locked = await withLockedProductCategory(tx, {
+        productId: id,
+        loadInitial: () =>
+          tx.product.findFirst({
+            where: {
+              ...this.actorWhere(actor),
+              id,
+              status: ProductStatus.DRAFT,
+            },
+            select: { categoryId: true },
+          }),
+        reloadAfterLock: () =>
+          tx.product.findFirst({
+            where: {
+              ...this.actorWhere(actor),
+              id,
+              status: ProductStatus.DRAFT,
+            },
+            select: {
+              id: true,
+              createdById: true,
+              registrantId: true,
+              categoryId: true,
+              localityId: true,
+              name: true,
+              description: true,
+              status: true,
+              formData: true,
+              attachments: { select: { filePath: true } },
+            },
+          }),
+        categoryChangedMessage: 'Product category changed while deleting draft',
       });
-      if (!initial) return null;
-      await this.lockCategoryRows(tx, [initial.categoryId]);
-      await this.lockProduct(tx, id);
-      const product = await tx.product.findFirst({
-        where: { ...this.actorWhere(actor), id, status: ProductStatus.DRAFT },
-        select: {
-          id: true,
-          createdById: true,
-          registrantId: true,
-          categoryId: true,
-          localityId: true,
-          name: true,
-          description: true,
-          status: true,
-          formData: true,
-          attachments: { select: { filePath: true } },
-        },
-      });
-      if (!product) return null;
+      if (!locked) return null;
+      const { product } = locked;
       const deleted = await tx.product.deleteMany({
         where: { ...this.actorWhere(actor), id, status: ProductStatus.DRAFT },
       });
@@ -780,20 +798,29 @@ export class ProductsRepository {
     });
   }
 
-  async submitDraft(id: string, actor: ProductMutationActor) {
+  async submitDraft(
+    id: string,
+    actor: ProductMutationActor,
+    effects?: PublicCacheMutationEffects,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const product = await this.lockAndLoadSubmitProduct(tx, id, actor);
       if (!product) return null;
-      const locality = await this.resolveOrCreateLocality(
+      const resolvedLocality = await this.resolveOrCreateLocality(
         tx,
         product.localityId,
         product.formData,
       );
-      if (!locality) {
+      if (!resolvedLocality) {
         throw new BadRequestException(
           'Select a current locality before submitting',
         );
       }
+      if (effects) {
+        effects.localityCreated =
+          Boolean(effects.localityCreated) || resolvedLocality.created;
+      }
+      const locality = resolvedLocality.locality;
       const submittedAt = new Date();
       const registrationSnapshot = buildRegistrationSnapshot({
         submittedAt,
@@ -877,9 +904,7 @@ export class ProductsRepository {
         select: { id: true },
       });
       if (!initial) return null;
-      await tx.$queryRaw(
-        Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-      );
+      await lockProductRow(tx, productId);
       const product = await tx.product.findFirst({
         where: {
           ...this.actorWhere(actor),
@@ -948,9 +973,7 @@ export class ProductsRepository {
         select: { id: true },
       });
       if (!initial) return null;
-      await tx.$queryRaw(
-        Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${productId} FOR UPDATE`,
-      );
+      await lockProductRow(tx, productId);
       const attachment = await tx.attachment.findFirst({
         where: {
           id: attachmentId,
@@ -1056,46 +1079,46 @@ export class ProductsRepository {
     id: string,
     actor: ProductMutationActor,
   ) {
-    const initial = await tx.product.findFirst({
-      where: { ...this.actorWhere(actor), id },
-      select: { categoryId: true },
-    });
-    if (!initial) return null;
-    await this.lockCategoryRows(tx, [initial.categoryId]);
-    await this.lockProduct(tx, id);
-    const product = await tx.product.findFirst({
-      where: {
-        ...this.actorWhere(actor),
-        id,
-        status: { in: editableStatuses },
-      },
-      select: {
-        id: true,
-        codeNumber: true,
-        registrantId: true,
-        categoryId: true,
-        localityId: true,
-        name: true,
-        description: true,
-        status: true,
-        formData: true,
-        category: {
+    const locked = await withLockedProductCategory(tx, {
+      productId: id,
+      loadInitial: () =>
+        tx.product.findFirst({
+          where: { ...this.actorWhere(actor), id },
+          select: { categoryId: true },
+        }),
+      reloadAfterLock: () =>
+        tx.product.findFirst({
+          where: {
+            ...this.actorWhere(actor),
+            id,
+            status: { in: editableStatuses },
+          },
           select: {
             id: true,
+            codeNumber: true,
+            registrantId: true,
+            categoryId: true,
+            localityId: true,
             name: true,
+            description: true,
+            status: true,
+            formData: true,
+            category: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+            registrant: {
+              select: { id: true, fullName: true, email: true, phone: true },
+            },
           },
-        },
-        registrant: {
-          select: { id: true, fullName: true, email: true, phone: true },
-        },
-      },
+        }),
+      categoryChangedMessage: 'Product category changed while submitting',
     });
-    if (!product) return null;
-    if (product.categoryId !== initial.categoryId) {
-      throw new ConflictException('Product category changed while submitting');
-    }
-    await this.assertActiveCategory(tx, product.categoryId);
-    return product;
+    if (!locked) return null;
+    await this.assertActiveCategory(tx, locked.product.categoryId);
+    return locked.product;
   }
 
   private async assertActiveCategory(tx: Prisma.TransactionClient, id: string) {
@@ -1145,12 +1168,6 @@ export class ProductsRepository {
       throw new NotFoundException('Product category not found');
   }
 
-  private lockProduct(tx: Prisma.TransactionClient, id: string) {
-    return tx.$queryRaw(
-      Prisma.sql`SELECT "id" FROM ${databaseObject('products')} WHERE "id" = ${id} FOR UPDATE`,
-    );
-  }
-
   private async lockActiveLocality(tx: Prisma.TransactionClient, id: string) {
     await tx.$queryRaw(
       Prisma.sql`SELECT "id" FROM ${databaseObject('localities')} WHERE "id" = ${id} FOR UPDATE`,
@@ -1168,7 +1185,10 @@ export class ProductsRepository {
     formData: unknown,
   ) {
     if (localityId) {
-      return this.lockActiveLocality(tx, localityId);
+      return {
+        locality: await this.lockActiveLocality(tx, localityId),
+        created: false,
+      };
     }
     if (!formData || typeof formData !== 'object' || Array.isArray(formData)) {
       return null;
@@ -1196,7 +1216,7 @@ export class ProductsRepository {
       if (!existing.isActive) {
         throw new ConflictException('Locality is not currently available');
       }
-      return existing;
+      return { locality: existing, created: false };
     }
 
     const allCodes = await tx.locality.findMany({ select: { code: true } });
@@ -1213,7 +1233,7 @@ export class ProductsRepository {
           allCodes.map((r) => r.code),
         );
 
-    return tx.locality.create({
+    const created = await tx.locality.create({
       data: {
         code,
         eventName: localityName,
@@ -1222,6 +1242,7 @@ export class ProductsRepository {
         isActive: true,
       },
     });
+    return { locality: created, created: true };
   }
 
   private auditProduct(product: {
@@ -1252,84 +1273,5 @@ export class ProductsRepository {
         ? {}
         : { formData: extractSafeApplicationForm(product.formData) }),
     };
-  }
-
-  async listRegistrationUnits(registrantId: string) {
-    return this.prisma.registrationUnit.findMany({
-      where: { registrantId },
-      orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
-      select: REGISTRATION_UNIT_SELECT,
-    });
-  }
-
-  async createRegistrationUnit(
-    registrantId: string,
-    input: {
-      entityName: string;
-      representativeName: string;
-      representativeTitle: string;
-      contactAddress: string;
-      provinceName: string;
-      localityName: string;
-      localityCode: string | null;
-      phone: string | null;
-    },
-  ) {
-    return this.prisma.registrationUnit.create({
-      data: {
-        registrantId,
-        entityName: input.entityName,
-        representativeName: input.representativeName,
-        representativeTitle: input.representativeTitle,
-        contactAddress: input.contactAddress,
-        provinceName: input.provinceName,
-        localityName: input.localityName,
-        localityCode: input.localityCode,
-        phone: input.phone,
-      },
-      select: REGISTRATION_UNIT_SELECT,
-    });
-  }
-
-  async updateRegistrationUnit(
-    id: string,
-    registrantId: string,
-    input: {
-      entityName: string;
-      representativeName: string;
-      representativeTitle: string;
-      contactAddress: string;
-      provinceName: string;
-      localityName: string;
-      localityCode: string | null;
-      phone: string | null;
-    },
-  ) {
-    const existing = await this.prisma.registrationUnit.findFirst({
-      where: { id, registrantId },
-      select: { id: true },
-    });
-    if (!existing) return null;
-    return this.prisma.registrationUnit.update({
-      where: { id: existing.id },
-      data: {
-        entityName: input.entityName,
-        representativeName: input.representativeName,
-        representativeTitle: input.representativeTitle,
-        contactAddress: input.contactAddress,
-        provinceName: input.provinceName,
-        localityName: input.localityName,
-        localityCode: input.localityCode,
-        phone: input.phone,
-      },
-      select: REGISTRATION_UNIT_SELECT,
-    });
-  }
-
-  async removeRegistrationUnit(id: string, registrantId: string) {
-    const deleted = await this.prisma.registrationUnit.deleteMany({
-      where: { id, registrantId },
-    });
-    return deleted.count > 0;
   }
 }

@@ -98,7 +98,7 @@ export function DraftSummaryAside({
             )}
             <div>
               <strong>
-                Danh mục sản phẩm{' '}
+                Loại sản phẩm{' '}
                 <span className='label-required-mark' aria-hidden='true'>
                   *
                 </span>
@@ -108,7 +108,7 @@ export function DraftSummaryAside({
                   ? selectedCategoryObj.unavailable
                     ? `${selectedCategoryObj.name} (ngừng sử dụng — cần đổi khi nộp)`
                     : selectedCategoryObj.name
-                  : 'Chưa chọn danh mục'}
+                  : 'Chưa chọn loại sản phẩm'}
               </span>
             </div>
           </li>

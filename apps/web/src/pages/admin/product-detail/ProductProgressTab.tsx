@@ -31,6 +31,7 @@ export interface ProductProgressTabProps {
   isOwner: boolean;
   isSubmitted: boolean;
   canView: boolean;
+  canAssignJudges: boolean;
   isScoringOrApproved: boolean;
   busy: boolean;
   addingJudge: boolean;
@@ -52,6 +53,7 @@ export function ProductProgressTab({
   isOwner,
   isSubmitted,
   canView,
+  canAssignJudges,
   isScoringOrApproved,
   busy,
   addingJudge,
@@ -105,7 +107,7 @@ export function ProductProgressTab({
             </div>
           )}
 
-          {canView && isScoringOrApproved && (
+          {canAssignJudges && isScoringOrApproved && (
             <div className='mb-4 rounded-lg border p-4'>
               <h3 className='mb-2 text-sm font-semibold'>
                 Bổ sung thủ công giám khảo thuộc cơ quan tương ứng
@@ -224,7 +226,7 @@ export function ProductProgressTab({
                     </p>
                   </div>
                   <div className='admin-actions'>
-                    {canView &&
+                    {canAssignJudges &&
                       assignment.evaluation?.status === EVALUATION_STATUS.SUBMITTED &&
                       assignment.isActive && (
                         <Button
@@ -243,7 +245,7 @@ export function ProductProgressTab({
                           Mở lại phiếu
                         </Button>
                       )}
-                    {canView && assignment.isActive && (
+                    {canAssignJudges && assignment.isActive && (
                       <Button
                         type='button'
                         variant='destructive'

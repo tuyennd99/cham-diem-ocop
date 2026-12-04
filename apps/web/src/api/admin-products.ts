@@ -1,4 +1,4 @@
-import type { AdminProductQuery } from '@ocop/shared';
+import type { AdminProductQuery, ApprovalJudgeCandidate } from '@ocop/shared';
 import { API } from '../constants/api';
 import { validateProductFile } from '../lib/attachments';
 import type { AdminProduct, AdminProductDetail, ProductResults } from '../types/admin';
@@ -38,11 +38,11 @@ export const adminProductsApi = {
       method: 'POST',
       data: { reason },
     }),
-  approve: (id: string, reason?: string) =>
+  approve: (id: string, data?: { reason?: string; judgeIds?: string[] }) =>
     requestJson<AdminProductDetail>({
       url: API.admin.productApprove(id),
       method: 'POST',
-      data: { reason },
+      data: data ?? {},
     }),
   returnProduct: (id: string, reason: string) =>
     requestJson<AdminProductDetail>({
@@ -61,6 +61,10 @@ export const adminProductsApi = {
       url: API.admin.productReopen(id),
       method: 'POST',
       data: { reason },
+    }),
+  approvalJudges: (id: string) =>
+    requestJson<ApprovalJudgeCandidate[]>({
+      url: API.admin.productApprovalJudges(id),
     }),
   eligibleJudges: (id: string) =>
     requestJson<import('../types/admin').AdminJudge[]>({

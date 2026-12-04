@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import AlertError from '@/components/alert-error';
+import { CategoryCombobox } from '@/components/category-combobox';
 import { FormField } from '@/components/form-field';
 import { MultiCombobox } from '@/components/multi-combobox';
 import PageSpin from '@/components/page-spin';
@@ -66,7 +67,7 @@ export function AdminAssignmentsPage({
   onSearchChange,
 }: AdminAssignmentsPageProps) {
   const session = useSession();
-  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.MANAGE);
+  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.JUDGE_ASSIGN);
   const queryClient = useQueryClient();
 
   const [fallbackSearch, setFallbackSearch] = useState<AdminAssignmentSearch>({});
@@ -420,22 +421,19 @@ export function AdminAssignmentsPage({
                 />
               </FormField>
 
-              <FormField label='Danh mục sản phẩm' htmlFor='admin-assignments-2'>
-                <SimpleCombobox
+              <FormField label='Loại sản phẩm' htmlFor='admin-assignments-2'>
+                <CategoryCombobox
                   id='admin-assignments-2'
-                  options={categories.map((category) => ({
-                    value: category.id,
-                    label: `${category.name}`,
-                  }))}
+                  categories={categories}
                   value={categoryId}
-                  onChange={(nextCategoryId) => {
+                  allowAll={false}
+                  placeholder='Chọn loại sản phẩm'
+                  onValueChange={(nextCategoryId) => {
                     setCategoryId(nextCategoryId);
                     const nextScope = assignmentScopeFor(assignments, judgeId, nextCategoryId);
                     setCriterionIds(nextScope);
                     setScopeMode(nextScope.length > 0 ? 'specific' : 'all');
                   }}
-                  placeholder='Chọn danh mục sản phẩm'
-                  searchPlaceholder='Tìm danh mục sản phẩm...'
                 />
               </FormField>
 

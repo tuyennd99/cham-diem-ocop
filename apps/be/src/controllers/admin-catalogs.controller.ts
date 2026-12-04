@@ -8,7 +8,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { StaffPermission } from '@prisma/client';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { ApiBearerAuth, ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { CurrentUser } from '../decorators/current-user.decorator';
@@ -33,19 +33,19 @@ export class AdminCatalogsController {
   constructor(private readonly catalogs: AdminCatalogsService) {}
 
   @Get('managing-agencies')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   listManagingAgencies() {
     return this.catalogs.listManagingAgencies();
   }
 
   @Get('localities')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   listLocalities(@Query() query: AdminLocalitiesQueryDto) {
     return this.catalogs.listAdminLocalities(query);
   }
 
   @Post('localities')
-  @Permissions(StaffPermission.MANAGE)
+  @Permissions(STAFF_PERMISSION.CATALOG_MANAGE)
   createLocality(
     @Body() body: CreateLocalityDto,
     @CurrentUser() principal: AccessTokenPayload,
@@ -59,7 +59,7 @@ export class AdminCatalogsController {
   }
 
   @Put('localities/:id')
-  @Permissions(StaffPermission.MANAGE)
+  @Permissions(STAFF_PERMISSION.CATALOG_MANAGE)
   updateLocality(
     @Param('id') id: string,
     @Body() body: UpdateLocalityDto,
@@ -75,19 +75,19 @@ export class AdminCatalogsController {
   }
 
   @Get('categories')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   listCategories(@Query() query: AdminCategoriesQueryDto) {
     return this.catalogs.listCategories(query);
   }
 
   @Get('categories/:id')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   getCategory(@Param('id') id: string) {
     return this.catalogs.getCategory(id);
   }
 
   @Post('categories')
-  @Permissions(StaffPermission.MANAGE)
+  @Permissions(STAFF_PERMISSION.CATALOG_MANAGE)
   createCategory(
     @Body() body: CreateAdminCategoryDto,
     @CurrentUser() principal: AccessTokenPayload,
@@ -101,7 +101,7 @@ export class AdminCatalogsController {
   }
 
   @Put('categories/:id')
-  @Permissions(StaffPermission.MANAGE)
+  @Permissions(STAFF_PERMISSION.CATALOG_MANAGE)
   updateCategory(
     @Param('id') id: string,
     @Body() body: UpdateAdminCategoryDto,

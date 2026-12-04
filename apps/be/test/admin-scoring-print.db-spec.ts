@@ -1,4 +1,5 @@
 import { EvaluationStatus, ProductStatus } from '@prisma/client';
+import { formatProductCode } from '@ocop/shared';
 import { adminFixture, draftPayload } from './support/admin-fixture';
 import { withTestApp } from './support/db-app';
 
@@ -125,11 +126,11 @@ describe('H5 scoring forms and print-data endpoints', () => {
           email: 'scorer2@example.invalid',
           password: f.scorer.password,
           fullName: 'Giám khảo Hai',
-          role: 'JUDGE',
-          staffPermissions: ['SCORE'],
+          kind: 'STAFF',
           organizationUnitId: f.unit.id,
           verified: true,
           isActive: true,
+          userRoles: { create: [{ roleId: 'role-judge' }] },
         },
       });
 
@@ -442,6 +443,84 @@ describe('H5 scoring forms and print-data endpoints', () => {
       );
       expect(scopeList.status).toBe(200);
       expect(Array.isArray(scopeList.body.data)).toBe(true);
+
+      // Verify SQL scope branch matches Prisma default branch for total and IDs across filters & roles (#104)
+      const evalProdRecord = await prisma.product.create({
+        data: {
+          registrantId: f.owner.id,
+          categoryId: lowCat.id,
+          localityId: f.locality.id,
+          name: 'SP đối chiếu scope',
+          status: ProductStatus.SCORING,
+          formData: {},
+        },
+        select: { id: true, codeNumber: true },
+      });
+      const evalProdId = evalProdRecord.id;
+      await prisma.evaluation.create({
+        data: {
+          judgeId: f.scorer.id,
+          productId: evalProdId,
+          status: EvaluationStatus.SUBMITTED,
+          total: 20,
+          submittedAt: new Date(),
+        },
+      });
+      const draftEvalProd = await prisma.product.create({
+        data: {
+          registrantId: f.owner.id,
+          categoryId: highCat.id,
+          localityId: f.locality.id,
+          name: 'SP nháp bị ẩn với viewer',
+          status: ProductStatus.DRAFT,
+          formData: {},
+        },
+      });
+      await prisma.evaluation.create({
+        data: {
+          judgeId: f.scorer.id,
+          productId: draftEvalProd.id,
+          status: EvaluationStatus.IN_PROGRESS,
+        },
+      });
+
+      const codeQuery = formatProductCode(evalProdRecord.codeNumber);
+      for (const actor of ['manager', 'viewer', 'scorer'] as const) {
+        for (const qs of [
+          '',
+          `categoryId=${lowCat.id}`,
+          `status=${EvaluationStatus.SUBMITTED}`,
+          `judgeId=${f.scorer.id}`,
+          `productId=${evalProdId}`,
+          `q=${encodeURIComponent(codeQuery)}`,
+          `q=${encodeURIComponent('đối chiếu')}`,
+        ]) {
+          const prefix = qs ? `${qs}&` : '';
+          const prismaRes = await f.call(
+            actor,
+            `/admin/evaluations?${prefix}sortBy=submittedAt&sortDirection=desc&limit=100&page=1`,
+          );
+          const scopeRes = await f.call(
+            actor,
+            `/admin/evaluations?${prefix}sortBy=scope&sortDirection=desc&limit=100&page=1`,
+          );
+          expect(prismaRes.status).toBe(200);
+          expect(scopeRes.status).toBe(200);
+          expect(scopeRes.body.meta.total).toBe(prismaRes.body.meta.total);
+          expect(
+            scopeRes.body.data.map((r: { id: string }) => r.id).sort(),
+          ).toEqual(prismaRes.body.data.map((r: { id: string }) => r.id).sort());
+
+          // Page beyond total still preserves exact txTotal (#104)
+          const beyondRes = await f.call(
+            actor,
+            `/admin/evaluations?${prefix}sortBy=scope&sortDirection=desc&limit=5&page=99`,
+          );
+          expect(beyondRes.status).toBe(200);
+          expect(beyondRes.body.meta.total).toBe(prismaRes.body.meta.total);
+          expect(beyondRes.body.data).toEqual([]);
+        }
+      }
     });
   });
 });

@@ -4,8 +4,8 @@ import { JudgeQueueQueryDto, SaveEvaluationDto } from '../dtos/evaluations.dto';
 import { EvaluationsRepository } from '../repositories/evaluations.repository';
 import { openStoredFile } from '../utils/private-storage';
 import {
-  CACHE_PREFIXES,
-  invalidatePublicCachePrefixes,
+  invalidatePublicCacheForMutation,
+  type PublicCacheMutationEffects,
 } from '../utils/public-cache';
 import { RedisService } from './redis.service';
 
@@ -48,16 +48,19 @@ export class EvaluationsService {
     productId: string,
     input: SaveEvaluationDto,
   ) {
+    const effects: PublicCacheMutationEffects = {};
     const saved = await this.repository.saveDraft(
       judgeId,
       productId,
       input.scores,
       input.versionToken,
+      effects,
     );
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
+    if (effects.publicStatusChanged) {
+      await invalidatePublicCacheForMutation(this.redis, {
+        kind: 'public-products',
+      });
+    }
     return saved;
   }
 
@@ -67,10 +70,9 @@ export class EvaluationsService {
       productId,
       versionToken,
     );
-    await invalidatePublicCachePrefixes(
-      this.redis,
-      CACHE_PREFIXES.PUBLIC_PRODUCTS,
-    );
+    await invalidatePublicCacheForMutation(this.redis, {
+      kind: 'public-products',
+    });
     return submitted;
   }
 

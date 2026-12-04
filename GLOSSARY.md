@@ -12,7 +12,7 @@ Các thuật ngữ nghiệp vụ dùng trong hệ thống đăng ký và đánh 
 
 **Quản trị**: Người có toàn bộ quyền trong hệ thống.
 
-Một tài khoản có thể đảm nhiệm nhiều vai trò, nhưng vai trò Người dùng và Giám khảo phải thuộc hai tài khoản khác nhau.
+Tài khoản Người dùng tách biệt với tài khoản nội bộ. Một tài khoản nội bộ có thể đảm nhiệm một hoặc nhiều vai trò giữa Chủ trì, Giám khảo và Quản trị, nhưng không kiêm vai trò Người dùng.
 
 ## Phân loại
 

@@ -12,7 +12,7 @@ import {
   UseInterceptors,
   StreamableFile,
 } from '@nestjs/common';
-import { StaffPermission } from '@prisma/client';
+import { STAFF_PERMISSION } from '@ocop/shared';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -33,7 +33,8 @@ import {
   ReopenProductDto,
   ReturnProductDto,
 } from '../dtos/admin-products.dto';
-import { AdminService } from '../services/admin.service';
+import { AdminProductsService } from '../services/admin-products.service';
+import { PrintDataService } from '../services/print-data.service';
 import { ProductsService } from '../services/products.service';
 import { CleanupRejectedUploadInterceptor } from '../interceptors/cleanup-rejected-upload.interceptor';
 import type { AuthenticatedPrincipal } from '../types/auth';
@@ -43,82 +44,91 @@ import { requestMeta } from '../utils/request-meta';
 
 @ApiTags('Admin products')
 @ApiBearerAuth()
-@Permissions(StaffPermission.MANAGE)
+@Permissions(STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF)
 @Controller('admin/products')
 export class AdminProductsController {
   constructor(
-    private readonly admin: AdminService,
+    private readonly adminProducts: AdminProductsService,
     private readonly products: ProductsService,
+    private readonly printData: PrintDataService,
   ) {}
 
   @Get()
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   list(
     @Query() query: AdminProductQueryDto,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.listProducts(
+    return this.adminProducts.listProducts(
       query,
-      principal.staffPermissions.includes(StaffPermission.MANAGE),
+      principal.staffPermissions.includes(
+        STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+      ),
     );
   }
 
   @Get(':id')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   detail(
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.productDetail(
+    return this.adminProducts.productDetail(
       id,
-      principal.staffPermissions.includes(StaffPermission.MANAGE),
+      principal.staffPermissions.includes(
+        STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+      ),
     );
   }
 
   @Get(':id/results')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   results(
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.productResults(
+    return this.adminProducts.productResults(
       id,
-      principal.staffPermissions.includes(StaffPermission.MANAGE),
+      principal.staffPermissions.includes(
+        STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+      ),
     );
   }
 
   @Get(':id/registration-print-data')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   registrationPrintData(
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.productRegistrationPrintData(id, principal);
+    return this.printData.productRegistrationPrintData(id, principal);
   }
 
   @Get(':id/results/print-data')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   resultsPrintData(
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.productResultsPrintData(id, principal);
+    return this.printData.productResultsPrintData(id, principal);
   }
 
   @Get(':id/attachments')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   attachments(
     @Param('id') id: string,
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
-    return this.admin.productAttachments(
+    return this.adminProducts.productAttachments(
       id,
-      principal.staffPermissions.includes(StaffPermission.MANAGE),
+      principal.staffPermissions.includes(
+        STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+      ),
     );
   }
 
   @Get(':id/attachments/:attachmentId')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   async attachment(
     @Param('id') id: string,
     @Param('attachmentId') attachmentId: string,
@@ -130,7 +140,7 @@ export class AdminProductsController {
   }
 
   @Post(':id/approve')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.PRODUCT_REVIEW)
   @ResponseMessage('Duyệt hồ sơ sản phẩm thành công')
   approve(
     @Param('id') id: string,
@@ -138,11 +148,16 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Req() request: Request,
   ) {
-    return this.admin.approveProduct(id, body, principal, requestMeta(request));
+    return this.adminProducts.approveProduct(
+      id,
+      body,
+      principal,
+      requestMeta(request),
+    );
   }
 
   @Post(':id/return')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.PRODUCT_REVIEW)
   @ResponseMessage('Trả lại hồ sơ sản phẩm thành công')
   returnProduct(
     @Param('id') id: string,
@@ -150,11 +165,16 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Req() request: Request,
   ) {
-    return this.admin.returnProduct(id, body, principal, requestMeta(request));
+    return this.adminProducts.returnProduct(
+      id,
+      body,
+      principal,
+      requestMeta(request),
+    );
   }
 
   @Post(':id/publish-results')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.RESULT_PUBLISH)
   @ResponseMessage('Công bố kết quả chấm điểm thành công')
   publishResults(
     @Param('id') id: string,
@@ -162,7 +182,7 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Req() request: Request,
   ) {
-    return this.admin.publishProductResults(
+    return this.adminProducts.publishProductResults(
       id,
       body,
       principal,
@@ -171,7 +191,7 @@ export class AdminProductsController {
   }
 
   @Post(':id/reopen')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.RESULT_PUBLISH)
   @ResponseMessage('Mở lại hồ sơ sản phẩm thành công')
   reopen(
     @Param('id') id: string,
@@ -179,17 +199,28 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Req() request: Request,
   ) {
-    return this.admin.reopenProduct(id, body, principal, requestMeta(request));
+    return this.adminProducts.reopenProduct(
+      id,
+      body,
+      principal,
+      requestMeta(request),
+    );
+  }
+
+  @Get(':id/approval-judges')
+  @Permissions(STAFF_PERMISSION.PRODUCT_REVIEW)
+  approvalJudges(@Param('id') id: string) {
+    return this.adminProducts.listApprovalJudgesForProduct(id);
   }
 
   @Get(':id/eligible-judges')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.JUDGE_ASSIGN)
   eligibleJudges(@Param('id') id: string) {
-    return this.admin.listEligibleJudgesForProduct(id);
+    return this.adminProducts.listEligibleJudgesForProduct(id);
   }
 
   @Post(':id/assignments')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.JUDGE_ASSIGN)
   @ResponseMessage('Cập nhật phân công giám khảo thành công')
   addAssignment(
     @Param('id') id: string,
@@ -197,7 +228,7 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Req() request: Request,
   ) {
-    return this.admin.addProductJudgeAssignment(
+    return this.adminProducts.addProductJudgeAssignment(
       id,
       body,
       principal,
@@ -206,7 +237,7 @@ export class AdminProductsController {
   }
 
   @Delete(':id/assignments/:judgeId')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.JUDGE_ASSIGN)
   @ResponseMessage('Gỡ giám khảo khỏi hồ sơ thành công')
   removeAssignment(
     @Param('id') id: string,
@@ -215,7 +246,7 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Req() request: Request,
   ) {
-    return this.admin.removeProductJudgeAssignment(
+    return this.adminProducts.removeProductJudgeAssignment(
       id,
       judgeId,
       body,
@@ -225,7 +256,7 @@ export class AdminProductsController {
   }
 
   @Post(':id/evaluations/:evaluationId/reopen')
-  @Permissions(StaffPermission.VIEW)
+  @Permissions(STAFF_PERMISSION.JUDGE_ASSIGN)
   @ResponseMessage('Mở lại phiếu chấm điểm thành công')
   reopenEvaluation(
     @Param('id') id: string,
@@ -234,7 +265,7 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Req() request: Request,
   ) {
-    return this.admin.reopenEvaluation(
+    return this.adminProducts.reopenEvaluation(
       id,
       evaluationId,
       body,

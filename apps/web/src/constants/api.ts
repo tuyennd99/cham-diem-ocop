@@ -63,6 +63,8 @@ export const API = {
     userResetPassword: (id: string) => `/admin/users/${seg(id)}/reset-password`,
     organizationUnits: '/admin/organization-units',
     organizationUnit: (id: string) => `/admin/organization-units/${seg(id)}`,
+    roles: '/admin/roles',
+    role: (id: string) => `/admin/roles/${seg(id)}`,
     categories: '/admin/categories',
     category: (id: string) => `/admin/categories/${seg(id)}`,
     localities: '/admin/localities',
@@ -82,6 +84,7 @@ export const API = {
     productReturn: (id: string) => `/admin/products/${seg(id)}/return`,
     productPublishResults: (id: string) => `/admin/products/${seg(id)}/publish-results`,
     productReopen: (id: string) => `/admin/products/${seg(id)}/reopen`,
+    productApprovalJudges: (id: string) => `/admin/products/${seg(id)}/approval-judges`,
     productEligibleJudges: (id: string) => `/admin/products/${seg(id)}/eligible-judges`,
     productAssignments: (id: string) => `/admin/products/${seg(id)}/assignments`,
     productAssignment: (id: string, judgeId: string) =>

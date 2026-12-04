@@ -10,17 +10,13 @@ import {
   MinLength,
 } from 'class-validator';
 
+import { enumValues } from '@ocop/shared';
 import { GOOGLE_AUTH_INTENT, type GoogleAuthIntent } from '../constants/auth';
 import {
   normalizedEmail,
   trimNullableOptional,
   trimRequired,
 } from './common.dto';
-
-const googleAuthIntents = [
-  GOOGLE_AUTH_INTENT.LOGIN,
-  GOOGLE_AUTH_INTENT.REGISTER,
-] as const;
 
 export class EmailDto {
   @ApiProperty({ format: 'email', maxLength: 320 })
@@ -43,8 +39,8 @@ export class GoogleLoginDto {
   @MaxLength(16384)
   credential!: string;
 
-  @ApiProperty({ enum: googleAuthIntents })
-  @IsIn(googleAuthIntents)
+  @ApiProperty({ enum: [...enumValues(GOOGLE_AUTH_INTENT)] })
+  @IsIn(enumValues(GOOGLE_AUTH_INTENT))
   intent!: GoogleAuthIntent;
 }
 

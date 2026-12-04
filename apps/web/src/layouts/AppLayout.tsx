@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { STAFF_PERMISSION } from '@ocop/shared';
+import { accessOf } from '@ocop/shared';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { Tooltip } from 'radix-ui';
 import { ADMIN_SIDEBAR_COLLAPSED_STORAGE_KEY } from '../constants/auth';
-import { homeFor, setSession, useSession } from '../lib/auth';
-import { hasStaffPermission } from '../lib/session-contract';
+import { setSession, useSession } from '../lib/auth';
 import { WorkspaceSidebar } from './workspace/WorkspaceSidebar';
 import { WorkspaceTopbar } from './workspace/WorkspaceTopbar';
 
@@ -24,12 +23,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
     : pathname.startsWith('/my')
       ? 'comfortable'
       : undefined;
-  const role = session?.user.role;
-  const permissions = session?.user.staffPermissions ?? [];
-  const canView = hasStaffPermission(session?.user, STAFF_PERMISSION.VIEW);
-  const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.MANAGE);
-  const canScore = hasStaffPermission(session?.user, STAFF_PERMISSION.SCORE);
-  const homePath = role ? homeFor(role, permissions) : '/';
+  const access = accessOf(session?.user);
+  const homePath = access.homePath;
 
   const toggleSidebar = useCallback(() => {
     setSidebarCollapsed((prev) => {
@@ -70,20 +65,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
           homePath={homePath}
           collapsed={sidebarCollapsed}
           onToggleCollapse={toggleSidebar}
-          role={role}
-          canView={canView}
-          canManage={canManage}
-          canScore={canScore}
+          access={access}
           onLogout={handleLogout}
         />
         <div className='application-main'>
           <WorkspaceTopbar
             fullName={session?.user.fullName}
             email={session?.user.email}
-            role={role}
-            canView={canView}
-            canManage={canManage}
-            canScore={canScore}
+            access={access}
             onLogout={handleLogout}
           />
           <main className='application-content' id='content'>

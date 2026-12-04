@@ -1,5 +1,10 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
-import { EvaluationStatus, ProductStatus } from '@prisma/client';
+import {
+  EvaluationStatus,
+  ProductStatus,
+  StaffPermission,
+  UserKind,
+} from '@prisma/client';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,6 +13,24 @@ import { PrismaService } from '../prisma/prisma.service';
 import { openStoredFile } from '../utils/private-storage';
 import { EvaluationsRepository } from './evaluations.repository';
 import { recomputeProductResult } from '../utils/evaluation-result';
+
+const activeJudgeAuth = {
+  kind: UserKind.STAFF,
+  isActive: true,
+  verified: true,
+  userRoles: [
+    {
+      role: {
+        id: 'role-judge',
+        code: 'JUDGE',
+        name: 'Giám khảo',
+        isSystem: true,
+        isActive: true,
+        permissions: [StaffPermission.PRODUCT_SCORE],
+      },
+    },
+  ],
+};
 
 describe('EvaluationsRepository.getEvaluation', () => {
   it('stores a server-created fixed submission snapshot with assigned criteria and unit at submit time', async () => {
@@ -36,6 +59,9 @@ describe('EvaluationsRepository.getEvaluation', () => {
       completedAt: null,
       categoryId: 'category-1',
       attachments: [],
+      judgeAssignments: [],
+      _count: { judgeAssignments: 0 },
+      evaluations: [],
       category: {
         id: 'category-1',
         name: 'Category',
@@ -60,13 +86,28 @@ describe('EvaluationsRepository.getEvaluation', () => {
       option,
     };
     const assignment = {
+      judgeId: 'judge-1',
+      categoryId: 'category-1',
       criterionIds: ['criterion-1'],
-      judge: { id: 'judge-1', fullName: 'Judge', organizationUnit: unit },
+      judge: {
+        id: 'judge-1',
+        fullName: 'Judge',
+        organizationUnit: unit,
+        ...activeJudgeAuth,
+      },
     };
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
       product: {
         findUnique: jest.fn().mockResolvedValue(product),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'product-1',
+            categoryId: 'category-1',
+            _count: { judgeAssignments: 0 },
+            judgeAssignments: [],
+          },
+        ]),
         update: jest.fn(
           (_args: {
             where: unknown;
@@ -206,6 +247,9 @@ describe('EvaluationsRepository.getEvaluation', () => {
       completedAt: null,
       categoryId: 'category-1',
       attachments: [],
+      judgeAssignments: [],
+      _count: { judgeAssignments: 0 },
+      evaluations: [],
       category: {
         id: 'category-1',
         name: 'Category',
@@ -230,13 +274,28 @@ describe('EvaluationsRepository.getEvaluation', () => {
       option,
     };
     const assignment = {
+      judgeId: 'judge-1',
+      categoryId: 'category-1',
       criterionIds: ['criterion-1'],
-      judge: { id: 'judge-1', fullName: 'Judge', organizationUnit: unit },
+      judge: {
+        id: 'judge-1',
+        fullName: 'Judge',
+        organizationUnit: unit,
+        ...activeJudgeAuth,
+      },
     };
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
       product: {
         findUnique: jest.fn().mockResolvedValue(product),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'product-1',
+            categoryId: 'category-1',
+            _count: { judgeAssignments: 0 },
+            judgeAssignments: [],
+          },
+        ]),
         update: jest.fn().mockResolvedValue({}),
       },
       productJudgeAssignment: {
@@ -315,6 +374,9 @@ describe('EvaluationsRepository.getEvaluation', () => {
       name: 'Sản phẩm OCOP',
       description: null,
       formData: {},
+      judgeAssignments: [],
+      _count: { judgeAssignments: 0 },
+      evaluations: [{ status: EvaluationStatus.SUBMITTED }],
       category: {
         id: 'category-1',
         name: 'Thực phẩm',
@@ -339,15 +401,17 @@ describe('EvaluationsRepository.getEvaluation', () => {
     };
     const database = {
       product: { findUnique: jest.fn().mockResolvedValue(product) },
-      productJudgeAssignment: {
-        findUnique: jest.fn().mockResolvedValue(null),
-        count: jest.fn().mockResolvedValue(0),
-      },
       judgeAssignment: {
         findUnique: jest.fn().mockResolvedValue({
           judgeId: 'judge-1',
           categoryId: 'category-1',
           criterionIds: ['criterion-1'],
+          judge: {
+            id: 'judge-1',
+            fullName: 'Judge',
+            organizationUnit: null,
+            ...activeJudgeAuth,
+          },
         }),
       },
       evaluation: {
@@ -374,7 +438,7 @@ describe('EvaluationsRepository.getEvaluation', () => {
     expect(result.product.category).not.toHaveProperty('criteriaSet');
   });
 
-  it('recomputeProductResult filters assignments to active judges only', async () => {
+  it('recomputeProductResult completes a legacy product using resolved roster scores', async () => {
     const tx = {
       product: {
         findUnique: jest.fn().mockResolvedValue({
@@ -387,6 +451,14 @@ describe('EvaluationsRepository.getEvaluation', () => {
             },
           },
         }),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'product-1',
+            categoryId: 'category-1',
+            _count: { judgeAssignments: 0 },
+            judgeAssignments: [],
+          },
+        ]),
         update: jest.fn(
           (_args: {
             where: unknown;
@@ -406,10 +478,9 @@ describe('EvaluationsRepository.getEvaluation', () => {
       judgeAssignment: {
         findMany: jest
           .fn()
-          .mockResolvedValue([{ judgeId: 'judge-1', criterionIds: [] }]),
-      },
-      productJudgeAssignment: {
-        findMany: jest.fn().mockResolvedValue([]),
+          .mockResolvedValue([
+            { categoryId: 'category-1', judgeId: 'judge-1', criterionIds: [] },
+          ]),
       },
       evaluation: {
         count: jest.fn().mockResolvedValue(1),
@@ -431,20 +502,6 @@ describe('EvaluationsRepository.getEvaluation', () => {
 
     await recomputeProductResult(tx as never, 'product-1', 'judge-1');
 
-    expect(tx.judgeAssignment.findMany).toHaveBeenCalledWith({
-      where: {
-        categoryId: 'category-1',
-        judge: {
-          is: {
-            role: { not: 'REGISTRANT' },
-            staffPermissions: { has: 'SCORE' },
-            isActive: true,
-            verified: true,
-          },
-        },
-      },
-      select: { judgeId: true, criterionIds: true },
-    });
     const update = tx.product.update.mock.calls[0]?.[0];
     expect(update).toMatchObject({
       where: { id: 'product-1' },
@@ -469,10 +526,19 @@ describe('EvaluationsRepository.getEvaluation', () => {
         findUnique: jest.fn().mockResolvedValue({
           status: ProductStatus.COMPLETED,
           completedAt: null,
+          categoryId: 'category-1',
         }),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'product-1',
+            categoryId: 'category-1',
+            _count: { judgeAssignments: 0 },
+            judgeAssignments: [],
+          },
+        ]),
         update: jest.fn(),
       },
-      productJudgeAssignment: { findMany: jest.fn().mockResolvedValue([]) },
+      judgeAssignment: { findMany: jest.fn().mockResolvedValue([]) },
       productStatusEvent: { aggregate: jest.fn(), create: jest.fn() },
     };
 
@@ -609,6 +675,9 @@ describe('EvaluationsRepository.listQueue', () => {
         id: 'product-1',
         status: ProductStatus.SCORING,
         categoryId: 'category-1',
+        judgeAssignments: [],
+        _count: { judgeAssignments: 0 },
+        evaluations: [],
         category: {
           id: 'category-1',
           name: 'Category',
@@ -639,10 +708,6 @@ describe('EvaluationsRepository.listQueue', () => {
       const db = {
         $queryRaw: jest.fn().mockResolvedValue([]),
         product: { findUnique: jest.fn().mockResolvedValue(product) },
-        productJudgeAssignment: {
-          findUnique: jest.fn().mockResolvedValue(null),
-          count: jest.fn().mockResolvedValue(0),
-        },
         judgeAssignment: {
           findUnique: jest.fn().mockResolvedValue({
             criterionIds: ['criterion-1'],
@@ -650,6 +715,7 @@ describe('EvaluationsRepository.listQueue', () => {
               id: 'judge-1',
               fullName: 'Judge',
               organizationUnit: null,
+              ...activeJudgeAuth,
             },
           }),
         },

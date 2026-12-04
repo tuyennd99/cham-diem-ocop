@@ -50,7 +50,26 @@ async function main() {
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: 'Asia/Ho_Chi_Minh' });
     await context.addInitScript(() => localStorage.setItem('ocop-session', JSON.stringify({
-      accessToken: 'local-print-fixture', user: { id: 'test', role: 'ADMIN', fullName: 'Kiểm thử bản in', verified: true },
+      accessToken: 'local-print-fixture',
+      user: {
+        id: 'test',
+        kind: 'STAFF',
+        roles: [
+          {
+            id: 'role-admin',
+            code: 'ADMIN',
+            name: 'Quản trị',
+            isSystem: true,
+            isActive: true,
+            permissions: ['ADMIN_VIEW', 'PRODUCT_WRITE_ON_BEHALF'],
+          },
+        ],
+        staffPermissions: ['ADMIN_VIEW', 'PRODUCT_WRITE_ON_BEHALF'],
+        fullName: 'Kiểm thử bản in',
+        verified: true,
+        organizationUnitId: null,
+        organizationUnit: null,
+      },
     })));
     await context.route((url) => url.pathname.startsWith('/api/'), async (route) => {
       const path = new URL(route.request().url()).pathname;

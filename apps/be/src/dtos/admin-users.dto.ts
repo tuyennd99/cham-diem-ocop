@@ -7,7 +7,6 @@ import {
   IsArray,
   IsBoolean,
   IsEmail,
-  IsEnum,
   IsIn,
   IsInt,
   IsOptional,
@@ -18,26 +17,27 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import type {
-  AdminUserQuery,
-  AdminUserSortBy,
-  CreateAdminUserInput,
-  ResetAdminUserPasswordInput,
-  UpdateAdminUserProfileInput,
-  UpdateAdminUserStatusInput,
-  CreateOrganizationUnitInput,
-  OrganizationUnitQuery,
-  OrganizationUnitSortBy,
-  SortDirection,
-  UpdateOrganizationUnitInput,
-} from '@ocop/shared';
-import { Role, StaffPermission } from '@prisma/client';
-import { USER_KIND, type UserKind } from '../constants/auth';
 import {
-  adminUserSortByValues,
-  organizationUnitSortByValues,
-  sortDirectionValues,
-} from '../constants/products';
+  ADMIN_USER_SORT_BY,
+  enumValues,
+  ORGANIZATION_UNIT_SORT_BY,
+  SORT_DIRECTION,
+  STAFF_PERMISSION,
+  USER_KIND,
+  type AdminUserQuery,
+  type AdminUserSortBy,
+  type CreateAdminUserInput,
+  type ResetAdminUserPasswordInput,
+  type StaffPermission,
+  type UpdateAdminUserProfileInput,
+  type UpdateAdminUserStatusInput,
+  type CreateOrganizationUnitInput,
+  type OrganizationUnitQuery,
+  type OrganizationUnitSortBy,
+  type SortDirection,
+  type UpdateOrganizationUnitInput,
+  type UserKind,
+} from '@ocop/shared';
 
 import {
   normalizedEmail,
@@ -86,14 +86,14 @@ export class OrganizationUnitsQueryDto implements OrganizationUnitQuery {
   @MaxLength(100)
   managingAgencyId?: string;
 
-  @ApiPropertyOptional({ enum: organizationUnitSortByValues })
+  @ApiPropertyOptional({ enum: [...enumValues(ORGANIZATION_UNIT_SORT_BY)] })
   @IsOptional()
-  @IsIn(organizationUnitSortByValues)
+  @IsIn(enumValues(ORGANIZATION_UNIT_SORT_BY))
   sortBy?: OrganizationUnitSortBy;
 
-  @ApiPropertyOptional({ enum: sortDirectionValues })
+  @ApiPropertyOptional({ enum: [...enumValues(SORT_DIRECTION)] })
   @IsOptional()
-  @IsIn(sortDirectionValues)
+  @IsIn(enumValues(SORT_DIRECTION))
   sortDirection?: SortDirection;
 }
 
@@ -217,15 +217,16 @@ export class AdminUsersQueryDto implements AdminUserQuery {
   @MaxLength(100)
   q?: string;
 
-  @ApiPropertyOptional({ enum: StaffPermission })
+  @ApiPropertyOptional({ enum: [...enumValues(STAFF_PERMISSION)] })
   @IsOptional()
-  @IsEnum(StaffPermission)
+  @IsIn(enumValues(STAFF_PERMISSION))
   permission?: StaffPermission;
 
-  @ApiPropertyOptional({ enum: Role })
+  @ApiPropertyOptional({ maxLength: 100 })
   @IsOptional()
-  @IsEnum(Role)
-  role?: Role;
+  @IsString()
+  @MaxLength(100)
+  roleId?: string;
 
   @ApiPropertyOptional({ maxLength: 100 })
   @IsOptional()
@@ -245,19 +246,19 @@ export class AdminUsersQueryDto implements AdminUserQuery {
   @IsBoolean()
   verified?: boolean;
 
-  @ApiPropertyOptional({ enum: USER_KIND })
+  @ApiPropertyOptional({ enum: [...enumValues(USER_KIND)] })
   @IsOptional()
-  @IsEnum(USER_KIND)
+  @IsIn(enumValues(USER_KIND))
   kind?: UserKind;
 
-  @ApiPropertyOptional({ enum: adminUserSortByValues })
+  @ApiPropertyOptional({ enum: [...enumValues(ADMIN_USER_SORT_BY)] })
   @IsOptional()
-  @IsIn(adminUserSortByValues)
+  @IsIn(enumValues(ADMIN_USER_SORT_BY))
   sortBy?: AdminUserSortBy;
 
-  @ApiPropertyOptional({ enum: sortDirectionValues })
+  @ApiPropertyOptional({ enum: [...enumValues(SORT_DIRECTION)] })
   @IsOptional()
-  @IsIn(sortDirectionValues)
+  @IsIn(enumValues(SORT_DIRECTION))
   sortDirection?: SortDirection;
 }
 
@@ -295,39 +296,19 @@ export class CreateAdminUserDto implements CreateAdminUserInput {
   organizationUnitId!: string;
 
   @ApiProperty({
-    enum: StaffPermission,
-    isArray: true,
+    type: [String],
     uniqueItems: true,
     minItems: 1,
-    maxItems: 3,
+    maxItems: 50,
   })
-  @ValidateIf(
-    (obj: CreateAdminUserDto) =>
-      !Array.isArray(obj.roles) ||
-      obj.roles.length === 0 ||
-      obj.staffPermissions !== undefined,
-  )
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(3)
+  @ArrayMaxSize(50)
   @ArrayUnique()
-  @IsEnum(StaffPermission, { each: true })
-  staffPermissions!: StaffPermission[];
-
-  @ApiPropertyOptional({
-    enum: Role,
-    isArray: true,
-    uniqueItems: true,
-    minItems: 1,
-    maxItems: 3,
-  })
-  @IsOptional()
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(3)
-  @ArrayUnique()
-  @IsEnum(Role, { each: true })
-  roles?: Role[];
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(100, { each: true })
+  roleIds!: string[];
 
   @ApiProperty({ minLength: 1, maxLength: 255 })
   @Transform(trimString)
