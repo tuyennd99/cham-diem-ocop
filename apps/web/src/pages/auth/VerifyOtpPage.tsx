@@ -32,7 +32,6 @@ export function VerifyOtpPage() {
   const [retrying, setRetrying] = useState(false);
   return (
     <AuthFrame
-      eyebrow='TÀI KHOẢN OCOP'
       title={
         state.kind === VERIFICATION_STATE_KIND.PENDING &&
         state.pending.mode === REGISTRATION_VERIFICATION_MODE.GOOGLE_LINK

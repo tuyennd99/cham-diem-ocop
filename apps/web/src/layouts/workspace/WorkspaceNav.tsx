@@ -63,6 +63,10 @@ export const WorkspaceNav = memo(function WorkspaceNav({
     STAFF_PERMISSION.CATALOG_MANAGE,
   ]);
 
+  const registrationsNavLabel = canSeeProductsNav
+    ? 'Danh sách phiếu chờ đánh giá'
+    : 'Duyệt phiếu đăng ký sản phẩm';
+
   return (
     <div className='admin-nav-groups'>
       {access.isRegistrant && (
@@ -79,10 +83,10 @@ export const WorkspaceNav = memo(function WorkspaceNav({
               <span>Hồ sơ của tôi</span>
             </Link>
           </NavItemTooltip>
-          <NavItemTooltip label='Tạo hồ sơ' enabled={tooltipEnabled}>
-            <Link to='/my/products/new' title='Tạo hồ sơ' onClick={onNavigate}>
+          <NavItemTooltip label='Tạo phiếu đăng ký sản phẩm' enabled={tooltipEnabled}>
+            <Link to='/my/products/new' title='Tạo phiếu đăng ký sản phẩm' onClick={onNavigate}>
               <FileText className='size-4' aria-hidden='true' />
-              <span>Tạo hồ sơ</span>
+              <span>Tạo phiếu đăng ký sản phẩm</span>
             </Link>
           </NavItemTooltip>
           <NavItemTooltip label='Cấu hình chung' enabled={tooltipEnabled}>
@@ -121,10 +125,10 @@ export const WorkspaceNav = memo(function WorkspaceNav({
               </Link>
             </NavItemTooltip>
           )}
-          <NavItemTooltip label='Phiếu đăng ký' enabled={tooltipEnabled}>
-            <Link to='/admin/registrations' title='Phiếu đăng ký' onClick={onNavigate}>
+          <NavItemTooltip label={registrationsNavLabel} enabled={tooltipEnabled}>
+            <Link to='/admin/registrations' title={registrationsNavLabel} onClick={onNavigate}>
               <FileText className='size-4' aria-hidden='true' />
-              <span>Phiếu đăng ký</span>
+              <span>{registrationsNavLabel}</span>
             </Link>
           </NavItemTooltip>
         </div>
@@ -132,10 +136,14 @@ export const WorkspaceNav = memo(function WorkspaceNav({
       {(canView || canScore) && (
         <div className='admin-nav-group'>
           <span className='admin-nav-group-label'>Đánh giá</span>
-          <NavItemTooltip label='Phiếu chấm OCOP' enabled={tooltipEnabled}>
-            <Link to='/admin/scoring-forms' title='Phiếu chấm OCOP' onClick={onNavigate}>
+          <NavItemTooltip label='Danh sách phiếu đã đánh giá' enabled={tooltipEnabled}>
+            <Link
+              to='/admin/scoring-forms'
+              title='Danh sách phiếu đã đánh giá'
+              onClick={onNavigate}
+            >
               <ClipboardCheck className='size-4' aria-hidden='true' />
-              <span>Phiếu chấm OCOP</span>
+              <span>Danh sách phiếu đã đánh giá</span>
             </Link>
           </NavItemTooltip>
           {canView && (
@@ -147,10 +155,10 @@ export const WorkspaceNav = memo(function WorkspaceNav({
             </NavItemTooltip>
           )}
           {canScore && (
-            <NavItemTooltip label='Hồ sơ được phân công' enabled={tooltipEnabled}>
-              <Link to='/judge' title='Hồ sơ được phân công' onClick={onNavigate}>
+            <NavItemTooltip label='Danh sách hồ sơ được phân công' enabled={tooltipEnabled}>
+              <Link to='/judge' title='Danh sách hồ sơ được phân công' onClick={onNavigate}>
                 <FileSpreadsheet className='size-4' aria-hidden='true' />
-                <span>Hồ sơ được phân công</span>
+                <span>Danh sách hồ sơ được phân công</span>
               </Link>
             </NavItemTooltip>
           )}

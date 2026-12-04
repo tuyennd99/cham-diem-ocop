@@ -323,7 +323,7 @@ describe('product-draft-editor pure state core (#107)', () => {
         mode: PRODUCT_WORKSPACE_MODE.OWNER,
         currentName: '',
       }),
-      'Tạo hồ sơ sản phẩm',
+      'Tạo phiếu đăng ký sản phẩm',
     );
     assert.equal(
       getProductEditorPageTitle({

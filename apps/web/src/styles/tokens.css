@@ -51,6 +51,37 @@
   --gold-text: oklch(0.476 0.103 61);
   --gold-soft: oklch(0.974 0.035 84);
   --danger: oklch(0.468 0.138 37);
+  --placeholder: oklch(0.49 0.034 153);
+  --border-dashed: oklch(0.73 0.025 150);
+  --header-bg: oklch(0.982 0.006 151 / 96%);
+  --footer-bg: oklch(0.24 0.042 153);
+  --footer-fg: oklch(0.97 0.006 150);
+  --footer-fg-soft: oklch(0.93 0.012 150);
+  --footer-muted: oklch(0.88 0.016 150);
+  --footer-border: oklch(0.46 0.038 150);
+  --media-dark-bg: oklch(0.19 0.02 150);
+  --note-muted: oklch(0.39 0.01 150);
+  --status-draft-bg: oklch(0.968 0.006 248);
+  --status-draft-border: oklch(0.869 0.016 250);
+  --status-draft-fg: oklch(0.372 0.044 257);
+  --status-draft-subtle-fg: oklch(0.446 0.043 257);
+  --status-draft-dot: oklch(0.554 0.046 257);
+  --status-submitted-bg: oklch(0.97 0.014 254);
+  --status-submitted-border: oklch(0.882 0.059 254);
+  --status-submitted-fg: oklch(0.424 0.199 265);
+  --status-submitted-dot: oklch(0.546 0.245 262);
+  --status-submitted-sky-bg: oklch(0.951 0.026 237);
+  --status-submitted-sky-border: oklch(0.901 0.058 231);
+  --status-submitted-sky-fg: oklch(0.5 0.134 243);
+  --status-approved-bg: oklch(0.984 0.014 180);
+  --status-approved-border: oklch(0.91 0.096 180);
+  --status-approved-fg: oklch(0.437 0.078 188);
+  --status-approved-dot: oklch(0.6 0.118 184);
+  --status-scoring-border: oklch(0.879 0.169 91);
+  --status-scoring-dot: oklch(0.666 0.179 58);
+  --status-completed-border: oklch(0.871 0.15 154);
+  --chart-pending: oklch(0.623 0.214 259);
+  --chart-missing: oklch(0.704 0.04 256);
   --background: var(--bg);
   --foreground: var(--fg);
   --card: var(--surface);
@@ -67,8 +98,6 @@
   --input: var(--border);
   --ring: var(--accent);
   --font-display: 'Lora', Charter, Georgia, 'Times New Roman', serif;
-  /* --font-body:
-    'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; */
   --font-body:
     'Google Sans Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
@@ -77,11 +106,17 @@
   --shadow-dialog: 0 24px 64px rgb(18 40 27 / 24%);
   font-family: var(--font-body);
   color: var(--fg);
+  caret-color: var(--accent);
   background: var(--bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--fg);
 }
 
 @layer base {
@@ -131,6 +166,16 @@
   h3,
   p {
     margin-top: 0;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   h1,
@@ -228,12 +273,12 @@
 
 .button-primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-foreground);
 }
 
 .button-primary:hover {
   background: var(--accent-hover);
-  color: #fff;
+  color: var(--accent-foreground);
 }
 
 .button-secondary {
@@ -342,13 +387,17 @@
 }
 
 .field input::placeholder {
-  color: #566b5d;
+  color: var(--placeholder);
   opacity: 1;
 }
 
 .field input:not([data-slot='combobox-input']):focus,
 .field select:focus,
-.field [data-slot='combobox-anchor'][data-focused] {
+.field [data-slot='combobox-anchor'][data-focused],
+.account-form [data-slot='combobox-anchor'][data-focused],
+.account-form [data-slot='combobox-anchor']:focus-within,
+[data-admin-ui='true'] [data-slot='combobox-anchor'][data-focused],
+[data-admin-ui='true'] [data-slot='combobox-anchor']:focus-within {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
   border-color: var(--accent);
@@ -377,7 +426,6 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-soft);
 }
@@ -417,7 +465,7 @@
   min-height: 26px;
   padding: 4px 9px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
 }
@@ -438,8 +486,8 @@
 }
 
 .status-received {
-  background: #eef2f5;
-  color: #334155;
+  background: var(--status-draft-bg);
+  color: var(--status-draft-fg);
 }
 
 .record-main h3 {
@@ -462,7 +510,7 @@
 
 .empty-state {
   padding: 28px;
-  border: 1px dashed #9caea1;
+  border: 1px dashed var(--border-dashed);
   border-radius: var(--radius-lg);
 }
 
@@ -592,13 +640,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+  html {
+    scroll-behavior: auto;
   }
 }
 
@@ -674,9 +717,13 @@
 }
 
 .field-error {
-  margin: -10px 0 0;
+  margin: 0;
   color: var(--danger);
   font-size: 13px;
+}
+
+.field > .field-error {
+  margin-top: -10px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -712,27 +759,27 @@
 }
 
 .status-badge.draft {
-  background-color: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
+  background-color: var(--status-draft-bg);
+  color: var(--status-draft-subtle-fg);
+  border: 1px solid var(--status-draft-border);
 }
 
 .status-badge.submitted {
-  background-color: #e0f2fe;
-  color: #0369a1;
-  border: 1px solid #bae6fd;
+  background-color: var(--status-submitted-sky-bg);
+  color: var(--status-submitted-sky-fg);
+  border: 1px solid var(--status-submitted-sky-border);
 }
 
 .status-badge.scoring {
   background-color: var(--gold-soft);
   color: var(--gold-text);
-  border: 1px solid #fde68a;
+  border: 1px solid var(--status-scoring-border);
 }
 
 .status-badge.completed {
   background-color: var(--accent-soft);
   color: var(--accent);
-  border: 1px solid #bbf7d0;
+  border: 1px solid var(--status-completed-border);
 }
 
 .pagination-actions {
@@ -779,29 +826,29 @@
 /* 1. DRAFT — Bản nháp / Phiếu nháp (Neutral Slate) */
 .badge.status-draft,
 .status-draft {
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  color: #334155;
+  background: var(--status-draft-bg);
+  border: 1px solid var(--status-draft-border);
+  color: var(--status-draft-fg);
 }
 
 .badge.status-draft::before,
 .status-draft::before {
-  background: #64748b;
+  background: var(--status-draft-dot);
 }
 
 /* 2. SUBMITTED — Chờ duyệt / Đã tiếp nhận (Administrative Cobalt Blue) */
 .badge.status-submitted,
 .status-submitted,
 .status-received {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1d4ed8;
+  background: var(--status-submitted-bg);
+  border: 1px solid var(--status-submitted-border);
+  color: var(--status-submitted-fg);
 }
 
 .badge.status-submitted::before,
 .status-submitted::before,
 .status-received::before {
-  background: #2563eb;
+  background: var(--status-submitted-dot);
 }
 
 /* 3. RETURNED — Đã trả lại / Bị trả lại (Warm Amber / Terracotta Warning) */
@@ -820,14 +867,14 @@
 /* 4. APPROVED — Đã duyệt (Teal / Cyan) */
 .badge.status-approved,
 .status-approved {
-  background: #f0fdfa;
-  border: 1px solid #99f6e4;
-  color: #0f766e;
+  background: var(--status-approved-bg);
+  border: 1px solid var(--status-approved-border);
+  color: var(--status-approved-fg);
 }
 
 .badge.status-approved::before,
 .status-approved::before {
-  background: #0d9488;
+  background: var(--status-approved-dot);
 }
 
 /* 5. SCORING — Đang chấm / Đang đánh giá (Warm Gold / Brown) */
@@ -835,14 +882,14 @@
 .status-scoring,
 .status-evaluating {
   background: var(--gold-soft);
-  border: 1px solid #fcd34d;
+  border: 1px solid var(--status-scoring-border);
   color: var(--gold-text);
 }
 
 .badge.status-scoring::before,
 .status-scoring::before,
 .status-evaluating::before {
-  background: #d97706;
+  background: var(--status-scoring-dot);
 }
 
 /* 6. COMPLETED — Hoàn tất / Đã hoàn tất / Đã xếp hạng (OCOP Green) */
@@ -850,7 +897,7 @@
 .status-completed,
 .status-ranked {
   background: var(--accent-soft);
-  border: 1px solid #86efac;
+  border: 1px solid var(--status-completed-border);
   color: var(--accent);
 }
 

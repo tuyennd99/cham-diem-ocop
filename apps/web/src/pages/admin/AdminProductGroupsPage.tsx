@@ -113,11 +113,17 @@ export function AdminProductGroupsPage({
         accessorKey: 'name',
         header: 'Danh mục sản phẩm',
         meta: { isRowHeader: true, cellClassName: 'font-normal' },
-        cell: ({ row }) => (
-          <div className='text-fg min-w-[14rem] leading-snug font-semibold'>
-            {row.original.name}
-          </div>
-        ),
+        cell: ({ row }) => {
+          const path = [row.original.groupName, row.original.subGroupName]
+            .filter(Boolean)
+            .join(' → ');
+          return (
+            <div className='min-w-[14rem] leading-snug'>
+              <div className='text-fg font-semibold'>{row.original.name}</div>
+              {path && <div className='text-muted mt-0.5 text-xs'>{path}</div>}
+            </div>
+          );
+        },
       },
       {
         id: 'managingAgencies',

@@ -40,7 +40,7 @@ export function BlankCriteriaPrintPreviewPage({ criteriaSetId }: { criteriaSetId
     <section className='print-preview-page'>
       <PrintPageToolbar
         backTo='/admin/scoring-forms'
-        backLabel='Phiếu chấm OCOP'
+        backLabel='Danh sách phiếu đã đánh giá'
         title='Xem trước Mẫu phiếu trắng A4'
       />
       {isPending && <PageSpin />}

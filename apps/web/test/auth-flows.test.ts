@@ -16,6 +16,8 @@ import {
   submitGoogleProfileFlow,
   submitRegistrationFlow,
   submitVerifyOtpFlow,
+  validateLoginForm,
+  validateRegisterForm,
 } from '../src/lib/auth-flows';
 import type {
   PendingRegistration,
@@ -216,6 +218,80 @@ describe('auth-flows (#98)', () => {
         toastMessage: 'Đã gửi mã OTP xác thực tới email.',
       });
     });
+
+    it('navigates directly to /login without pending storage when OTP is disabled', async () => {
+      const store = makeStorageDeps();
+      store.writePendingEmail(makePending());
+      const outcome = await submitRegistrationFlow(
+        {
+          fullName: 'Direct User',
+          email: 'direct@example.invalid',
+          phone: '0912345678',
+          password: 'ValidPassword1!',
+        },
+        {
+          clearPendingEmail: store.clearPendingEmail,
+          writePendingEmail: store.writePendingEmail,
+          validatePasswordBytes,
+          register: async () => ({
+            data: {
+              email: 'direct@example.invalid',
+              registered: true,
+              message: 'Registration completed',
+            },
+          }),
+        },
+      );
+      assert.equal(store.getPending(), null);
+      assert.deepEqual(outcome, {
+        ok: true,
+        navigateTo: '/login',
+        toastMessage: 'Đăng ký thành công. Vui lòng đăng nhập.',
+      });
+    });
+
+    it('validates login and register fields for empty, invalid format, length, and UTF-8 bytes', () => {
+      assert.deepEqual(validateLoginForm({ email: '   ', password: '' }), {
+        email: 'Vui lòng nhập email.',
+        password: 'Vui lòng nhập mật khẩu.',
+      });
+      assert.deepEqual(validateLoginForm({ email: 'not-an-email', password: 'a'.repeat(73) }), {
+        email: 'Vui lòng nhập địa chỉ email hợp lệ.',
+        password: 'Mật khẩu tối đa 72 ký tự.',
+      });
+      assert.deepEqual(validateLoginForm({ email: ' user@example.vn ', password: 'secret' }), {});
+
+      assert.deepEqual(
+        validateRegisterForm({
+          fullName: '   ',
+          email: 'bad@',
+          phone: '0912abc',
+          password: 'short',
+        }),
+        {
+          fullName: 'Vui lòng nhập tên người đăng ký hoặc đơn vị.',
+          email: 'Vui lòng nhập địa chỉ email hợp lệ.',
+          phone: 'Số điện thoại chứa ký tự không hợp lệ.',
+          password: 'Mật khẩu phải có ít nhất 8 ký tự.',
+        },
+      );
+      const utf8Errors = validateRegisterForm({
+        fullName: 'HTX A',
+        email: 'a@example.vn',
+        phone: '+84 912-345.678',
+        password: 'Đ'.repeat(37),
+      });
+      assert.match(utf8Errors.password ?? '', /72 byte UTF-8/);
+      assert.deepEqual(
+        validateRegisterForm({
+          fullName: 'HTX A',
+          email: 'a@example.vn',
+          phone: '',
+          password: 'ValidPassword1!',
+        }),
+        {},
+      );
+    });
   });
 
   describe('resolveGoogleResultFlow & submitGoogleProfileFlow', () => {
@@ -348,6 +424,29 @@ describe('auth-flows (#98)', () => {
       assert.deepEqual(store.getPending(), {
         ...registrationData,
         mode: REGISTRATION_VERIFICATION_MODE.REGISTER,
+      });
+
+      const directGoogleOutcome = await submitGoogleProfileFlow(
+        profile,
+        { fullName: 'Confirmed Direct', phone: '' },
+        activeController.signal,
+        {
+          clearPendingEmail: store.clearPendingEmail,
+          writePendingEmail: store.writePendingEmail,
+          googleRegister: async () => ({
+            data: {
+              email: 'owner@example.invalid',
+              registered: true,
+              message: 'Registration completed',
+            },
+          }),
+        },
+      );
+      assert.equal(store.getPending(), null);
+      assert.deepEqual(directGoogleOutcome, {
+        kind: 'navigate',
+        to: '/login',
+        toastMessage: 'Đăng ký thành công. Vui lòng đăng nhập.',
       });
 
       // Simulate unmount while googleRegister is in flight: must keep newer OTP session and not navigate.

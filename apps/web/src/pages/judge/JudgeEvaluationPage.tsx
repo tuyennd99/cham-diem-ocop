@@ -329,7 +329,7 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
         backLink={
           <Link className='text-link inline-flex items-center gap-1 text-sm' to='/judge'>
             <ArrowLeft className='size-4' aria-hidden='true' />
-            <span>Hàng chờ chấm</span>
+            <span>Danh sách hồ sơ được phân công</span>
           </Link>
         }
         title={data.product.name}

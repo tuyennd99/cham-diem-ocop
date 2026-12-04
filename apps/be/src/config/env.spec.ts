@@ -1,4 +1,9 @@
-import { env, getRedisUrl, resetEnvCacheForTest } from './env';
+import {
+  env,
+  getRedisUrl,
+  isRegistrationOtpRequired,
+  resetEnvCacheForTest,
+} from './env';
 
 const baseEnv = {
   JWT_SECRET: '0123456789abcdef0123456789abcdef',
@@ -67,5 +72,22 @@ describe('env redisUrl', () => {
       else process.env.SMTP_FROM = prevFrom;
       resetEnvCacheForTest();
     }
+  });
+
+  it('defaults AUTH_REGISTRATION_OTP_REQUIRED to true and parses false/invalid values', () => {
+    expect(isRegistrationOtpRequired({})).toBe(true);
+    expect(
+      isRegistrationOtpRequired({ AUTH_REGISTRATION_OTP_REQUIRED: 'true' }),
+    ).toBe(true);
+    expect(
+      isRegistrationOtpRequired({ AUTH_REGISTRATION_OTP_REQUIRED: ' FALSE ' }),
+    ).toBe(false);
+    expect(
+      env({ ...baseEnv, AUTH_REGISTRATION_OTP_REQUIRED: 'false' })
+        .registrationOtpRequired,
+    ).toBe(false);
+    expect(() =>
+      isRegistrationOtpRequired({ AUTH_REGISTRATION_OTP_REQUIRED: 'yes' }),
+    ).toThrow('AUTH_REGISTRATION_OTP_REQUIRED must be "true" or "false"');
   });
 });

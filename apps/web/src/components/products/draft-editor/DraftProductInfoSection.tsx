@@ -2,6 +2,7 @@ import type { RegistrantFormData } from '@/types/registrant';
 import { ALL, PRODUCT_REGISTRATION_TYPE } from '@/constants/consts';
 import type { ProductEditorCategory } from '@/lib/product-editor-categories';
 import type { ProductDraftFieldErrorKey } from '@/lib/save-product-draft';
+import { CategoryCombobox } from '@/components/category-combobox';
 import { FormField } from '@/components/form-field';
 import {
   Combobox,
@@ -66,39 +67,25 @@ export function DraftProductInfoSection({
         <form.Field name='categoryId'>
           {(field: any) => (
             <FormField
-              label='Danh mục sản phẩm'
+              label='Loại sản phẩm'
               htmlFor='product-draft-5'
               required
               error={liveFieldErrors.categoryId}
             >
-              <Combobox
-                value={field.state.value || ALL}
+              <CategoryCombobox
+                id='product-draft-5'
+                value={field.state.value}
                 disabled={busy}
-                onValueChange={(value) => field.handleChange(value === ALL ? '' : value)}
-              >
-                <ComboboxAnchor>
-                  <ComboboxInput
-                    id='product-draft-5'
-                    placeholder='Chọn danh mục sản phẩm'
-                    onBlur={field.handleBlur}
-                  />
-                  <ComboboxTrigger />
-                </ComboboxAnchor>
-                <ComboboxContent>
-                  <ComboboxEmpty>Không tìm thấy danh mục.</ComboboxEmpty>
-                  <ComboboxItem value={ALL}>Chọn danh mục sản phẩm</ComboboxItem>
-                  {categories.map((item) => (
-                    <ComboboxItem key={item.id} value={item.id} disabled={item.unavailable}>
-                      {item.name}
-                      {item.unavailable ? ' · Đã ngừng sử dụng' : ''}
-                    </ComboboxItem>
-                  ))}
-                </ComboboxContent>
-              </Combobox>
+                categories={categories}
+                allowAll={false}
+                placeholder='Chọn loại sản phẩm'
+                onBlur={field.handleBlur}
+                onValueChange={(value) => field.handleChange(value)}
+              />
               {categories.some((item) => item.id === field.state.value && item.unavailable) && (
                 <p role='status' className='form-note'>
-                  Danh mục của bản nháp đã ngừng sử dụng. Hồ sơ vẫn được lưu và chỉnh sửa; hãy chọn
-                  danh mục đang hoạt động trước khi nộp.
+                  Loại sản phẩm của bản nháp đã ngừng sử dụng. Hồ sơ vẫn được lưu và chỉnh sửa; hãy
+                  chọn loại sản phẩm đang hoạt động trước khi nộp.
                 </p>
               )}
             </FormField>

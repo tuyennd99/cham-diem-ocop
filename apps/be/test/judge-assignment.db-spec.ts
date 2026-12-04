@@ -428,7 +428,8 @@ describe('judge-assignment module policy & regressions (#82)', () => {
       );
       expect(addInactiveUnitJudge.status).toBe(400);
 
-      // Auto-approve on category with zero active agencies assigns 0 judges (never assigns all)
+      // Category with zero active agencies: approval requires >= 1 judge,
+      // and Chair can inspect /approval-judges then approve with explicit judgeIds.
       const noActiveAgencyCategory = await prisma.productCategory.create({
         data: {
           name: `Category No Active Agency ${suffix}`,
@@ -453,8 +454,46 @@ describe('judge-assignment module policy & regressions (#82)', () => {
         'POST',
         { reason: 'Duyệt phân loại không có cơ quan hoạt động' },
       );
-      expect(noAgencyApprove.status).toBe(201);
-      expect(noAgencyApprove.body.data.judgeAssignments).toEqual([]);
+      expect(noAgencyApprove.status).toBe(400);
+
+      const emptyJudgesApprove = await f.call(
+        'viewer',
+        `/admin/products/${noAgencyProd.id}/approve`,
+        'POST',
+        { reason: 'Thử duyệt rỗng giám khảo', judgeIds: [] },
+      );
+      expect(emptyJudgesApprove.status).toBe(400);
+
+      const candidatesRes = await f.call(
+        'viewer',
+        `/admin/products/${noAgencyProd.id}/approval-judges`,
+        'GET',
+      );
+      expect(candidatesRes.status).toBe(200);
+      const autoCandidate = (
+        candidatesRes.body.data as Array<{ id: string; isRecommended: boolean }>
+      ).find((j) => j.id === judgeAuto.id);
+      expect(autoCandidate).toEqual(
+        expect.objectContaining({ id: judgeAuto.id, isRecommended: false }),
+      );
+
+      const explicitApprove = await f.call(
+        'viewer',
+        `/admin/products/${noAgencyProd.id}/approve`,
+        'POST',
+        {
+          reason: 'Duyệt với giám khảo chọn thủ công',
+          judgeIds: [judgeAuto.id],
+        },
+      );
+      expect(explicitApprove.status).toBe(201);
+      expect(explicitApprove.body.data.judgeAssignments).toHaveLength(1);
+      expect(explicitApprove.body.data.judgeAssignments[0]).toMatchObject({
+        judgeId: judgeAuto.id,
+        isManual: true,
+        isActive: true,
+        mustSubmitToComplete: false,
+      });
     });
   });
 
@@ -569,6 +608,7 @@ describe('judge-assignment module policy & regressions (#82)', () => {
         adminProductsRepo.approveProduct(
           product.id,
           'Concurrent approve',
+          undefined,
           f.viewer.id,
           {},
           false,

@@ -127,6 +127,8 @@ describe('admin CRUD form contracts (#108)', () => {
     const category = {
       id: 'cat-1',
       name: 'Thực phẩm chế biến',
+      groupName: 'SẢN PHẨM THỰC PHẨM',
+      subGroupName: 'Thực phẩm chế biến',
       description: 'Nhóm 1',
       order: 1,
       isActive: true,
@@ -138,10 +140,14 @@ describe('admin CRUD form contracts (#108)', () => {
 
     const defaults = categoryDefaultValues(category);
     assert.deepEqual(defaults.managingAgencyIds, ['ag-1', 'ag-2']);
+    assert.equal(defaults.groupName, 'SẢN PHẨM THỰC PHẨM');
+    assert.equal(defaults.subGroupName, 'Thực phẩm chế biến');
 
     const created = buildCategoryPayload(
       {
         name: ' Thủ công mỹ nghệ ',
+        groupName: ' THỦ CÔNG MỸ NGHỆ ',
+        subGroupName: '  ',
         description: '',
         order: 3,
         isActive: true,
@@ -153,6 +159,8 @@ describe('admin CRUD form contracts (#108)', () => {
     assert.equal(created.ok, true);
     if (created.ok && created.kind === 'create') {
       assert.equal(created.payload.name, 'Thủ công mỹ nghệ');
+      assert.equal(created.payload.groupName, 'THỦ CÔNG MỸ NGHỆ');
+      assert.equal(created.payload.subGroupName, null);
       assert.deepEqual(created.payload.managingAgencyIds, ['ag-1']);
       assert.equal('isActive' in created.payload, false);
     }
@@ -164,6 +172,7 @@ describe('admin CRUD form contracts (#108)', () => {
     assert.equal(updated.ok, true);
     if (updated.ok && updated.kind === 'update') {
       assert.equal(updated.payload.isActive, false);
+      assert.equal(updated.payload.groupName, 'SẢN PHẨM THỰC PHẨM');
     }
   });
 });

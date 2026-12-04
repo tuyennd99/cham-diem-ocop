@@ -59,7 +59,7 @@ export function SiteHeader() {
           </span>
           <span className='brand-copy'>
             <strong>OCOP Đánh Giá</strong>
-            <span>Hệ thống đăng ký, chấm điểm và xếp hạng sản phẩm OCOP</span>
+            <span>Hệ thống chấm điểm sản phẩm OCOP tỉnh Cao Bằng</span>
           </span>
         </Link>
         <button
@@ -160,7 +160,7 @@ export function SiteHeader() {
                         <DropdownMenuItem asChild>
                           <Link to='/my/products/new' className='cursor-pointer'>
                             <FileText className='size-4' aria-hidden='true' />
-                            <span>Tạo hồ sơ mới</span>
+                            <span>Tạo phiếu đăng ký sản phẩm</span>
                           </Link>
                         </DropdownMenuItem>
                       </>
@@ -184,7 +184,9 @@ export function SiteHeader() {
                               <FileText className='size-4' aria-hidden='true' />
                             )}
                             <span>
-                              {canSeeProductsNav ? 'Danh sách sản phẩm' : 'Phiếu đăng ký'}
+                              {canSeeProductsNav
+                                ? 'Danh sách sản phẩm'
+                                : 'Duyệt phiếu đăng ký sản phẩm'}
                             </span>
                           </Link>
                         </DropdownMenuItem>
@@ -194,7 +196,7 @@ export function SiteHeader() {
                       <DropdownMenuItem asChild>
                         <Link to='/judge' className='cursor-pointer'>
                           <FileSpreadsheet className='size-4' aria-hidden='true' />
-                          <span>Hồ sơ được phân công</span>
+                          <span>Danh sách hồ sơ được phân công</span>
                         </Link>
                       </DropdownMenuItem>
                     )}
@@ -241,7 +243,7 @@ export function SiteFooter() {
       <div className='footer-grid container'>
         <div className='footer-brand'>
           <strong>OCOP Đánh Giá</strong>
-          <p>Hệ thống đăng ký, chấm điểm và xếp hạng sản phẩm OCOP.</p>
+          <p>Hệ thống chấm điểm sản phẩm OCOP tỉnh Cao Bằng.</p>
         </div>
         <div>
           <h2>Điều hướng</h2>

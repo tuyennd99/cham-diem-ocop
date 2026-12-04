@@ -628,6 +628,8 @@ export interface CatalogCriterion extends Omit<Criterion, "subCriteria"> {
 export interface AdminCategoryRecord {
   id: string;
   name: string;
+  groupName: string | null;
+  subGroupName: string | null;
   description: string | null;
   order: number;
   isActive: boolean;
@@ -669,6 +671,8 @@ export interface AdminCategoryQuery {
 
 export interface CreateAdminCategoryInput {
   name: string;
+  groupName?: string | null;
+  subGroupName?: string | null;
   description?: string | null;
   order?: number;
   managingAgencyIds?: string[];
@@ -677,6 +681,8 @@ export interface CreateAdminCategoryInput {
 
 export interface UpdateAdminCategoryInput {
   name?: string;
+  groupName?: string | null;
+  subGroupName?: string | null;
   description?: string | null;
   order?: number;
   isActive?: boolean;
@@ -912,7 +918,19 @@ export type RegistrationSnapshot =
 export interface ProductCategory {
   id: string;
   name: string;
+  groupName?: string | null;
+  subGroupName?: string | null;
   managingAgencies?: ManagingAgencySummary[];
+}
+
+export interface ApprovalJudgeCandidate {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  organizationUnitId: string | null;
+  organizationUnit: OrganizationUnitSummary | null;
+  isRecommended: boolean;
 }
 
 export interface ProductAttachment {

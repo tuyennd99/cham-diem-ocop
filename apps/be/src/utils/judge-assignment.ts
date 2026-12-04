@@ -5,7 +5,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EvaluationStatus, Prisma, ProductStatus } from '@prisma/client';
-import type { ManagingAgencySummary } from '@ocop/shared';
+import type {
+  ApprovalJudgeCandidate,
+  ManagingAgencySummary,
+} from '@ocop/shared';
 import type { PrismaService } from '../prisma/prisma.service';
 import {
   ACTIVE_JUDGE_WHERE,
@@ -83,7 +86,7 @@ export interface ProductScoringSummary {
   readonly pendingEvaluationCount: number;
 }
 
-const ELIGIBLE_JUDGE_SELECT = {
+export const ELIGIBLE_JUDGE_SELECT = {
   id: true,
   email: true,
   fullName: true,
@@ -633,6 +636,54 @@ async function resolveLiveProductAgencyScope(
     hasConfiguredAgencies,
     activeAssignedJudgeIds,
   };
+}
+
+/**
+ * Lists all active judges for the approval modal, flagging judges from the
+ * product category's managing agencies as recommended (pre-selected by default).
+ */
+export async function listApprovalJudgeCandidates(
+  db: ScoringDb,
+  productId: string,
+): Promise<ApprovalJudgeCandidate[]> {
+  const product = await db.product.findUnique({
+    where: { id: productId },
+    select: { id: true, categoryId: true },
+  });
+  if (!product) {
+    throw new NotFoundException('Product not found');
+  }
+
+  const [{ judges: recommended }, allActiveJudges] = await Promise.all([
+    listEligibleJudges(db, {
+      mode: 'auto',
+      categoryId: product.categoryId,
+    }),
+    db.user.findMany({
+      where: ACTIVE_JUDGE_WHERE,
+      select: ELIGIBLE_JUDGE_SELECT,
+      orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+    }),
+  ]);
+
+  const recommendedIds = new Set(recommended.map((judge) => judge.id));
+
+  return allActiveJudges
+    .map((judge) => ({
+      id: judge.id,
+      email: judge.email,
+      fullName: judge.fullName,
+      phone: judge.phone,
+      organizationUnitId: judge.organizationUnit?.id ?? null,
+      organizationUnit: judge.organizationUnit ?? null,
+      isRecommended: recommendedIds.has(judge.id),
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.isRecommended) - Number(a.isRecommended) ||
+        a.fullName.localeCompare(b.fullName, 'vi') ||
+        a.id.localeCompare(b.id),
+    );
 }
 
 /**

@@ -21,6 +21,15 @@ describe('AuthService', () => {
     findCredentialsById: jest.fn(),
     changePassword: jest.fn(),
     updateProfile: jest.fn(),
+    createVerifiedRegistrant: jest.fn(
+      (_data: {
+        email: string;
+        fullName: string;
+        phone: string | null;
+        passwordHash: string;
+      }) => Promise.resolve({} as Record<string, unknown>),
+    ),
+    completeGoogleRegistrationWithoutOtp: jest.fn(),
   };
   const jwtService = { signAsync: jest.fn().mockResolvedValue('signed-token') };
   const otpService = {
@@ -298,6 +307,73 @@ describe('AuthService', () => {
       }),
     ).rejects.toThrow('Email is already registered');
     expect(otpService.issueRegistration).not.toHaveBeenCalled();
+  });
+
+  it('creates a verified registrant directly without OTP or mail when AUTH_REGISTRATION_OTP_REQUIRED=false', async () => {
+    const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'false';
+    repository.findUserByEmail.mockResolvedValue(null);
+    repository.createVerifiedRegistrant.mockResolvedValue({ id: 'new-user' });
+    try {
+      await expect(
+        service.register({
+          email: ' Direct@Example.com ',
+          password: 'Password1!',
+          fullName: ' HTX A ',
+          phone: ' 0912345678 ',
+        }),
+      ).resolves.toEqual({
+        email: 'direct@example.com',
+        registered: true,
+        message: 'Registration completed',
+      });
+      const created = repository.createVerifiedRegistrant.mock.calls[0]?.[0];
+      expect(created).toMatchObject({
+        email: 'direct@example.com',
+        fullName: 'HTX A',
+        phone: '0912345678',
+      });
+      expect(await bcrypt.compare('Password1!', created.passwordHash)).toBe(
+        true,
+      );
+      expect(otpService.issueRegistration).not.toHaveBeenCalled();
+      expect(mailService.sendOtp).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prev;
+    }
+  });
+
+  it('completes Google registration directly without OTP when AUTH_REGISTRATION_OTP_REQUIRED=false', async () => {
+    const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'false';
+    otpService.hashToken.mockReturnValue('hashed-token');
+    repository.completeGoogleRegistrationWithoutOtp.mockResolvedValue({
+      email: 'google@example.com',
+    });
+    try {
+      await expect(
+        service.googleRegister({
+          registrationToken: 'profile-token',
+          fullName: ' HTX Google ',
+          phone: '  ',
+        }),
+      ).resolves.toEqual({
+        email: 'google@example.com',
+        registered: true,
+        message: 'Registration completed',
+      });
+      expect(
+        repository.completeGoogleRegistrationWithoutOtp,
+      ).toHaveBeenCalledWith('hashed-token', {
+        fullName: 'HTX Google',
+        phone: null,
+      });
+      expect(mailService.sendOtp).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prev;
+    }
   });
 
   it('maps a competing email verification to conflict instead of completing registration', async () => {

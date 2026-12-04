@@ -87,6 +87,7 @@ export class AdminProductsService {
     const product = await this.products.approveProduct(
       id,
       input.reason,
+      input.judgeIds,
       principal.sub,
       meta,
       canManage,
@@ -175,6 +176,10 @@ export class AdminProductsService {
 
   listEligibleJudgesForProduct(id: string) {
     return this.assignments.listEligibleJudgesForProduct(id);
+  }
+
+  listApprovalJudgesForProduct(id: string) {
+    return this.assignments.listApprovalJudgesForProduct(id);
   }
 
   async addProductJudgeAssignment(

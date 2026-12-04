@@ -19,6 +19,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import AlertError from '@/components/alert-error';
+import { CategoryCombobox } from '@/components/category-combobox';
 import { FormField } from '@/components/form-field';
 import { ImagePreviewDialog, type ImagePreviewItem } from '@/components/image-preview-dialog';
 import PageSpin from '@/components/page-spin';
@@ -189,7 +190,7 @@ export function AdminProductsPage({
 
   useClampPage(requestedPage, Math.max(1, Math.ceil(totalCount / pageSize)), loading, changePage);
 
-  async function executeAdminTableAction() {
+  async function executeAdminTableAction(judgeIds?: string[]) {
     if (!adminActionState || busy) return;
     const { mode: actionMode, product } = adminActionState;
     const trimmedReason = adminActionReason.trim();
@@ -201,7 +202,7 @@ export function AdminProductsPage({
     setActionError('');
     try {
       if (actionMode === ADMIN_MODAL_ACTION.APPROVE) {
-        await adminMutations.approve(trimmedReason || undefined, product.id);
+        await adminMutations.approve(trimmedReason || undefined, product.id, judgeIds);
       } else {
         await adminMutations.returnProduct(trimmedReason, product.id);
       }
@@ -599,11 +600,22 @@ export function AdminProductsPage({
     Boolean(draftFilters.localityId) &&
     !localities.some((item) => item.id === draftFilters.localityId);
 
-  const pageTitle = mode === PRODUCT_WORKSPACE_MODE.PRODUCTS ? 'Sản phẩm OCOP' : 'Phiếu đăng ký';
+  const canSeeProductsNav =
+    canManage ||
+    hasStaffPermission(session?.user, STAFF_PERMISSION.USER_MANAGE) ||
+    hasStaffPermission(session?.user, STAFF_PERMISSION.CATALOG_MANAGE);
+  const pageTitle =
+    mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
+      ? 'Sản phẩm OCOP'
+      : canSeeProductsNav
+        ? 'Danh sách phiếu chờ đánh giá'
+        : 'Duyệt phiếu đăng ký sản phẩm';
   const pageDescription =
     mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
       ? 'Theo dõi hồ sơ, tiến độ chấm và mức sao theo điểm.'
-      : 'Nhập và quản lý phiếu đăng ký cho người đăng ký.';
+      : canSeeProductsNav
+        ? 'Nhập và quản lý phiếu đăng ký chờ đánh giá.'
+        : 'Xem, duyệt hoặc trả lại phiếu đăng ký sản phẩm và phân công giám khảo.';
 
   const headerActions = canManage ? (
     <Button asChild>
@@ -657,41 +669,33 @@ export function AdminProductsPage({
           </FormField>
 
           <FormField
-            label='Danh mục sản phẩm'
+            label='Loại sản phẩm'
             htmlFor='admin-product-category'
             className='admin-filter-field'
             data-filter-width='group'
           >
-            <Combobox
-              value={draftFilters.categoryId ?? ALL}
+            <CategoryCombobox
+              id='admin-product-category'
+              value={draftFilters.categoryId ?? ''}
+              categories={categories}
+              fallbackOption={
+                currentCategoryOptionMissing && draftFilters.categoryId
+                  ? {
+                      id: draftFilters.categoryId,
+                      label:
+                        selectedCategoryDetail.data?.data.id === draftFilters.categoryId
+                          ? selectedCategoryDetail.data.data.name
+                          : `Mã loại sản phẩm: ${draftFilters.categoryId}`,
+                    }
+                  : null
+              }
               onValueChange={(value) =>
                 setDraftFilters((old) => ({
                   ...old,
-                  categoryId: value === ALL ? undefined : value,
+                  categoryId: value || undefined,
                 }))
               }
-            >
-              <ComboboxAnchor>
-                <ComboboxInput id='admin-product-category' placeholder='Tất cả danh mục' />
-                <ComboboxTrigger aria-label='Mở danh sách danh mục' />
-              </ComboboxAnchor>
-              <ComboboxContent>
-                <ComboboxEmpty>Không tìm thấy danh mục phù hợp.</ComboboxEmpty>
-                <ComboboxItem value={ALL}>Tất cả danh mục</ComboboxItem>
-                {currentCategoryOptionMissing && draftFilters.categoryId && (
-                  <ComboboxItem value={draftFilters.categoryId}>
-                    {selectedCategoryDetail.data?.data.id === draftFilters.categoryId
-                      ? selectedCategoryDetail.data.data.name
-                      : `Mã danh mục: ${draftFilters.categoryId}`}
-                  </ComboboxItem>
-                )}
-                {categories.map((category) => (
-                  <ComboboxItem key={category.id} value={category.id}>
-                    {category.name}
-                  </ComboboxItem>
-                ))}
-              </ComboboxContent>
-            </Combobox>
+            />
           </FormField>
 
           <div className='admin-actions admin-filter-actions'>
@@ -1202,7 +1206,7 @@ export function AdminProductsPage({
             setAdminActionReason('');
             setActionError('');
           }}
-          onConfirm={() => void executeAdminTableAction()}
+          onConfirm={(judgeIds) => void executeAdminTableAction(judgeIds)}
         />
       )}
 

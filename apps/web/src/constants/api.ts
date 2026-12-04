@@ -84,6 +84,7 @@ export const API = {
     productReturn: (id: string) => `/admin/products/${seg(id)}/return`,
     productPublishResults: (id: string) => `/admin/products/${seg(id)}/publish-results`,
     productReopen: (id: string) => `/admin/products/${seg(id)}/reopen`,
+    productApprovalJudges: (id: string) => `/admin/products/${seg(id)}/approval-judges`,
     productEligibleJudges: (id: string) => `/admin/products/${seg(id)}/eligible-judges`,
     productAssignments: (id: string) => `/admin/products/${seg(id)}/assignments`,
     productAssignment: (id: string, judgeId: string) =>

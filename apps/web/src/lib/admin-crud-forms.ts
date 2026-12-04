@@ -34,6 +34,8 @@ export interface OrganizationUnitFormValues {
 
 export interface CategoryFormValues {
   name: string;
+  groupName: string;
+  subGroupName: string;
   description: string;
   order: number | undefined;
   isActive: boolean;
@@ -194,6 +196,8 @@ export function buildOrganizationUnitPayload(
 export function categoryDefaultValues(category: AdminCategoryRecord | null): CategoryFormValues {
   return {
     name: category?.name ?? '',
+    groupName: category?.groupName ?? '',
+    subGroupName: category?.subGroupName ?? '',
     description: category?.description ?? '',
     order: category?.order ?? 0,
     isActive: category?.isActive ?? false,
@@ -217,6 +221,8 @@ export function buildCategoryPayload(
   if (!reason) return { ok: false, message: 'Vui lòng nhập lý do thao tác.' };
   const order = values.order as number;
   const managingAgencyIds = [...new Set(values.managingAgencyIds.filter(Boolean))];
+  const groupName = values.groupName?.trim() || null;
+  const subGroupName = values.subGroupName?.trim() || null;
 
   if (category) {
     return {
@@ -225,6 +231,8 @@ export function buildCategoryPayload(
       id: category.id,
       payload: {
         name,
+        groupName,
+        subGroupName,
         description: values.description.trim() || null,
         order,
         isActive: values.isActive,
@@ -239,6 +247,8 @@ export function buildCategoryPayload(
     kind: 'create',
     payload: {
       name,
+      groupName,
+      subGroupName,
       description: values.description.trim() || null,
       order,
       managingAgencyIds,

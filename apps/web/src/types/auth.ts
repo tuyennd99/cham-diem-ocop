@@ -73,7 +73,14 @@ export interface LegacyPendingRegistrationResponse {
   legacyPending: true;
   message: string;
 }
-export type RegisterResponse = RegistrationResponse | LegacyPendingRegistrationResponse;
+export interface DirectRegistrationResponse {
+  email: string;
+  registered: true;
+  message: string;
+}
+export type RegisterResponse =
+  RegistrationResponse | LegacyPendingRegistrationResponse | DirectRegistrationResponse;
+export type GoogleRegisterResponse = RegistrationResponse | DirectRegistrationResponse;
 export interface RegistrationStatus extends OtpTiming {
   mode: 'register' | 'google-link';
   email: string;

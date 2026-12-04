@@ -253,6 +253,58 @@ export class AuthRepository {
     return { status: OTP_VERIFY_STATUS.OK, pending };
   }
 
+  createVerifiedRegistrant(data: {
+    email: string;
+    fullName: string;
+    phone: string | null;
+    passwordHash: string;
+  }) {
+    return this.prisma.user.create({
+      data: {
+        email: data.email,
+        fullName: data.fullName,
+        phone: data.phone,
+        password: data.passwordHash,
+        kind: UserKind.REGISTRANT,
+        verified: true,
+      },
+      select: USER_AUTH_PUBLIC_SELECT,
+    });
+  }
+
+  async completeGoogleRegistrationWithoutOtp(
+    tokenHash: string,
+    profile: { fullName: string; phone: string | null },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<PendingAuth[]>(Prisma.sql`
+        SELECT * FROM ${databaseObject('pending_auth')}
+        WHERE "tokenHash" = ${tokenHash} AND "kind" = 'GOOGLE_PROFILE' FOR UPDATE
+      `);
+      const pending = rows[0];
+      if (
+        !pending ||
+        pending.expiresAt <= new Date() ||
+        !pending.email ||
+        !pending.googleSub
+      )
+        return null;
+      await tx.user.create({
+        data: {
+          email: pending.email,
+          fullName: profile.fullName,
+          phone: profile.phone,
+          password: null,
+          googleSub: pending.googleSub,
+          kind: UserKind.REGISTRANT,
+          verified: true,
+        },
+      });
+      await tx.pendingAuth.delete({ where: { id: pending.id } });
+      return { email: pending.email };
+    });
+  }
+
   async startGoogleRegistration(
     tokenHash: string,
     profile: { fullName: string; phone: string | null },

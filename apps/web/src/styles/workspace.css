@@ -172,9 +172,9 @@
   justify-content: space-between;
   gap: 20px;
   padding-top: 14px;
-  border-top: 1px solid #45604c;
-  color: #d0ddd3;
-  font-size: 11px;
+  border-top: 1px solid var(--footer-border);
+  color: var(--footer-muted);
+  font-size: 12px;
 }
 
 .detail-facts {
@@ -363,12 +363,10 @@ body:has(.application-shell) {
 .auth-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  padding: 5px;
+  gap: 4px;
   margin-bottom: 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-soft);
+  border-bottom: 1px solid var(--border);
+  background: transparent;
 }
 
 .auth-tab {
@@ -376,15 +374,15 @@ body:has(.application-shell) {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 12px;
-  border: 1px solid transparent;
-  border-radius: calc(var(--radius) - 2px);
+  padding: 8px 12px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
   color: var(--muted);
   font-size: 14px;
   font-weight: 600;
   text-align: center;
   transition:
-    background-color 150ms ease,
     color 150ms ease,
     border-color 150ms ease;
 }
@@ -394,10 +392,9 @@ body:has(.application-shell) {
 }
 
 .auth-tab.is-active {
-  background: var(--surface);
-  border-color: var(--border);
+  background: transparent;
+  border-bottom-color: var(--accent);
   color: var(--accent);
-  box-shadow: 0 1px 2px rgb(18 40 27 / 6%);
 }
 
 .account-form .auth-submit-btn {
@@ -476,6 +473,20 @@ body:has(.application-shell) {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 20px;
+}
+
+@media (pointer: coarse) {
+  .auth-help-links a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+.route-intro,
+.field-hint,
+.auth-step p {
+  text-wrap: pretty;
 }
 
 .auth-switch-prompt {
@@ -605,7 +616,7 @@ body:has(.application-shell) {
   margin-top: 24px;
 }
 
-.account-form label {
+.account-form label:not([data-slot='label']) {
   display: grid;
   gap: 7px;
   font-size: 14px;
@@ -987,7 +998,6 @@ body:has(.application-shell) {
   pointer-events: none;
   z-index: 20;
   opacity: 0;
-  will-change: transform;
 }
 
 .column-resize-ghost[data-active='true'] {
@@ -1540,7 +1550,7 @@ body:has(.application-shell) {
 .out-of-scope-label {
   margin: 4px 0 0;
   font-style: italic;
-  color: #444444;
+  color: var(--note-muted);
 }
 
 /* Admin UI Scoped System (design.md) */
@@ -1657,6 +1667,7 @@ body:has(.application-shell) {
 .admin-nav-group {
   display: grid;
   gap: 4px;
+  min-width: 0;
 }
 
 .admin-nav-group-label {
@@ -1667,6 +1678,9 @@ body:has(.application-shell) {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: oklch(0.84 0.02 151);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .application-shell[data-admin-ui='true'][data-sidebar-collapsed='true'] .application-sidebar {
@@ -1683,6 +1697,7 @@ body:has(.application-shell) {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   min-height: 36px;
   padding: 8px 12px;
   border: 0;
@@ -1697,6 +1712,21 @@ body:has(.application-shell) {
   transition:
     background-color 140ms ease,
     color 140ms ease;
+}
+
+.application-shell[data-admin-ui='true'] .application-sidebar nav a > svg,
+.admin-mobile-nav-dialog nav a > svg,
+.admin-nav-logout > svg {
+  flex-shrink: 0;
+}
+
+.application-shell[data-admin-ui='true'] .application-sidebar nav a > span,
+.admin-mobile-nav-dialog nav a > span,
+.admin-nav-logout > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .application-shell[data-admin-ui='true'][data-sidebar-collapsed='true'] .application-sidebar nav a,
@@ -3925,7 +3955,7 @@ body:has(.application-shell) {
   gap: 8px 16px;
   margin-top: 10px;
   padding: 10px 14px;
-  border: 1px solid #fcd34d;
+  border: 1px solid var(--status-scoring-border);
   border-radius: var(--radius);
   background: var(--gold-soft);
   color: var(--gold-text);
@@ -4199,7 +4229,7 @@ body:has(.application-shell) {
 .trend-bar-fill-reg {
   height: 100%;
   border-radius: inherit;
-  background: #3b82f6;
+  background: var(--chart-pending);
 }
 
 .trend-bar-fill-comp {
@@ -4236,11 +4266,11 @@ body:has(.application-shell) {
 }
 
 .cohort-segment-pending {
-  background: #3b82f6;
+  background: var(--chart-pending);
 }
 
 .cohort-segment-scoring {
-  background: #d97706;
+  background: var(--status-scoring-dot);
 }
 
 .cohort-segment-completed {
@@ -4248,7 +4278,7 @@ body:has(.application-shell) {
 }
 
 .cohort-segment-missing {
-  background: #94a3b8;
+  background: var(--chart-missing);
 }
 
 .cohort-breakdown-grid {

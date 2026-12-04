@@ -106,13 +106,13 @@ const ADMIN_MODAL_DIALOG_CONFIG: Record<AdminModalAction, AdminModalDialogConfig
   [ADMIN_MODAL_ACTION.APPROVE]: {
     title: 'Duyệt hồ sơ sản phẩm',
     description:
-      'Sau khi duyệt, hệ thống tự động phân công tất cả giám khảo đang hoạt động thuộc các cơ quan quản lý của phân loại sản phẩm này.',
+      'Chọn giám khảo chấm điểm cho hồ sơ. Hệ thống mặc định điền sẵn các giám khảo thuộc cơ quan chủ trì quản lý của loại sản phẩm này.',
     reasonLabel: 'Ghi chú (tùy chọn)',
     requireReason: false,
     variant: 'primary',
     confirmLabel: 'Xác nhận duyệt hồ sơ',
     pendingLabel: 'Đang duyệt…',
-    successText: 'Đã duyệt hồ sơ và tự động phân công giám khảo theo cơ quan quản lý.',
+    successText: 'Đã duyệt hồ sơ và phân công giám khảo chấm điểm.',
   },
   [ADMIN_MODAL_ACTION.RETURN]: {
     title: 'Trả lại hồ sơ sản phẩm',
@@ -623,11 +623,11 @@ export function AdminProductDetailPage({
               error={error}
               onReasonChange={setReason}
               onClose={requestCloseDialog}
-              onConfirm={() =>
+              onConfirm={(judgeIds) =>
                 void runAdmin(
                   (confirmedReason) =>
                     reviewMode === ADMIN_MODAL_ACTION.APPROVE
-                      ? actions.approve(confirmedReason || undefined)
+                      ? actions.approve(confirmedReason || undefined, undefined, judgeIds)
                       : actions.returnProduct(confirmedReason),
                   {
                     requireReason: reviewMode === ADMIN_MODAL_ACTION.RETURN,
@@ -900,7 +900,9 @@ export function AdminProductDetailPage({
       <Tabs value={selectedTab} onValueChange={changeDetailTab}>
         <TabsList aria-label='Nội dung hồ sơ'>
           <TabsTrigger value={ADMIN_PRODUCT_DETAIL_TAB.INFORMATION}>Thông tin</TabsTrigger>
-          <TabsTrigger value={ADMIN_PRODUCT_DETAIL_TAB.REGISTRATION}>Phiếu đăng ký</TabsTrigger>
+          <TabsTrigger value={ADMIN_PRODUCT_DETAIL_TAB.REGISTRATION}>
+            Phiếu đăng ký sản phẩm
+          </TabsTrigger>
           <TabsTrigger value={ADMIN_PRODUCT_DETAIL_TAB.FILES}>Tệp</TabsTrigger>
           <TabsTrigger value={ADMIN_PRODUCT_DETAIL_TAB.PROGRESS}>Tiến độ</TabsTrigger>
           <TabsTrigger value={ADMIN_PRODUCT_DETAIL_TAB.RESULTS}>Kết quả</TabsTrigger>

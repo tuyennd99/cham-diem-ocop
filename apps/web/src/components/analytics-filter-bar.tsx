@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { ProductRegistrationType } from '@ocop/shared';
 import { Filter, RotateCcw } from 'lucide-react';
 import { ALL, PRODUCT_REGISTRATION_TYPE } from '@/constants/consts';
+import { CategoryCombobox } from '@/components/category-combobox';
 import { FormField } from '@/components/form-field';
 import { ProvinceCombobox } from '@/components/province-combobox';
 import { Button } from '@/components/ui/button';
@@ -94,29 +95,17 @@ export function AnalyticsFilterBar({
       </div>
 
       <div id={advancedFiltersId} hidden={!showAdvanced} className='advanced-filter-grid'>
-        <FormField label='Danh mục sản phẩm' htmlFor={categoryFieldId}>
-          <Combobox
-            value={values.categoryId ?? ALL}
+        <FormField label='Loại sản phẩm' htmlFor={categoryFieldId}>
+          <CategoryCombobox
+            id={categoryFieldId}
+            value={values.categoryId ?? ''}
+            categories={categories}
             onValueChange={(value) =>
               onChangeFilters({
-                categoryId: value === ALL ? undefined : value,
+                categoryId: value || undefined,
               })
             }
-          >
-            <ComboboxAnchor>
-              <ComboboxInput id={categoryFieldId} placeholder='Tất cả danh mục' />
-              <ComboboxTrigger aria-label='Mở danh sách danh mục' />
-            </ComboboxAnchor>
-            <ComboboxContent>
-              <ComboboxEmpty>Không tìm thấy danh mục phù hợp.</ComboboxEmpty>
-              <ComboboxItem value={ALL}>Tất cả danh mục</ComboboxItem>
-              {categories.map((cat) => (
-                <ComboboxItem key={cat.id} value={cat.id}>
-                  {cat.name}
-                </ComboboxItem>
-              ))}
-            </ComboboxContent>
-          </Combobox>
+          />
         </FormField>
 
         <FormField label='Tỉnh / Thành phố' htmlFor={provinceFieldId}>

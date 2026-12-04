@@ -7,9 +7,9 @@ import { publicAttachmentUrl } from '../constants/api';
 
 export { isSeoEligibleProduct, SEO_ELIGIBLE_PRODUCT_STATUSES, type SeoEligibleProductStatus };
 
-export const DEFAULT_SITE_TITLE = 'OCOP Đánh Giá — Đăng ký, chấm điểm và xếp hạng sản phẩm';
+export const DEFAULT_SITE_TITLE = 'Hệ thống chấm điểm sản phẩm OCOP tỉnh Cao Bằng';
 export const DEFAULT_SITE_DESCRIPTION =
-  'Hệ thống đăng ký, chấm điểm và xếp hạng sản phẩm OCOP. Tra cứu sản phẩm đã được duyệt, theo dõi hồ sơ và kết quả đánh giá.';
+  'Hệ thống chấm điểm sản phẩm OCOP tỉnh Cao Bằng. Tra cứu sản phẩm đã được duyệt, theo dõi hồ sơ và kết quả đánh giá.';
 export const DEFAULT_OG_IMAGE_PATH = '/og-default.png';
 
 export const PUBLIC_CATALOG_TITLE = 'Tra cứu sản phẩm OCOP — Danh sách sản phẩm đã duyệt';

@@ -157,6 +157,20 @@ export class CreateAdminCategoryDto implements CreateAdminCategoryInput {
   @MaxLength(255)
   name!: string;
 
+  @ApiPropertyOptional({ nullable: true, maxLength: 255 })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(255)
+  groupName?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 255 })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(255)
+  subGroupName?: string | null;
+
   @ApiPropertyOptional({ nullable: true, maxLength: 10000 })
   @IsOptional()
   @Transform(trimString)
@@ -196,6 +210,20 @@ export class UpdateAdminCategoryDto implements UpdateAdminCategoryInput {
   @MinLength(1)
   @MaxLength(255)
   name?: string;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 255 })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(255)
+  groupName?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 255 })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(255)
+  subGroupName?: string | null;
 
   @ApiPropertyOptional({ nullable: true, maxLength: 10000 })
   @IsOptional()

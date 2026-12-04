@@ -250,17 +250,19 @@ model Locality {
 }
 
 model ProductCategory {
-  id          String                  @id @default(cuid())
-  isActive    Boolean                 @default(true)
-  order       Int                     @default(0)
-  name        String                  @unique @db.VarChar(255)
-  description String?
-  createdAt   DateTime                @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime                @updatedAt @db.Timestamptz(3)
-  criteriaSet CriteriaSet?
-  products    Product[]
-  assignments JudgeAssignment[]
-  agencyLinks ProductCategoryAgency[]
+  id           String                  @id @default(cuid())
+  isActive     Boolean                 @default(true)
+  order        Int                     @default(0)
+  name         String                  @unique @db.VarChar(255)
+  groupName    String?                 @db.VarChar(255)
+  subGroupName String?                 @db.VarChar(255)
+  description  String?
+  createdAt    DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime                @updatedAt @db.Timestamptz(3)
+  criteriaSet  CriteriaSet?
+  products     Product[]
+  assignments  JudgeAssignment[]
+  agencyLinks  ProductCategoryAgency[]
 
   @@map("product_categories")
 }

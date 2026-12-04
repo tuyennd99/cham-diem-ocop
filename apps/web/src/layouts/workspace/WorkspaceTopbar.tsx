@@ -66,10 +66,18 @@ export const WorkspaceTopbar = memo(function WorkspaceTopbar({
             </nav>
           </DialogContent>
         </Dialog>
-        <span className='application-user-summary'>
-          <strong className='application-user-name'>{fullName}</strong>
-          {email && <span className='application-user-email'> · {email}</span>}
-        </span>
+        <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5'>
+          <span className='text-fg hidden text-sm font-semibold md:inline'>
+            Hệ thống chấm điểm sản phẩm OCOP tỉnh Cao Bằng
+          </span>
+          <span className='text-border hidden md:inline' aria-hidden='true'>
+            |
+          </span>
+          <span className='application-user-summary'>
+            <strong className='application-user-name'>{fullName}</strong>
+            {email && <span className='application-user-email'> · {email}</span>}
+          </span>
+        </div>
       </div>
       <div className='application-topbar-actions'>
         <Link to='/'>Trang công khai</Link>

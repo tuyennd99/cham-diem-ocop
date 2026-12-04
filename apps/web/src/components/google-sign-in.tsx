@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { toast } from 'sonner';
 import { useAppForm } from '@/components/form';
 import { authApi } from '../api/auth';
 import { GOOGLE_AUTH_INTENT, GOOGLE_SIGN_IN_PHASE } from '../constants/auth';
@@ -123,12 +124,20 @@ function ConfiguredGoogleSignIn({
     onSubmit: async ({ value }) => {
       setError('');
       const outcome = await submitGoogleProfileFlow(profile, value, attemptSignal.current, {
+        clearPendingEmail,
         writePendingEmail,
         googleRegister: authApi.googleRegister,
       });
       if (outcome.kind === 'aborted') return;
       if (outcome.kind === 'error') {
         setError(outcome.error);
+        return;
+      }
+      if (outcome.to === '/login') {
+        setProfile(null);
+        setAttempt((current) => current + 1);
+        toast.success(outcome.toastMessage);
+        await navigate({ to: outcome.to });
         return;
       }
       await navigate({ to: outcome.to, search: outcome.search });
@@ -234,7 +243,7 @@ function ConfiguredGoogleSignIn({
               }}
             >
               <p className='form-note'>
-                Xác nhận tên người đăng ký hoặc đơn vị trước khi nhận mã OTP.
+                Xác nhận tên người đăng ký hoặc đơn vị để hoàn tất đăng ký.
               </p>
               <FormField label='Email Google' htmlFor='google-profile-email'>
                 <Input
@@ -282,7 +291,7 @@ function ConfiguredGoogleSignIn({
                 )}
               </profileForm.Field>
               <Button type='submit' loading={busy} disabled={busy}>
-                {busy ? 'Đang gửi…' : 'Gửi mã xác thực email'}
+                {busy ? 'Đang xử lý…' : 'Hoàn tất đăng ký'}
               </Button>
               <Button type='button' variant='secondary' disabled={busy} onClick={restart}>
                 Chọn lại tài khoản Google

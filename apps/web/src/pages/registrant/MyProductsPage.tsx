@@ -4,6 +4,7 @@ import type { AdminProductQuery, ProductStatus } from '@ocop/shared';
 import { Link } from '@tanstack/react-router';
 import { Eye, Filter, Inbox, Pencil, Plus, RotateCcw, Send, Tag, Trash2 } from 'lucide-react';
 import AlertError from '@/components/alert-error';
+import { CategoryCombobox } from '@/components/category-combobox';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormField } from '@/components/form-field';
 import { ImagePreviewDialog, type ImagePreviewItem } from '@/components/image-preview-dialog';
@@ -535,7 +536,7 @@ export function MyProductsPage({
           <Button asChild>
             <Link to='/my/products/new'>
               <Plus className='size-4' aria-hidden='true' />
-              <span>Tạo hồ sơ</span>
+              <span>Tạo phiếu đăng ký sản phẩm</span>
             </Link>
           </Button>
         }
@@ -640,39 +641,30 @@ export function MyProductsPage({
           </FormField>
 
           <FormField
-            label='Danh mục sản phẩm'
+            label='Loại sản phẩm'
             htmlFor='my-product-category'
             className='admin-filter-field'
             data-filter-width='group'
           >
-            <Combobox
-              value={draftFilters.categoryId ?? ALL}
+            <CategoryCombobox
+              id='my-product-category'
+              value={draftFilters.categoryId ?? ''}
+              categories={categories}
+              fallbackOption={
+                currentCategoryOptionMissing && draftFilters.categoryId
+                  ? {
+                      id: draftFilters.categoryId,
+                      label: `Mã loại sản phẩm: ${draftFilters.categoryId}`,
+                    }
+                  : null
+              }
               onValueChange={(value) =>
                 setDraftFilters((old) => ({
                   ...old,
-                  categoryId: value === ALL ? undefined : value,
+                  categoryId: value || undefined,
                 }))
               }
-            >
-              <ComboboxAnchor>
-                <ComboboxInput id='my-product-category' placeholder='Tất cả danh mục' />
-                <ComboboxTrigger aria-label='Mở danh sách danh mục' />
-              </ComboboxAnchor>
-              <ComboboxContent>
-                <ComboboxEmpty>Không tìm thấy danh mục phù hợp.</ComboboxEmpty>
-                <ComboboxItem value={ALL}>Tất cả danh mục</ComboboxItem>
-                {currentCategoryOptionMissing && draftFilters.categoryId && (
-                  <ComboboxItem value={draftFilters.categoryId}>
-                    {`Mã danh mục: ${draftFilters.categoryId}`}
-                  </ComboboxItem>
-                )}
-                {categories.map((category) => (
-                  <ComboboxItem key={category.id} value={category.id}>
-                    {category.name}
-                  </ComboboxItem>
-                ))}
-              </ComboboxContent>
-            </Combobox>
+            />
           </FormField>
 
           <div className='admin-actions admin-filter-actions'>
@@ -975,7 +967,7 @@ export function MyProductsPage({
                     <Button asChild>
                       <Link to='/my/products/new'>
                         <Plus className='size-4' aria-hidden='true' />
-                        <span>Tạo hồ sơ</span>
+                        <span>Tạo phiếu đăng ký sản phẩm</span>
                       </Link>
                     </Button>
                   </div>

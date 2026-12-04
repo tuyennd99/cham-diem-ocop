@@ -21,7 +21,7 @@ import {
 } from '@ocop/shared';
 import bcrypt from 'bcryptjs';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { env } from '../config/env';
+import { env, isRegistrationOtpRequired } from '../config/env';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   GOOGLE_CHALLENGE_STATUS,
@@ -191,11 +191,35 @@ export class AuthService {
     fullName: string;
     phone?: string;
   }) {
+    const profile = {
+      fullName: input.fullName.trim(),
+      phone: input.phone?.trim() || null,
+    };
+    if (!isRegistrationOtpRequired(process.env)) {
+      let created: { email: string } | null;
+      try {
+        created = await this.repository.completeGoogleRegistrationWithoutOtp(
+          this.otpService.hashToken(input.registrationToken),
+          profile,
+        );
+      } catch (error) {
+        if (isUniqueConstraint(error))
+          throw new ConflictException('Email is already registered');
+        throw error;
+      }
+      if (!created)
+        throw new UnauthorizedException('Invalid or expired registration');
+      return {
+        email: created.email,
+        registered: true as const,
+        message: 'Registration completed',
+      };
+    }
     const { pending, code, registrationToken } =
-      await this.otpService.issueGoogleRegistration(input.registrationToken, {
-        fullName: input.fullName.trim(),
-        phone: input.phone?.trim() || null,
-      });
+      await this.otpService.issueGoogleRegistration(
+        input.registrationToken,
+        profile,
+      );
     await this.sendRegistrationOtp(pending.email!, code);
     return {
       registrationToken,
@@ -268,9 +292,11 @@ export class AuthService {
   }) {
     const email = this.normalizeEmail(input.email);
     assertPasswordLength(input.password);
+    const otpRequired = isRegistrationOtpRequired(process.env);
     const existing = await this.repository.findUserByEmail(email);
     if (existing) {
       if (
+        otpRequired &&
         existing.kind === USER_KIND.REGISTRANT &&
         existing.verified === false &&
         existing.isActive
@@ -288,6 +314,25 @@ export class AuthService {
         };
       }
       throw new ConflictException('Email is already registered');
+    }
+    if (!otpRequired) {
+      try {
+        await this.repository.createVerifiedRegistrant({
+          email,
+          passwordHash: await hashPassword(input.password),
+          fullName: input.fullName.trim(),
+          phone: input.phone?.trim() || null,
+        });
+      } catch (error) {
+        if (isUniqueConstraint(error))
+          throw new ConflictException('Email is already registered');
+        throw error;
+      }
+      return {
+        email,
+        registered: true as const,
+        message: 'Registration completed',
+      };
     }
     const { registrationToken, pending, code } =
       await this.otpService.issueRegistration({

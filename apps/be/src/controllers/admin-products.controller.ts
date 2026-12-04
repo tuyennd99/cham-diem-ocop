@@ -207,6 +207,12 @@ export class AdminProductsController {
     );
   }
 
+  @Get(':id/approval-judges')
+  @Permissions(STAFF_PERMISSION.PRODUCT_REVIEW)
+  approvalJudges(@Param('id') id: string) {
+    return this.adminProducts.listApprovalJudgesForProduct(id);
+  }
+
   @Get(':id/eligible-judges')
   @Permissions(STAFF_PERMISSION.JUDGE_ASSIGN)
   eligibleJudges(@Param('id') id: string) {

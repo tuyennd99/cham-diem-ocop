@@ -334,7 +334,7 @@ export function getProductEditorPageTitle(input: {
         ? input.product?.status === PRODUCT_STATUS.RETURNED
           ? 'Chỉnh sửa hồ sơ bị trả lại'
           : 'Sửa hồ sơ nháp'
-        : 'Tạo hồ sơ sản phẩm';
+        : 'Tạo phiếu đăng ký sản phẩm';
   return input.productId
     ? input.currentName.trim() || input.product?.name || fallbackTitle
     : fallbackTitle;

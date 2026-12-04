@@ -347,7 +347,9 @@ export function MyProductDetailPage({ productId }: { productId: string }) {
       <Tabs value={selectedTab} onValueChange={changeDetailTab}>
         <TabsList aria-label='Nội dung hồ sơ'>
           <TabsTrigger value={ADMIN_PRODUCT_DETAIL_TAB.INFORMATION}>Thông tin</TabsTrigger>
-          <TabsTrigger value={ADMIN_PRODUCT_DETAIL_TAB.REGISTRATION}>Phiếu đăng ký</TabsTrigger>
+          <TabsTrigger value={ADMIN_PRODUCT_DETAIL_TAB.REGISTRATION}>
+            Phiếu đăng ký sản phẩm
+          </TabsTrigger>
           <TabsTrigger value={ADMIN_PRODUCT_DETAIL_TAB.FILES}>Tệp</TabsTrigger>
           <TabsTrigger value={ADMIN_PRODUCT_DETAIL_TAB.PROGRESS}>Tiến độ</TabsTrigger>
           <TabsTrigger value={ADMIN_PRODUCT_DETAIL_TAB.RESULTS}>Kết quả</TabsTrigger>

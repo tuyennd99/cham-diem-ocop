@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -24,10 +25,13 @@ import { PRODUCT_RESULT_HISTORY_ACTION } from '../../constants/products';
 import type { AdminProductQueryDto } from '../../dtos/admin-products.dto';
 import { type OrderByBuilder, resolveOrderBy } from '../../prisma/order-by';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ACTIVE_JUDGE_WHERE } from '../../prisma/selects';
 import { databaseObject } from '../../prisma/sql';
 import {
+  ELIGIBLE_JUDGE_SELECT,
   listEligibleJudges,
   resolveRequiredAgencies,
+  type EligibleJudgeRecord,
 } from '../../utils/judge-assignment';
 import {
   findProductIdsMatchingCodeQuery,
@@ -242,6 +246,7 @@ export class AdminProductsRepository {
   async approveProduct(
     productId: string,
     reason: string | undefined,
+    judgeIds: string[] | undefined,
     actorId: string,
     meta: AdminRequestMeta,
     canManage: boolean,
@@ -275,24 +280,71 @@ export class AdminProductsRepository {
           );
         }
 
-        let { requiredAgencies, judges: eligibleJudges } =
-          await listEligibleJudges(tx, {
+        let { requiredAgencies, judges: autoJudges } = await listEligibleJudges(
+          tx,
+          {
             mode: 'auto',
             categoryId: product.categoryId,
-          });
-        if (eligibleJudges.length > 0) {
-          const sortedJudgeIds = eligibleJudges.map((j) => j.id).sort();
+          },
+        );
+        let selectedJudges: EligibleJudgeRecord[];
+        if (judgeIds !== undefined) {
+          const requestedIds = [
+            ...new Set(judgeIds.map((id) => id.trim()).filter(Boolean)),
+          ];
+          if (requestedIds.length === 0) {
+            throw new BadRequestException(
+              'Vui lòng chọn ít nhất một giám khảo để duyệt hồ sơ',
+            );
+          }
+          const sortedIds = [...requestedIds].sort();
           await tx.$queryRaw(
             Prisma.sql`SELECT "id" FROM ${databaseObject('users')}
-              WHERE "id" IN (${Prisma.join(sortedJudgeIds)})
+              WHERE "id" IN (${Prisma.join(sortedIds)})
               ORDER BY "id" FOR UPDATE`,
           );
-          ({ requiredAgencies, judges: eligibleJudges } =
-            await listEligibleJudges(tx, {
+          ({ requiredAgencies, judges: autoJudges } = await listEligibleJudges(
+            tx,
+            {
               mode: 'auto',
               categoryId: product.categoryId,
-            }));
+            },
+          ));
+          selectedJudges = await tx.user.findMany({
+            where: {
+              id: { in: requestedIds },
+              ...ACTIVE_JUDGE_WHERE,
+            },
+            select: ELIGIBLE_JUDGE_SELECT,
+            orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+          });
+          if (selectedJudges.length !== requestedIds.length) {
+            throw new BadRequestException(
+              'Có giám khảo được chọn không tồn tại hoặc không còn hoạt động',
+            );
+          }
+        } else {
+          if (autoJudges.length > 0) {
+            const sortedJudgeIds = autoJudges.map((j) => j.id).sort();
+            await tx.$queryRaw(
+              Prisma.sql`SELECT "id" FROM ${databaseObject('users')}
+                WHERE "id" IN (${Prisma.join(sortedJudgeIds)})
+                ORDER BY "id" FOR UPDATE`,
+            );
+            ({ requiredAgencies, judges: autoJudges } =
+              await listEligibleJudges(tx, {
+                mode: 'auto',
+                categoryId: product.categoryId,
+              }));
+          }
+          if (autoJudges.length === 0) {
+            throw new BadRequestException(
+              'Cần ít nhất một giám khảo để duyệt hồ sơ',
+            );
+          }
+          selectedJudges = autoJudges;
         }
+        const recommendedJudgeIds = new Set(autoJudges.map((j) => j.id));
 
         const approvedAt = new Date();
         await tx.product.update({
@@ -308,11 +360,11 @@ export class AdminProductsRepository {
           },
         });
 
-        if (eligibleJudges.length > 0) {
+        if (selectedJudges.length > 0) {
           const existingAssignments = await tx.productJudgeAssignment.findMany({
             where: {
               productId,
-              judgeId: { in: eligibleJudges.map((judge) => judge.id) },
+              judgeId: { in: selectedJudges.map((judge) => judge.id) },
             },
             select: { judgeId: true },
           });
@@ -325,30 +377,33 @@ export class AdminProductsRepository {
             {
               managingAgencyId: string | null;
               organizationUnitId: string | null;
+              isManual: boolean;
               judgeIds: string[];
             }
           >();
-          for (const judge of eligibleJudges) {
+          for (const judge of selectedJudges) {
             const unit = judge.organizationUnit;
             const managingAgencyId = unit?.managingAgencyId ?? null;
             const organizationUnitId = unit?.id ?? null;
+            const isManual = !recommendedJudgeIds.has(judge.id);
             if (!existingJudgeIds.has(judge.id)) {
               toCreate.push({
                 productId,
                 judgeId: judge.id,
                 managingAgencyId,
                 organizationUnitId,
-                isManual: false,
+                isManual,
                 isActive: true,
                 mustSubmitToComplete: false,
                 assignedById: actorId,
                 assignedAt: approvedAt,
               });
             } else {
-              const key = `${managingAgencyId ?? ''}|${organizationUnitId ?? ''}`;
+              const key = `${managingAgencyId ?? ''}|${organizationUnitId ?? ''}|${isManual ? '1' : '0'}`;
               const group = reactivateByUnit.get(key) ?? {
                 managingAgencyId,
                 organizationUnitId,
+                isManual,
                 judgeIds: [],
               };
               group.judgeIds.push(judge.id);
@@ -367,6 +422,7 @@ export class AdminProductsRepository {
               data: {
                 managingAgencyId: group.managingAgencyId,
                 organizationUnitId: group.organizationUnitId,
+                isManual: group.isManual,
                 isActive: true,
                 removedAt: null,
                 removedById: null,
@@ -394,7 +450,7 @@ export class AdminProductsRepository {
           beforeData: { status: ProductStatus.SUBMITTED },
           afterData: {
             status: ProductStatus.APPROVED,
-            assignedJudgeIds: eligibleJudges.map((j) => j.id),
+            assignedJudgeIds: selectedJudges.map((j) => j.id),
             requiredAgencies: requiredAgencies.map((a) => a.code),
           },
           reason,

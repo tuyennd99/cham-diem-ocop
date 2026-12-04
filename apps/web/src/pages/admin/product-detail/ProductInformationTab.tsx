@@ -51,7 +51,7 @@ export function ProductInformationTab({
           </div>
         )}
         <div>
-          <dt>Danh mục sản phẩm</dt>
+          <dt>Loại sản phẩm</dt>
           <dd>{product.category.name}</dd>
         </div>
         {adminProduct?.category.managingAgencies &&

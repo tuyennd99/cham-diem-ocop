@@ -119,6 +119,8 @@ const DEFAULT_ADMIN_CATEGORY_ORDER_BY: Prisma.ProductCategoryOrderByWithRelation
 const categoryFields = {
   id: true,
   name: true,
+  groupName: true,
+  subGroupName: true,
   description: true,
   order: true,
   isActive: true,
@@ -468,6 +470,8 @@ export class AdminCatalogsRepository {
             OR: [
               { id: { contains: q, mode: 'insensitive' } },
               { name: { contains: q, mode: 'insensitive' } },
+              { groupName: { contains: q, mode: 'insensitive' } },
+              { subGroupName: { contains: q, mode: 'insensitive' } },
             ],
           }
         : {}),
@@ -577,6 +581,8 @@ export class AdminCatalogsRepository {
             ...fields,
             isActive: false,
             order: input.order ?? 0,
+            groupName: input.groupName ?? null,
+            subGroupName: input.subGroupName ?? null,
             description: input.description ?? null,
             ...(validAgencyIds.length
               ? {
@@ -687,6 +693,12 @@ export class AdminCatalogsRepository {
 
         const data: Prisma.ProductCategoryUncheckedUpdateInput = {
           ...(requested.name === undefined ? {} : { name: requested.name }),
+          ...(requested.groupName === undefined
+            ? {}
+            : { groupName: requested.groupName }),
+          ...(requested.subGroupName === undefined
+            ? {}
+            : { subGroupName: requested.subGroupName }),
           ...(requested.description === undefined
             ? {}
             : { description: requested.description }),

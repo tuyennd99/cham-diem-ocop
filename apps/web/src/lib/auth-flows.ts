@@ -19,6 +19,12 @@ export type RegistrationFlowOutcome =
       readonly toastMessage: string;
     }
   | {
+      readonly ok: true;
+      readonly navigateTo: '/login';
+      readonly search?: undefined;
+      readonly toastMessage: string;
+    }
+  | {
       readonly ok: false;
       readonly error: string;
     };
@@ -40,6 +46,13 @@ export async function submitRegistrationFlow(
       phone: optionalText(input.phone),
       password: input.password,
     });
+    if ('registered' in data && data.registered) {
+      return {
+        ok: true,
+        navigateTo: '/login',
+        toastMessage: 'Đăng ký thành công. Vui lòng đăng nhập.',
+      };
+    }
     if (!('registrationToken' in data)) {
       return {
         ok: true,
@@ -146,6 +159,11 @@ export type GoogleProfileSubmitOutcome =
       readonly to: '/verify-otp';
       readonly search: Record<string, never>;
     }
+  | {
+      readonly kind: 'navigate';
+      readonly to: '/login';
+      readonly toastMessage: string;
+    }
   | { readonly kind: 'error'; readonly error: string };
 
 export async function submitGoogleProfileFlow(
@@ -153,6 +171,7 @@ export async function submitGoogleProfileFlow(
   value: { fullName: string; phone: string },
   signal: AbortSignal | null,
   deps: Pick<AuthFlowDeps, 'writePendingEmail'> & {
+    readonly clearPendingEmail?: () => void;
     readonly googleRegister: typeof authApi.googleRegister;
   },
 ): Promise<GoogleProfileSubmitOutcome> {
@@ -171,6 +190,14 @@ export async function submitGoogleProfileFlow(
     });
     if (signal.aborted) {
       return { kind: 'aborted' };
+    }
+    if ('registered' in data) {
+      deps.clearPendingEmail?.();
+      return {
+        kind: 'navigate',
+        to: '/login',
+        toastMessage: 'Đăng ký thành công. Vui lòng đăng nhập.',
+      };
     }
     deps.writePendingEmail({ ...data, mode: REGISTRATION_VERIFICATION_MODE.REGISTER });
     return { kind: 'navigate', to: '/verify-otp', search: {} };
@@ -220,6 +247,85 @@ export function computeOtpResendSecondsLeft(
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OTP_CODE_PATTERN = /^\d{6}$/;
+const UTF8_ENCODER = new TextEncoder();
+
+export interface LoginFieldErrors {
+  email?: string;
+  password?: string;
+}
+
+export interface RegisterFieldErrors {
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  password?: string;
+}
+
+export function validateLoginEmail(value: string): string | undefined {
+  const email = normalizeEmail(value);
+  if (!email) return 'Vui lòng nhập email.';
+  if (email.length > 320 || !EMAIL_PATTERN.test(email))
+    return 'Vui lòng nhập địa chỉ email hợp lệ.';
+  return undefined;
+}
+
+export function validateLoginPassword(value: string): string | undefined {
+  if (!value) return 'Vui lòng nhập mật khẩu.';
+  if (value.length > 72) return 'Mật khẩu tối đa 72 ký tự.';
+  return undefined;
+}
+
+export function validateLoginForm(input: { email: string; password: string }): LoginFieldErrors {
+  const errors: LoginFieldErrors = {};
+  const email = validateLoginEmail(input.email);
+  const password = validateLoginPassword(input.password);
+  if (email) errors.email = email;
+  if (password) errors.password = password;
+  return errors;
+}
+
+export function validateRegisterFullName(value: string): string | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return 'Vui lòng nhập tên người đăng ký hoặc đơn vị.';
+  if (trimmed.length > 255) return 'Tên người đăng ký tối đa 255 ký tự.';
+  return undefined;
+}
+
+export function validateRegisterPhone(value: string): string | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.length > 30) return 'Số điện thoại tối đa 30 ký tự.';
+  if (!/^[0-9+\-.\s()]+$/.test(trimmed)) return 'Số điện thoại chứa ký tự không hợp lệ.';
+  return undefined;
+}
+
+export function validateRegisterPassword(value: string): string | undefined {
+  if (!value) return 'Vui lòng nhập mật khẩu.';
+  if (value.length < 8) return 'Mật khẩu phải có ít nhất 8 ký tự.';
+  if (value.length > 72) return 'Mật khẩu tối đa 72 ký tự.';
+  if (UTF8_ENCODER.encode(value).length > 72) {
+    return 'Mật khẩu tối đa 72 byte UTF-8 (tiếng Việt có dấu chiếm nhiều byte hơn ký tự không dấu).';
+  }
+  return undefined;
+}
+
+export function validateRegisterForm(input: {
+  fullName: string;
+  email: string;
+  phone: string;
+  password: string;
+}): RegisterFieldErrors {
+  const errors: RegisterFieldErrors = {};
+  const fullName = validateRegisterFullName(input.fullName);
+  const email = validateLoginEmail(input.email);
+  const phone = validateRegisterPhone(input.phone);
+  const password = validateRegisterPassword(input.password);
+  if (fullName) errors.fullName = fullName;
+  if (email) errors.email = email;
+  if (phone) errors.phone = phone;
+  if (password) errors.password = password;
+  return errors;
+}
 
 export type VerifyOtpOutcome =
   | {

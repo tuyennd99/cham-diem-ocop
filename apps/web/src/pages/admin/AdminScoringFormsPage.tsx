@@ -7,6 +7,7 @@ import type {
 import { Link } from '@tanstack/react-router';
 import { Filter, RotateCcw } from 'lucide-react';
 import AlertError from '@/components/alert-error';
+import { CategoryCombobox } from '@/components/category-combobox';
 import { FormField } from '@/components/form-field';
 import PageSpin from '@/components/page-spin';
 import { Badge } from '@/components/ui/badge';
@@ -90,7 +91,7 @@ export function AdminScoringFormsPage({
       limit: DEFAULT_PAGE_SIZE,
     },
   });
-  const selectedTab: AdminScoringTab = appliedSearch.tab ?? ADMIN_SCORING_TAB.SETS;
+  const selectedTab: AdminScoringTab = appliedSearch.tab ?? ADMIN_SCORING_TAB.EVALUATIONS;
 
   const [draftFilters, setDraftFilters] = useState<AdminScoringSearch>(appliedSearch);
   const [showEvalAdvanced, setShowEvalAdvanced] = useState(
@@ -137,7 +138,7 @@ export function AdminScoringFormsPage({
     () => [
       {
         accessorKey: 'categoryName',
-        header: 'Danh mục sản phẩm',
+        header: 'Loại sản phẩm',
         meta: { isRowHeader: true, cellClassName: 'font-normal' },
         cell: ({ row }) => {
           const set = row.original;
@@ -356,18 +357,18 @@ export function AdminScoringFormsPage({
     <section className='admin-page'>
       <div className='admin-page-heading'>
         <div>
-          <h1>Phiếu chấm OCOP</h1>
+          <h1>Danh sách phiếu đã đánh giá</h1>
           <p className='route-intro'>
-            Danh mục bộ phiếu tiêu chí theo Quyết định 26/2026/QĐ-TTg, tra cứu phiếu chấm thực tế và
-            in biểu mẫu A4.
+            Tra cứu phiếu chấm thực tế của giám khảo, danh mục bộ phiếu tiêu chí theo Quyết định
+            26/2026/QĐ-TTg và in biểu mẫu A4.
           </p>
         </div>
       </div>
 
       <Tabs value={selectedTab} onValueChange={changeTab}>
-        <TabsList aria-label='Các tab phân hệ phiếu chấm OCOP'>
-          <TabsTrigger value={ADMIN_SCORING_TAB.SETS}>Bộ phiếu</TabsTrigger>
+        <TabsList aria-label='Các tab phân hệ danh sách phiếu đã đánh giá'>
           <TabsTrigger value={ADMIN_SCORING_TAB.EVALUATIONS}>Phiếu chấm thực tế</TabsTrigger>
+          <TabsTrigger value={ADMIN_SCORING_TAB.SETS}>Bộ phiếu</TabsTrigger>
         </TabsList>
 
         <TabsContent value={ADMIN_SCORING_TAB.SETS}>
@@ -388,7 +389,7 @@ export function AdminScoringFormsPage({
             >
               <div className='admin-filters'>
                 <FormField
-                  label='Tìm theo tên danh mục, mã bộ hoặc nguồn'
+                  label='Tìm theo tên loại sản phẩm, mã bộ hoặc nguồn'
                   htmlFor='scoring-sets-q'
                   className='admin-filter-field'
                   data-filter-width='search'
@@ -396,7 +397,7 @@ export function AdminScoringFormsPage({
                   <Input
                     id='scoring-sets-q'
                     value={draftFilters.q ?? ''}
-                    placeholder='Nhập tên danh mục, mã bộ phiếu hoặc nguồn…'
+                    placeholder='Nhập tên loại sản phẩm, mã bộ phiếu hoặc nguồn…'
                     onChange={(event) =>
                       setDraftFilters((old) => ({
                         ...old,
@@ -406,34 +407,22 @@ export function AdminScoringFormsPage({
                   />
                 </FormField>
                 <FormField
-                  label='Danh mục sản phẩm'
+                  label='Loại sản phẩm'
                   htmlFor='scoring-sets-category'
                   className='admin-filter-field'
                   data-filter-width='group'
                 >
-                  <Combobox
-                    value={draftFilters.categoryId ?? ALL}
+                  <CategoryCombobox
+                    id='scoring-sets-category'
+                    value={draftFilters.categoryId ?? ''}
+                    categories={categories}
                     onValueChange={(value) =>
                       setDraftFilters((old) => ({
                         ...old,
-                        categoryId: value === ALL ? undefined : value,
+                        categoryId: value || undefined,
                       }))
                     }
-                  >
-                    <ComboboxAnchor>
-                      <ComboboxInput id='scoring-sets-category' placeholder='Tất cả danh mục' />
-                      <ComboboxTrigger aria-label='Mở danh sách danh mục' />
-                    </ComboboxAnchor>
-                    <ComboboxContent>
-                      <ComboboxEmpty>Không tìm thấy danh mục phù hợp.</ComboboxEmpty>
-                      <ComboboxItem value={ALL}>Tất cả danh mục</ComboboxItem>
-                      {categories.map((category) => (
-                        <ComboboxItem key={category.id} value={category.id}>
-                          {category.name}
-                        </ComboboxItem>
-                      ))}
-                    </ComboboxContent>
-                  </Combobox>
+                  />
                 </FormField>
                 <FormField
                   label='Trạng thái'
@@ -573,34 +562,22 @@ export function AdminScoringFormsPage({
                 </FormField>
 
                 <FormField
-                  label='Danh mục sản phẩm'
+                  label='Loại sản phẩm'
                   htmlFor='scoring-evals-category'
                   className='admin-filter-field'
                   data-filter-width='group'
                 >
-                  <Combobox
-                    value={draftFilters.categoryId ?? ALL}
+                  <CategoryCombobox
+                    id='scoring-evals-category'
+                    value={draftFilters.categoryId ?? ''}
+                    categories={categories}
                     onValueChange={(value) =>
                       setDraftFilters((old) => ({
                         ...old,
-                        categoryId: value === ALL ? undefined : value,
+                        categoryId: value || undefined,
                       }))
                     }
-                  >
-                    <ComboboxAnchor>
-                      <ComboboxInput id='scoring-evals-category' placeholder='Tất cả danh mục' />
-                      <ComboboxTrigger aria-label='Mở danh sách danh mục' />
-                    </ComboboxAnchor>
-                    <ComboboxContent>
-                      <ComboboxEmpty>Không tìm thấy danh mục phù hợp.</ComboboxEmpty>
-                      <ComboboxItem value={ALL}>Tất cả danh mục</ComboboxItem>
-                      {categories.map((category) => (
-                        <ComboboxItem key={category.id} value={category.id}>
-                          {category.name}
-                        </ComboboxItem>
-                      ))}
-                    </ComboboxContent>
-                  </Combobox>
+                  />
                 </FormField>
 
                 <FormField

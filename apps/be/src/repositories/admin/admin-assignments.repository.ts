@@ -23,6 +23,7 @@ import {
 import { recomputeProductResult } from '../../utils/evaluation-result';
 import {
   assertJudgeEligibleForProduct,
+  listApprovalJudgeCandidates,
   listEligibleJudges,
 } from '../../utils/judge-assignment';
 import { withLockedProductCategory } from '../../utils/product-tx';
@@ -43,6 +44,10 @@ export class AdminAssignmentsRepository {
       productId,
     });
     return judges;
+  }
+
+  listApprovalJudgesForProduct(productId: string) {
+    return listApprovalJudgeCandidates(this.prisma, productId);
   }
 
   listAssignments() {

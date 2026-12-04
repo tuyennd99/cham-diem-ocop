@@ -19,6 +19,7 @@ import { Route as AuthLoginRouteImport } from './routes/_auth.login'
 import { Route as AuthRegisterRouteImport } from './routes/_auth.register'
 import { Route as AuthVerifyOtpRouteImport } from './routes/_auth.verify-otp'
 import { Route as PublicIndexRouteImport } from './routes/_public.index'
+import { Route as PublicWorkflowRouteImport } from './routes/_public.workflow'
 import { Route as AppAccountIndexRouteImport } from './routes/_app.account.index'
 import { Route as AppAccountPasswordRouteImport } from './routes/_app.account.password'
 import { Route as AppAdminIndexRouteImport } from './routes/_app.admin.index'
@@ -95,6 +96,11 @@ const AuthVerifyOtpRoute = AuthVerifyOtpRouteImport.update({
 const PublicIndexRoute = PublicIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicWorkflowRoute = PublicWorkflowRouteImport.update({
+  id: '/workflow',
+  path: '/workflow',
   getParentRoute: () => PublicRoute,
 } as any)
 const AppAccountIndexRoute = AppAccountIndexRouteImport.update({
@@ -262,6 +268,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof AuthLoginRoute
   '/register': typeof AuthRegisterRoute
   '/verify-otp': typeof AuthVerifyOtpRoute
+  '/workflow': typeof PublicWorkflowRoute
   '/account/password': typeof AppAccountPasswordRoute
   '/admin/assignments': typeof AppAdminAssignmentsRoute
   '/admin/judges': typeof AppAdminJudgesRoute
@@ -301,6 +308,7 @@ export interface FileRoutesByTo {
   '/login': typeof AuthLoginRoute
   '/register': typeof AuthRegisterRoute
   '/verify-otp': typeof AuthVerifyOtpRoute
+  '/workflow': typeof PublicWorkflowRoute
   '/account/password': typeof AppAccountPasswordRoute
   '/admin/assignments': typeof AppAdminAssignmentsRoute
   '/admin/judges': typeof AppAdminJudgesRoute
@@ -343,6 +351,7 @@ export interface FileRoutesById {
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/register': typeof AuthRegisterRoute
   '/_auth/verify-otp': typeof AuthVerifyOtpRoute
+  '/_public/workflow': typeof PublicWorkflowRoute
   '/_public/': typeof PublicIndexRoute
   '/_app/account/password': typeof AppAccountPasswordRoute
   '/_app/admin/assignments': typeof AppAdminAssignmentsRoute
@@ -385,6 +394,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/verify-otp'
+    | '/workflow'
     | '/account/password'
     | '/admin/assignments'
     | '/admin/judges'
@@ -424,6 +434,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/verify-otp'
+    | '/workflow'
     | '/account/password'
     | '/admin/assignments'
     | '/admin/judges'
@@ -465,6 +476,7 @@ export interface FileRouteTypes {
     | '/_auth/login'
     | '/_auth/register'
     | '/_auth/verify-otp'
+    | '/_public/workflow'
     | '/_public/'
     | '/_app/account/password'
     | '/_app/admin/assignments'
@@ -576,6 +588,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof PublicIndexRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/workflow': {
+      id: '/_public/workflow'
+      path: '/workflow'
+      fullPath: '/workflow'
+      preLoaderRoute: typeof PublicWorkflowRouteImport
       parentRoute: typeof PublicRoute
     }
     '/_app/account/': {
@@ -872,12 +891,14 @@ const AuthRouteChildren: AuthRouteChildren = {
 const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
 interface PublicRouteChildren {
+  PublicWorkflowRoute: typeof PublicWorkflowRoute
   PublicIndexRoute: typeof PublicIndexRoute
   PublicProductsIdRoute: typeof PublicProductsIdRoute
   PublicProductsIndexRoute: typeof PublicProductsIndexRoute
 }
 
 const PublicRouteChildren: PublicRouteChildren = {
+  PublicWorkflowRoute: PublicWorkflowRoute,
   PublicIndexRoute: PublicIndexRoute,
   PublicProductsIdRoute: PublicProductsIdRoute,
   PublicProductsIndexRoute: PublicProductsIndexRoute,

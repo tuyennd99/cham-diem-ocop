@@ -664,8 +664,9 @@ try {
       const routePaths = Object.values(router.routesById)
         .filter((route) => route.options.path)
         .map((route) => (route.fullPath === '/' ? '/' : route.fullPath.replace(/\/$/, '')));
-      assert.equal(new Set(routePaths).size, 37, 'Router must preserve exact 37 unique page route paths');
+      assert.equal(new Set(routePaths).size, 38, 'Router must preserve exact 38 unique page route paths');
       assert.ok(routePaths.includes('/my/settings'));
+      assert.ok(routePaths.includes('/workflow'));
 
       // Verify client-mode auth & workspace routes render shell with 200 on SSR without server redirect
       for (const clientPath of ['/login', '/my/products', '/admin/products', '/judge']) {

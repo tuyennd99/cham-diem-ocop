@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { SiteHeader } from '../../layouts/PublicLayout';
 
 export function AuthFrame({
-  eyebrow,
   title,
   intro,
   mode,
@@ -16,7 +15,7 @@ export function AuthFrame({
   aside,
   children,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   intro: string;
   mode?: (typeof AUTH_FRAME_MODE)[keyof typeof AUTH_FRAME_MODE];
@@ -48,17 +47,14 @@ export function AuthFrame({
           </Link>
         </div>
       )}
-      {backTo ? (
+      {backTo && (
         <div className='auth-panel-top'>
           <Button asChild variant='outline' size='icon' className='auth-back-icon-btn'>
             <Link to={backTo} aria-label={backLabel} title={backLabel}>
               <ArrowLeft className='size-4' aria-hidden='true' />
             </Link>
           </Button>
-          <p className='eyebrow'>{eyebrow}</p>
         </div>
-      ) : (
-        <p className='eyebrow'>{eyebrow}</p>
       )}
       <h1 id='route-title'>{title}</h1>
       <p className='route-intro'>{intro}</p>

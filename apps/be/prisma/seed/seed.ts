@@ -12,6 +12,8 @@ import { seedSampleOcopData } from './sample-data';
 type CategorySeed = {
   id: string;
   name: string;
+  groupName?: string | null;
+  subGroupName?: string | null;
   criteriaSetKey: string;
   order: number;
 };
@@ -594,6 +596,8 @@ async function main() {
           create: {
             id: category.id,
             name: category.name,
+            groupName: category.groupName ?? null,
+            subGroupName: category.subGroupName ?? null,
             order: category.order,
             isActive: true,
           },

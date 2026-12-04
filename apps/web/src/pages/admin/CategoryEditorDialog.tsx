@@ -80,6 +80,8 @@ export function CategoryEditorDialog({
   const dirty =
     open &&
     (values.name !== defaultValues.name ||
+      values.groupName !== defaultValues.groupName ||
+      values.subGroupName !== defaultValues.subGroupName ||
       values.description !== defaultValues.description ||
       values.order !== defaultValues.order ||
       values.isActive !== defaultValues.isActive ||
@@ -142,6 +144,30 @@ export function CategoryEditorDialog({
                 label='Tên danh mục sản phẩm'
                 maxLength={255}
                 required
+              />
+            )}
+          </form.AppField>
+
+          <form.AppField name='groupName'>
+            {(field) => (
+              <field.Input
+                id='category-group-name'
+                label='Nhóm sản phẩm (cấp 1)'
+                placeholder='Ví dụ: SẢN PHẨM THỰC PHẨM'
+                maxLength={255}
+                optional='tùy chọn'
+              />
+            )}
+          </form.AppField>
+
+          <form.AppField name='subGroupName'>
+            {(field) => (
+              <field.Input
+                id='category-subgroup-name'
+                label='Phân nhóm sản phẩm (cấp 2)'
+                placeholder='Ví dụ: Thực phẩm tươi sống'
+                maxLength={255}
+                optional='tùy chọn'
               />
             )}
           </form.AppField>

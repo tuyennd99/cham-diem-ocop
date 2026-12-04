@@ -29,6 +29,7 @@ try {
     '/404',
     '/products',
     '/products/$id',
+    '/workflow',
     '/login',
     '/register',
     '/forgot-password',

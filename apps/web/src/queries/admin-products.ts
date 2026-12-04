@@ -48,6 +48,14 @@ export function useAdminProductResults(id: string, canManage: boolean) {
   });
 }
 
+export function useProductApprovalJudges(id: string, enabled = true) {
+  return useQuery({
+    queryKey: ['admin-products', 'approval-judges', id] as const,
+    queryFn: async () => (await adminProductsApi.approvalJudges(id)).data,
+    enabled: Boolean(id) && enabled,
+  });
+}
+
 export function useProductEligibleJudges(id: string, enabled = true) {
   return useQuery({
     queryKey: ['admin-products', 'eligible-judges', id] as const,
@@ -211,11 +219,11 @@ export function useAdminProductMutations(
     retry: false,
   });
   const approve = useMutation({
-    mutationFn: ({ id, reason }: { id?: string; reason?: string }) =>
-      adminProductsApi.approve(resolveId(id), reason),
+    mutationFn: ({ id, reason, judgeIds }: { id?: string; reason?: string; judgeIds?: string[] }) =>
+      adminProductsApi.approve(resolveId(id), { reason, judgeIds }),
     onSuccess: (_res, vars) => {
       invalidate(vars.id);
-      toast.success('Đã duyệt hồ sơ và tự động phân công giám khảo theo cơ quan quản lý.');
+      toast.success('Đã duyệt hồ sơ và phân công giám khảo chấm điểm.');
     },
     onError: (err) => toast.error(messageOf(err)),
     retry: false,
@@ -304,7 +312,8 @@ export function useAdminProductMutations(
     remove: (reason: string, id?: string) => remove.mutateAsync({ id, reason }),
     removeAttachment: (attachmentId: string, reason: string, id?: string) =>
       removeAttachment.mutateAsync({ id, attachmentId, reason }),
-    approve: (reason?: string, id?: string) => approve.mutateAsync({ id, reason }),
+    approve: (reason?: string, id?: string, judgeIds?: string[]) =>
+      approve.mutateAsync({ id, reason, judgeIds }),
     returnProduct: (reason: string, id?: string) => returnProduct.mutateAsync({ id, reason }),
     publishResults: (reason?: string, id?: string) => publishResults.mutateAsync({ id, reason }),
     reopen: (reason: string, id?: string) => reopen.mutateAsync({ id, reason }),

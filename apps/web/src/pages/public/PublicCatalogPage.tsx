@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from '@tanstack/react-form';
 import { Link } from '@tanstack/react-router';
 import { ImageOff } from 'lucide-react';
+import { CategoryCombobox } from '@/components/category-combobox';
 import { ImagePreviewDialog, type ImagePreviewItem } from '@/components/image-preview-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,7 +18,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { publicAttachmentUrl } from '../../constants/api';
-import { ALL, DEFAULT_PAGE_SIZE, LIST_PAGE_SIZES } from '../../constants/consts';
+import { DEFAULT_PAGE_SIZE, LIST_PAGE_SIZES } from '../../constants/consts';
 import { PUBLIC_PRODUCT_STATUS_LABEL } from '../../constants/product-status';
 import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
 import { formatDate } from '../../lib/admin-date';
@@ -176,25 +177,13 @@ export function PublicCatalogPage({
           <searchForm.Field name='categoryId'>
             {(field) => (
               <div className='field status-field'>
-                <Label htmlFor='product-category'>Danh mục sản phẩm</Label>
-                <Combobox
-                  value={field.state.value || ALL}
-                  onValueChange={(value) => field.handleChange(value === ALL ? '' : value)}
-                >
-                  <ComboboxAnchor>
-                    <ComboboxInput id='product-category' placeholder='Tất cả danh mục' />
-                    <ComboboxTrigger />
-                  </ComboboxAnchor>
-                  <ComboboxContent>
-                    <ComboboxEmpty>Không tìm thấy danh mục.</ComboboxEmpty>
-                    <ComboboxItem value={ALL}>Tất cả danh mục</ComboboxItem>
-                    {categories.map((item) => (
-                      <ComboboxItem key={item.id} value={item.id}>
-                        {item.name}
-                      </ComboboxItem>
-                    ))}
-                  </ComboboxContent>
-                </Combobox>
+                <Label htmlFor='product-category'>Loại sản phẩm</Label>
+                <CategoryCombobox
+                  id='product-category'
+                  value={field.state.value}
+                  categories={categories}
+                  onValueChange={(value) => field.handleChange(value)}
+                />
               </div>
             )}
           </searchForm.Field>
