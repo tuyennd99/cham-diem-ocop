@@ -7,17 +7,15 @@ import type {
   ProductStatus,
 } from '@ocop/shared';
 import { Link } from '@tanstack/react-router';
+import { CheckCircle2, Filter, Inbox, Plus, RotateCcw, Tag, Undo2 } from 'lucide-react';
+import { useRetry } from '@/hooks/use-retry';
+import { useSearchAction } from '@/hooks/use-search-action';
+import { SearchSubmitButton } from '@/components/search-submit-button';
 import {
-  CheckCircle2,
-  Eye,
-  Filter,
-  Inbox,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Tag,
-  Undo2,
-} from 'lucide-react';
+  ActionIconButton,
+  EditIconButton,
+  ViewDetailIconButton,
+} from '@/components/action-icon-button';
 import AlertError from '@/components/alert-error';
 import { CategoryCombobox } from '@/components/category-combobox';
 import { FormField } from '@/components/form-field';
@@ -51,7 +49,6 @@ import {
 import { DataTable, type DataTableColumnDef } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   ADMIN_MODAL_ACTION,
   ALL,
@@ -66,7 +63,11 @@ import {
   STAFF_PERMISSION,
 } from '../../constants/consts';
 import { ADMIN_DASHBOARD_STATUS_LABEL } from '../../constants/product-status';
-import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
+import {
+  useClampPage,
+  usePaginatedList,
+  type SearchUpdateOptions,
+} from '../../hooks/use-paginated-list';
 import { PageContainer, PageHeader } from '../../layouts';
 import {
   nextVietnameseDayIso,
@@ -98,7 +99,10 @@ import { useLocalities } from '../../queries/common';
 interface AdminProductsPageProps {
   mode?: AdminProductMode;
   search?: AdminProductSearch;
-  onSearchChange?: (next: AdminProductSearch) => void;
+  onSearchChange?: (
+    next: AdminProductSearch,
+    options?: SearchUpdateOptions,
+  ) => void | Promise<void>;
 }
 
 export function AdminProductsPage({
@@ -114,6 +118,7 @@ export function AdminProductsPage({
     appliedSearch,
     applySearch,
     page: requestedPage,
+    paginationScope,
     pageSize,
     setPage: changePage,
     setPageSize,
@@ -179,6 +184,8 @@ export function AdminProductsPage({
   const isFetching = adminListQuery.isFetching;
   const refetch = adminListQuery.refetch;
   const error = errorText(loadError);
+  const retry = useRetry(error, refetch);
+  const searchAction = useSearchAction(appliedSearch, isFetching, applySearch, parseAdminProductSearch);
 
   const categories = adminCategoriesQuery.data?.data ?? [];
   const localities = localityQuery.data?.data ?? [];
@@ -188,7 +195,12 @@ export function AdminProductsPage({
   const totalCount = adminListQuery.data?.meta?.total ?? data.length;
   const currentPage = adminListQuery.data?.meta?.page ?? requestedPage;
 
-  useClampPage(requestedPage, Math.max(1, Math.ceil(totalCount / pageSize)), loading, changePage);
+  const isClampingPage = useClampPage(
+    requestedPage,
+    Math.max(1, Math.ceil(totalCount / pageSize)),
+    loading,
+    changePage,
+  );
 
   async function executeAdminTableAction(judgeIds?: string[]) {
     if (!adminActionState || busy) return;
@@ -372,91 +384,61 @@ export function AdminProductsPage({
           const product = row.original;
           return (
             <div className='admin-table-actions admin-table-actions--icons min-w-24'>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button asChild variant='secondary' size='icon-sm'>
-                    <Link
-                      to={
-                        mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
-                          ? '/admin/products/$id'
-                          : '/admin/registrations/$id'
-                      }
-                      params={{ id: product.id }}
-                      search={appliedSearch}
-                      aria-label={`Mở hồ sơ ${product.name}`}
-                    >
-                      <Eye className='size-4' aria-hidden='true' />
-                    </Link>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Mở hồ sơ</TooltipContent>
-              </Tooltip>
+              <ViewDetailIconButton tooltip='Mở hồ sơ' label={`Mở hồ sơ ${product.name}`}>
+                <Link
+                  to={
+                    mode === PRODUCT_WORKSPACE_MODE.PRODUCTS
+                      ? '/admin/products/$id'
+                      : '/admin/registrations/$id'
+                  }
+                  params={{ id: product.id }}
+                  search={appliedSearch}
+                />
+              </ViewDetailIconButton>
               {canReview && product.status === PRODUCT_STATUS.SUBMITTED && (
                 <>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type='button'
-                        variant='primary'
-                        size='icon-sm'
-                        disabled={busy}
-                        aria-label={`Duyệt hồ sơ ${product.name}`}
-                        onClick={() => {
-                          setActionError('');
-                          setAdminActionReason('');
-                          setAdminActionState({
-                            mode: ADMIN_MODAL_ACTION.APPROVE,
-                            product,
-                          });
-                        }}
-                      >
-                        <CheckCircle2 className='size-4' aria-hidden='true' />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Duyệt hồ sơ</TooltipContent>
-                  </Tooltip>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type='button'
-                        variant='destructive'
-                        size='icon-sm'
-                        disabled={busy}
-                        aria-label={`Trả lại hồ sơ ${product.name}`}
-                        onClick={() => {
-                          setActionError('');
-                          setAdminActionReason('');
-                          setAdminActionState({
-                            mode: ADMIN_MODAL_ACTION.RETURN,
-                            product,
-                          });
-                        }}
-                      >
-                        <Undo2 className='size-4' aria-hidden='true' />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Trả lại hồ sơ</TooltipContent>
-                  </Tooltip>
+                  <ActionIconButton
+                    icon={<CheckCircle2 className='size-4' aria-hidden='true' />}
+                    variant='primary'
+                    tooltip='Duyệt hồ sơ'
+                    label={`Duyệt hồ sơ ${product.name}`}
+                    disabled={busy}
+                    onClick={() => {
+                      setActionError('');
+                      setAdminActionReason('');
+                      setAdminActionState({
+                        mode: ADMIN_MODAL_ACTION.APPROVE,
+                        product,
+                      });
+                    }}
+                  />
+                  <ActionIconButton
+                    icon={<Undo2 className='size-4' aria-hidden='true' />}
+                    variant='destructive'
+                    tooltip='Trả lại hồ sơ'
+                    label={`Trả lại hồ sơ ${product.name}`}
+                    disabled={busy}
+                    onClick={() => {
+                      setActionError('');
+                      setAdminActionReason('');
+                      setAdminActionState({
+                        mode: ADMIN_MODAL_ACTION.RETURN,
+                        product,
+                      });
+                    }}
+                  />
                 </>
               )}
               {canManage &&
                 (product.status === PRODUCT_STATUS.DRAFT ||
                   product.status === PRODUCT_STATUS.RETURNED) && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button asChild variant='secondary' size='icon-sm'>
-                        <Link
-                          to='/admin/registrations/$id/edit'
-                          params={{ id: product.id }}
-                          search={appliedSearch}
-                          aria-label={`Sửa phiếu ${product.name}`}
-                        >
-                          <Pencil className='size-4' aria-hidden='true' />
-                        </Link>
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Sửa phiếu</TooltipContent>
-                  </Tooltip>
+                  <EditIconButton tooltip='Sửa phiếu' label={`Sửa phiếu ${product.name}`}>
+                    <Link
+                      to='/admin/registrations/$id/edit'
+                      params={{ id: product.id }}
+                      search={appliedSearch}
+                    />
+                  </EditIconButton>
                 )}
             </div>
           );
@@ -515,7 +497,7 @@ export function AdminProductsPage({
         return;
       }
 
-      applySearch({
+      searchAction.submit({
         ...draftFilters,
         page: 1,
         from: nextFrom,
@@ -699,7 +681,7 @@ export function AdminProductsPage({
           </FormField>
 
           <div className='admin-actions admin-filter-actions'>
-            <Button type='submit'>Áp dụng</Button>
+            <SearchSubmitButton pending={searchAction.pending} loading={searchAction.loading} />
             <Button
               type='button'
               variant='secondary'
@@ -1075,13 +1057,7 @@ export function AdminProductsPage({
         )}
       </form>
 
-      {isFetching && !loading && (
-        <p className='form-note' role='status' aria-live='polite'>
-          Đang cập nhật danh sách theo điều kiện mới…
-        </p>
-      )}
-
-      {error && (
+      {retry.error && (
         <div className='space-y-2'>
           <AlertError
             title={
@@ -1089,14 +1065,15 @@ export function AdminProductsPage({
                 ? 'Không tải được danh sách sản phẩm'
                 : 'Không tải được danh sách phiếu đăng ký'
             }
-            errors={[error]}
+            errors={[retry.error]}
           />
           <Button
             type='button'
             variant='secondary'
             size='sm'
-            disabled={loading || busy}
-            onClick={() => void refetch()}
+            loading={retry.retrying}
+            disabled={busy}
+            onClick={() => void retry.retry()}
           >
             <RotateCcw className='size-4' aria-hidden='true' />
             <span>Thử lại</span>
@@ -1104,9 +1081,9 @@ export function AdminProductsPage({
         </div>
       )}
 
-      {loading && <PageSpin />}
+      {(loading || isClampingPage) && <PageSpin />}
 
-      {!loading && !error && (
+      {!loading && !isClampingPage && !error && (
         <>
           {data.length > 0 ? (
             <div
@@ -1129,6 +1106,9 @@ export function AdminProductsPage({
                 total={totalCount}
                 page={currentPage}
                 pageSize={pageSize}
+                fetching={isFetching}
+                requestedPage={requestedPage}
+                paginationScope={paginationScope}
                 enableSorting
                 sorting={sorting}
                 onSortingChange={setSorting}
@@ -1189,26 +1169,24 @@ export function AdminProductsPage({
         </>
       )}
 
-      {adminActionState && (
-        <ProductReviewDialog
-          open
-          mode={adminActionState.mode}
-          productName={adminActionState.product.name}
-          product={adminActionState.product}
-          registrantName={adminActionState.product.registrant?.fullName}
-          reason={adminActionReason}
-          reasonFieldId='admin-table-action-reason'
-          busy={busy}
-          error={actionError}
-          onReasonChange={setAdminActionReason}
-          onClose={() => {
-            setAdminActionState(null);
-            setAdminActionReason('');
-            setActionError('');
-          }}
-          onConfirm={(judgeIds) => void executeAdminTableAction(judgeIds)}
-        />
-      )}
+      <ProductReviewDialog
+        open={adminActionState !== null}
+        mode={adminActionState?.mode ?? ADMIN_MODAL_ACTION.APPROVE}
+        productName={adminActionState?.product.name ?? ''}
+        product={adminActionState?.product ?? { id: '' }}
+        registrantName={adminActionState?.product.registrant?.fullName}
+        reason={adminActionReason}
+        reasonFieldId='admin-table-action-reason'
+        busy={busy}
+        error={actionError}
+        onReasonChange={setAdminActionReason}
+        onClose={() => {
+          setAdminActionState(null);
+          setAdminActionReason('');
+          setActionError('');
+        }}
+        onConfirm={(judgeIds) => void executeAdminTableAction(judgeIds)}
+      />
 
       <ImagePreviewDialog
         items={previewGallery?.items ?? []}

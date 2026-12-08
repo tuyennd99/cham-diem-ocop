@@ -1,0 +1,3016 @@
+{
+  "engine": "157.0.4341.60",
+  "mockApi": true,
+  "errors": [],
+  "sortedAriaSort": null,
+  "scrollExperiment": [
+    {
+      "tab": "users",
+      "scrollLeft": 40
+    },
+    {
+      "tab": "roles",
+      "scrollLeft": 40
+    },
+    {
+      "tab": "units",
+      "scrollLeft": 40
+    }
+  ],
+  "metrics": [
+    {
+      "width": 1648,
+      "tab": "users",
+      "rootWidth": 1648,
+      "scrollWidth": 1648,
+      "tableWidth": 1350,
+      "wrapWidth": 1350,
+      "wrapScrollWidth": 1350,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Người dùng",
+          "ariaSort": null
+        },
+        {
+          "text": "Đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Xác thực",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Quản trị",
+          "width": 70,
+          "height": 27
+        },
+        {
+          "text": "Giám khảo",
+          "width": 86,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 98,
+          "height": 27
+        },
+        {
+          "text": "Duyệt / trả hồ sơ",
+          "width": 121,
+          "height": 27
+        },
+        {
+          "text": "Phân công giám khảo",
+          "width": 151,
+          "height": 27
+        },
+        {
+          "text": "Công bố kết quả",
+          "width": 121,
+          "height": 27
+        },
+        {
+          "text": "Nhập / sửa thay",
+          "width": 115,
+          "height": 27
+        },
+        {
+          "text": "Quản lý danh mục",
+          "width": 130,
+          "height": 27
+        },
+        {
+          "text": "Quản lý người dùng & vai trò",
+          "width": 193,
+          "height": 27
+        },
+        {
+          "text": "Chấm điểm hồ sơ",
+          "width": 126,
+          "height": 27
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 101,
+          "height": 44
+        },
+        {
+          "text": "Người đăng ký",
+          "width": 108,
+          "height": 27
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 101,
+          "height": 44
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Tạo tài khoản nội bộ",
+          "width": 167,
+          "height": 36
+        },
+        {
+          "text": "Người dùng",
+          "width": 110,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 71,
+          "height": 36
+        },
+        {
+          "text": "admin-users-q",
+          "width": 320,
+          "height": 36
+        },
+        {
+          "text": "admin-users-kind",
+          "width": 126,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách loại tài khoản",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "admin-users-status",
+          "width": 126,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái hoạt động",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Bộ lọc khác",
+          "width": 129,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Người dùng",
+          "width": 97,
+          "height": 19
+        },
+        {
+          "text": "Đơn vị",
+          "width": 61,
+          "height": 19
+        },
+        {
+          "text": "Xác thực",
+          "width": 78,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 32
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 32
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 32
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 32
+        }
+      ],
+      "navClipped": [
+        "Danh sách phiếu chờ đánh giá",
+        "Danh sách phiếu đã đánh giá"
+      ],
+      "headings": [
+        {
+          "height": 58,
+          "firstChildHeight": 58,
+          "direction": "row",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+    },
+    {
+      "width": 1648,
+      "tab": "roles",
+      "rootWidth": 1648,
+      "scrollWidth": 1648,
+      "tableWidth": 1350,
+      "wrapWidth": 1350,
+      "wrapScrollWidth": 1350,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Mã vai trò",
+          "ariaSort": null
+        },
+        {
+          "text": "Tên vai trò",
+          "ariaSort": null
+        },
+        {
+          "text": "Nhân sự",
+          "ariaSort": null
+        },
+        {
+          "text": "Thứ tự",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Hệ thống",
+          "width": 78,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 98,
+          "height": 27
+        },
+        {
+          "text": "Quản lý người dùng & vai trò",
+          "width": 193,
+          "height": 27
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 119,
+          "height": 27
+        },
+        {
+          "text": "Hệ thống",
+          "width": 78,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 98,
+          "height": 27
+        },
+        {
+          "text": "Duyệt / trả hồ sơ",
+          "width": 121,
+          "height": 27
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 119,
+          "height": 27
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Người dùng",
+          "width": 108,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 73,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 71,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Tạo vai trò",
+          "width": 99,
+          "height": 36
+        },
+        {
+          "text": "roles-filter-q",
+          "width": 320,
+          "height": 36
+        },
+        {
+          "text": "roles-filter-active",
+          "width": 126,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái vai trò",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Mã vai trò",
+          "width": 85,
+          "height": 19
+        },
+        {
+          "text": "Tên vai trò",
+          "width": 88,
+          "height": 19
+        },
+        {
+          "text": "Nhân sự",
+          "width": 73,
+          "height": 19
+        },
+        {
+          "text": "Thứ tự",
+          "width": 63,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 32
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 32
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 32
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 32
+        }
+      ],
+      "navClipped": [
+        "Danh sách phiếu chờ đánh giá",
+        "Danh sách phiếu đã đánh giá"
+      ],
+      "headings": [
+        {
+          "height": 58,
+          "firstChildHeight": 58,
+          "direction": "row",
+          "basis": "280px"
+        },
+        {
+          "height": 50,
+          "firstChildHeight": 50,
+          "direction": "row",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+    },
+    {
+      "width": 1648,
+      "tab": "units",
+      "rootWidth": 1648,
+      "scrollWidth": 1648,
+      "tableWidth": 1350,
+      "wrapWidth": 1350,
+      "wrapScrollWidth": 1350,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Mã đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Tên đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Cơ quan chủ trì",
+          "ariaSort": null
+        },
+        {
+          "text": "Mô tả",
+          "ariaSort": null
+        },
+        {
+          "text": "Thứ tự",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Bộ Nông nghiệp (BNN)",
+          "width": 157,
+          "height": 27
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 119,
+          "height": 27
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Người dùng",
+          "width": 108,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Tạo đơn vị",
+          "width": 98,
+          "height": 36
+        },
+        {
+          "text": "units-filter-q",
+          "width": 320,
+          "height": 36
+        },
+        {
+          "text": "units-filter-active",
+          "width": 126,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái đơn vị",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "units-filter-agency",
+          "width": 210,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách cơ quan chủ trì",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Mã đơn vị",
+          "width": 84,
+          "height": 19
+        },
+        {
+          "text": "Tên đơn vị",
+          "width": 87,
+          "height": 19
+        },
+        {
+          "text": "Cơ quan chủ trì",
+          "width": 120,
+          "height": 19
+        },
+        {
+          "text": "Mô tả",
+          "width": 58,
+          "height": 19
+        },
+        {
+          "text": "Thứ tự",
+          "width": 63,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 32
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 32
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 32
+        }
+      ],
+      "navClipped": [
+        "Danh sách phiếu chờ đánh giá",
+        "Danh sách phiếu đã đánh giá"
+      ],
+      "headings": [
+        {
+          "height": 58,
+          "firstChildHeight": 58,
+          "direction": "row",
+          "basis": "280px"
+        },
+        {
+          "height": 50,
+          "firstChildHeight": 50,
+          "direction": "row",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+    },
+    {
+      "width": 768,
+      "tab": "users",
+      "rootWidth": 768,
+      "scrollWidth": 768,
+      "tableWidth": 718,
+      "wrapWidth": 718,
+      "wrapScrollWidth": 718,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Người dùng",
+          "ariaSort": null
+        },
+        {
+          "text": "Đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Xác thực",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Quản trị",
+          "width": 70,
+          "height": 27
+        },
+        {
+          "text": "Giám khảo",
+          "width": 86,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 98,
+          "height": 27
+        },
+        {
+          "text": "Duyệt / trả hồ sơ",
+          "width": 121,
+          "height": 27
+        },
+        {
+          "text": "Phân công giám khảo",
+          "width": 151,
+          "height": 27
+        },
+        {
+          "text": "Công bố kết quả",
+          "width": 121,
+          "height": 27
+        },
+        {
+          "text": "Nhập / sửa thay",
+          "width": 115,
+          "height": 27
+        },
+        {
+          "text": "Quản lý danh mục",
+          "width": 130,
+          "height": 27
+        },
+        {
+          "text": "Quản lý người dùng & vai trò",
+          "width": 165,
+          "height": 44
+        },
+        {
+          "text": "Chấm điểm hồ sơ",
+          "width": 126,
+          "height": 27
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 88,
+          "height": 44
+        },
+        {
+          "text": "Người đăng ký",
+          "width": 108,
+          "height": 27
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 88,
+          "height": 44
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Tạo tài khoản nội bộ",
+          "width": 167,
+          "height": 36
+        },
+        {
+          "text": "Người dùng",
+          "width": 110,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 71,
+          "height": 36
+        },
+        {
+          "text": "admin-users-q",
+          "width": 320,
+          "height": 36
+        },
+        {
+          "text": "admin-users-kind",
+          "width": 126,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách loại tài khoản",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "admin-users-status",
+          "width": 126,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái hoạt động",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Bộ lọc khác",
+          "width": 129,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Người dùng",
+          "width": 97,
+          "height": 19
+        },
+        {
+          "text": "Đơn vị",
+          "width": 61,
+          "height": 19
+        },
+        {
+          "text": "Xác thực",
+          "width": 78,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 32
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 32
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 32
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 32
+        }
+      ],
+      "navClipped": [],
+      "headings": [
+        {
+          "height": 83,
+          "firstChildHeight": 83,
+          "direction": "row",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+    },
+    {
+      "width": 768,
+      "tab": "roles",
+      "rootWidth": 768,
+      "scrollWidth": 768,
+      "tableWidth": 718,
+      "wrapWidth": 718,
+      "wrapScrollWidth": 718,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Mã vai trò",
+          "ariaSort": null
+        },
+        {
+          "text": "Tên vai trò",
+          "ariaSort": null
+        },
+        {
+          "text": "Nhân sự",
+          "ariaSort": null
+        },
+        {
+          "text": "Thứ tự",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Hệ thống",
+          "width": 78,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 96,
+          "height": 44
+        },
+        {
+          "text": "Quản lý người dùng & vai trò",
+          "width": 96,
+          "height": 60
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 87,
+          "height": 44
+        },
+        {
+          "text": "Hệ thống",
+          "width": 78,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 96,
+          "height": 44
+        },
+        {
+          "text": "Duyệt / trả hồ sơ",
+          "width": 96,
+          "height": 44
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 87,
+          "height": 44
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Người dùng",
+          "width": 108,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 73,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 71,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Tạo vai trò",
+          "width": 99,
+          "height": 36
+        },
+        {
+          "text": "roles-filter-q",
+          "width": 320,
+          "height": 36
+        },
+        {
+          "text": "roles-filter-active",
+          "width": 126,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái vai trò",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Mã vai trò",
+          "width": 85,
+          "height": 19
+        },
+        {
+          "text": "Tên vai trò",
+          "width": 88,
+          "height": 19
+        },
+        {
+          "text": "Nhân sự",
+          "width": 73,
+          "height": 19
+        },
+        {
+          "text": "Thứ tự",
+          "width": 63,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 32
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 32
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 32
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 32
+        }
+      ],
+      "navClipped": [],
+      "headings": [
+        {
+          "height": 58,
+          "firstChildHeight": 58,
+          "direction": "row",
+          "basis": "280px"
+        },
+        {
+          "height": 50,
+          "firstChildHeight": 50,
+          "direction": "row",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+    },
+    {
+      "width": 768,
+      "tab": "units",
+      "rootWidth": 768,
+      "scrollWidth": 768,
+      "tableWidth": 723,
+      "wrapWidth": 718,
+      "wrapScrollWidth": 723,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Mã đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Tên đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Cơ quan chủ trì",
+          "ariaSort": null
+        },
+        {
+          "text": "Mô tả",
+          "ariaSort": null
+        },
+        {
+          "text": "Thứ tự",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Bộ Nông nghiệp (BNN)",
+          "width": 120,
+          "height": 44
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Người dùng",
+          "width": 108,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Tạo đơn vị",
+          "width": 98,
+          "height": 36
+        },
+        {
+          "text": "units-filter-q",
+          "width": 320,
+          "height": 36
+        },
+        {
+          "text": "units-filter-active",
+          "width": 126,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái đơn vị",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "units-filter-agency",
+          "width": 210,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách cơ quan chủ trì",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Mã đơn vị",
+          "width": 84,
+          "height": 19
+        },
+        {
+          "text": "Tên đơn vị",
+          "width": 87,
+          "height": 19
+        },
+        {
+          "text": "Cơ quan chủ trì",
+          "width": 120,
+          "height": 19
+        },
+        {
+          "text": "Mô tả",
+          "width": 58,
+          "height": 19
+        },
+        {
+          "text": "Thứ tự",
+          "width": 63,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 32
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 32
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 32
+        }
+      ],
+      "navClipped": [],
+      "headings": [
+        {
+          "height": 58,
+          "firstChildHeight": 58,
+          "direction": "row",
+          "basis": "280px"
+        },
+        {
+          "height": 50,
+          "firstChildHeight": 50,
+          "direction": "row",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+    },
+    {
+      "width": 414,
+      "tab": "users",
+      "rootWidth": 414,
+      "scrollWidth": 414,
+      "tableWidth": 626,
+      "wrapWidth": 380,
+      "wrapScrollWidth": 626,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Người dùng",
+          "ariaSort": null
+        },
+        {
+          "text": "Đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Xác thực",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Quản trị",
+          "width": 70,
+          "height": 27
+        },
+        {
+          "text": "Giám khảo",
+          "width": 86,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Duyệt / trả hồ sơ",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Phân công giám khảo",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Công bố kết quả",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Nhập / sửa thay",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Quản lý danh mục",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Quản lý người dùng & vai trò",
+          "width": 97,
+          "height": 60
+        },
+        {
+          "text": "Chấm điểm hồ sơ",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        },
+        {
+          "text": "Người đăng ký",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Tạo tài khoản nội bộ",
+          "width": 167,
+          "height": 36
+        },
+        {
+          "text": "Người dùng",
+          "width": 110,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 71,
+          "height": 36
+        },
+        {
+          "text": "admin-users-q",
+          "width": 348,
+          "height": 36
+        },
+        {
+          "text": "admin-users-kind",
+          "width": 298,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách loại tài khoản",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "admin-users-status",
+          "width": 298,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái hoạt động",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Bộ lọc khác",
+          "width": 129,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Người dùng",
+          "width": 97,
+          "height": 19
+        },
+        {
+          "text": "Đơn vị",
+          "width": 61,
+          "height": 19
+        },
+        {
+          "text": "Xác thực",
+          "width": 78,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        }
+      ],
+      "navClipped": [],
+      "headings": [
+        {
+          "height": 332,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+    },
+    {
+      "width": 414,
+      "tab": "roles",
+      "rootWidth": 414,
+      "scrollWidth": 414,
+      "tableWidth": 710,
+      "wrapWidth": 380,
+      "wrapScrollWidth": 710,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Mã vai trò",
+          "ariaSort": null
+        },
+        {
+          "text": "Tên vai trò",
+          "ariaSort": null
+        },
+        {
+          "text": "Nhân sự",
+          "ariaSort": null
+        },
+        {
+          "text": "Thứ tự",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Hệ thống",
+          "width": 78,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 90,
+          "height": 44
+        },
+        {
+          "text": "Quản lý người dùng & vai trò",
+          "width": 90,
+          "height": 77
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        },
+        {
+          "text": "Hệ thống",
+          "width": 78,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 90,
+          "height": 44
+        },
+        {
+          "text": "Duyệt / trả hồ sơ",
+          "width": 90,
+          "height": 44
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Người dùng",
+          "width": 108,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 73,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 71,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Tạo vai trò",
+          "width": 99,
+          "height": 36
+        },
+        {
+          "text": "roles-filter-q",
+          "width": 348,
+          "height": 36
+        },
+        {
+          "text": "roles-filter-active",
+          "width": 298,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái vai trò",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Mã vai trò",
+          "width": 85,
+          "height": 19
+        },
+        {
+          "text": "Tên vai trò",
+          "width": 88,
+          "height": 19
+        },
+        {
+          "text": "Nhân sự",
+          "width": 73,
+          "height": 19
+        },
+        {
+          "text": "Thứ tự",
+          "width": 63,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        }
+      ],
+      "navClipped": [],
+      "headings": [
+        {
+          "height": 280,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        },
+        {
+          "height": 332,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+    },
+    {
+      "width": 414,
+      "tab": "units",
+      "rootWidth": 414,
+      "scrollWidth": 414,
+      "tableWidth": 723,
+      "wrapWidth": 380,
+      "wrapScrollWidth": 723,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Mã đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Tên đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Cơ quan chủ trì",
+          "ariaSort": null
+        },
+        {
+          "text": "Mô tả",
+          "ariaSort": null
+        },
+        {
+          "text": "Thứ tự",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Bộ Nông nghiệp (BNN)",
+          "width": 120,
+          "height": 44
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Người dùng",
+          "width": 108,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Tạo đơn vị",
+          "width": 98,
+          "height": 36
+        },
+        {
+          "text": "units-filter-q",
+          "width": 348,
+          "height": 36
+        },
+        {
+          "text": "units-filter-active",
+          "width": 298,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái đơn vị",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "units-filter-agency",
+          "width": 298,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách cơ quan chủ trì",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Mã đơn vị",
+          "width": 84,
+          "height": 19
+        },
+        {
+          "text": "Tên đơn vị",
+          "width": 87,
+          "height": 19
+        },
+        {
+          "text": "Cơ quan chủ trì",
+          "width": 120,
+          "height": 19
+        },
+        {
+          "text": "Mô tả",
+          "width": 58,
+          "height": 19
+        },
+        {
+          "text": "Thứ tự",
+          "width": 63,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        }
+      ],
+      "navClipped": [],
+      "headings": [
+        {
+          "height": 280,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        },
+        {
+          "height": 332,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+    },
+    {
+      "width": 375,
+      "tab": "users",
+      "rootWidth": 375,
+      "scrollWidth": 375,
+      "tableWidth": 626,
+      "wrapWidth": 341,
+      "wrapScrollWidth": 626,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Người dùng",
+          "ariaSort": null
+        },
+        {
+          "text": "Đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Xác thực",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Quản trị",
+          "width": 70,
+          "height": 27
+        },
+        {
+          "text": "Giám khảo",
+          "width": 86,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Duyệt / trả hồ sơ",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Phân công giám khảo",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Công bố kết quả",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Nhập / sửa thay",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Quản lý danh mục",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Quản lý người dùng & vai trò",
+          "width": 97,
+          "height": 60
+        },
+        {
+          "text": "Chấm điểm hồ sơ",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        },
+        {
+          "text": "Người đăng ký",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Tạo tài khoản nội bộ",
+          "width": 167,
+          "height": 36
+        },
+        {
+          "text": "Người dùng",
+          "width": 110,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 71,
+          "height": 36
+        },
+        {
+          "text": "admin-users-q",
+          "width": 309,
+          "height": 36
+        },
+        {
+          "text": "admin-users-kind",
+          "width": 259,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách loại tài khoản",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "admin-users-status",
+          "width": 259,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái hoạt động",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Bộ lọc khác",
+          "width": 129,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Người dùng",
+          "width": 97,
+          "height": 19
+        },
+        {
+          "text": "Đơn vị",
+          "width": 61,
+          "height": 19
+        },
+        {
+          "text": "Xác thực",
+          "width": 78,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        }
+      ],
+      "navClipped": [],
+      "headings": [
+        {
+          "height": 332,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+    },
+    {
+      "width": 375,
+      "tab": "roles",
+      "rootWidth": 375,
+      "scrollWidth": 375,
+      "tableWidth": 710,
+      "wrapWidth": 341,
+      "wrapScrollWidth": 710,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Mã vai trò",
+          "ariaSort": null
+        },
+        {
+          "text": "Tên vai trò",
+          "ariaSort": null
+        },
+        {
+          "text": "Nhân sự",
+          "ariaSort": null
+        },
+        {
+          "text": "Thứ tự",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Hệ thống",
+          "width": 78,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 90,
+          "height": 44
+        },
+        {
+          "text": "Quản lý người dùng & vai trò",
+          "width": 90,
+          "height": 77
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        },
+        {
+          "text": "Hệ thống",
+          "width": 78,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 90,
+          "height": 44
+        },
+        {
+          "text": "Duyệt / trả hồ sơ",
+          "width": 90,
+          "height": 44
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Người dùng",
+          "width": 108,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 73,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 71,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Tạo vai trò",
+          "width": 99,
+          "height": 36
+        },
+        {
+          "text": "roles-filter-q",
+          "width": 309,
+          "height": 36
+        },
+        {
+          "text": "roles-filter-active",
+          "width": 259,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái vai trò",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Mã vai trò",
+          "width": 85,
+          "height": 19
+        },
+        {
+          "text": "Tên vai trò",
+          "width": 88,
+          "height": 19
+        },
+        {
+          "text": "Nhân sự",
+          "width": 73,
+          "height": 19
+        },
+        {
+          "text": "Thứ tự",
+          "width": 63,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        }
+      ],
+      "navClipped": [],
+      "headings": [
+        {
+          "height": 280,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        },
+        {
+          "height": 332,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+    },
+    {
+      "width": 375,
+      "tab": "units",
+      "rootWidth": 375,
+      "scrollWidth": 375,
+      "tableWidth": 723,
+      "wrapWidth": 341,
+      "wrapScrollWidth": 723,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Mã đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Tên đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Cơ quan chủ trì",
+          "ariaSort": null
+        },
+        {
+          "text": "Mô tả",
+          "ariaSort": null
+        },
+        {
+          "text": "Thứ tự",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Bộ Nông nghiệp (BNN)",
+          "width": 120,
+          "height": 44
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Người dùng",
+          "width": 108,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Tạo đơn vị",
+          "width": 98,
+          "height": 36
+        },
+        {
+          "text": "units-filter-q",
+          "width": 309,
+          "height": 36
+        },
+        {
+          "text": "units-filter-active",
+          "width": 259,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái đơn vị",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "units-filter-agency",
+          "width": 259,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách cơ quan chủ trì",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Mã đơn vị",
+          "width": 84,
+          "height": 19
+        },
+        {
+          "text": "Tên đơn vị",
+          "width": 87,
+          "height": 19
+        },
+        {
+          "text": "Cơ quan chủ trì",
+          "width": 120,
+          "height": 19
+        },
+        {
+          "text": "Mô tả",
+          "width": 58,
+          "height": 19
+        },
+        {
+          "text": "Thứ tự",
+          "width": 63,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        }
+      ],
+      "navClipped": [],
+      "headings": [
+        {
+          "height": 280,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        },
+        {
+          "height": 332,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+    },
+    {
+      "width": 320,
+      "tab": "users",
+      "rootWidth": 320,
+      "scrollWidth": 320,
+      "tableWidth": 626,
+      "wrapWidth": 286,
+      "wrapScrollWidth": 626,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Người dùng",
+          "ariaSort": null
+        },
+        {
+          "text": "Đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Xác thực",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Quản trị",
+          "width": 70,
+          "height": 27
+        },
+        {
+          "text": "Giám khảo",
+          "width": 86,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Duyệt / trả hồ sơ",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Phân công giám khảo",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Công bố kết quả",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Nhập / sửa thay",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Quản lý danh mục",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Quản lý người dùng & vai trò",
+          "width": 97,
+          "height": 60
+        },
+        {
+          "text": "Chấm điểm hồ sơ",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        },
+        {
+          "text": "Người đăng ký",
+          "width": 97,
+          "height": 44
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Tạo tài khoản nội bộ",
+          "width": 167,
+          "height": 36
+        },
+        {
+          "text": "Người dùng",
+          "width": 110,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 71,
+          "height": 36
+        },
+        {
+          "text": "admin-users-q",
+          "width": 254,
+          "height": 36
+        },
+        {
+          "text": "admin-users-kind",
+          "width": 204,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách loại tài khoản",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "admin-users-status",
+          "width": 204,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái hoạt động",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Bộ lọc khác",
+          "width": 129,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Người dùng",
+          "width": 97,
+          "height": 19
+        },
+        {
+          "text": "Đơn vị",
+          "width": 61,
+          "height": 19
+        },
+        {
+          "text": "Xác thực",
+          "width": 78,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        }
+      ],
+      "navClipped": [],
+      "headings": [
+        {
+          "height": 332,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif",
+      "keyboardScroll": {
+        "outer": 0,
+        "inner": 0,
+        "active": "Bảng danh sách người dùng"
+      }
+    },
+    {
+      "width": 320,
+      "tab": "roles",
+      "rootWidth": 320,
+      "scrollWidth": 320,
+      "tableWidth": 710,
+      "wrapWidth": 286,
+      "wrapScrollWidth": 710,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Mã vai trò",
+          "ariaSort": null
+        },
+        {
+          "text": "Tên vai trò",
+          "ariaSort": null
+        },
+        {
+          "text": "Nhân sự",
+          "ariaSort": null
+        },
+        {
+          "text": "Thứ tự",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Hệ thống",
+          "width": 78,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 90,
+          "height": 44
+        },
+        {
+          "text": "Quản lý người dùng & vai trò",
+          "width": 90,
+          "height": 77
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        },
+        {
+          "text": "Hệ thống",
+          "width": 78,
+          "height": 27
+        },
+        {
+          "text": "Xem quản trị",
+          "width": 90,
+          "height": 44
+        },
+        {
+          "text": "Duyệt / trả hồ sơ",
+          "width": 90,
+          "height": 44
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Người dùng",
+          "width": 108,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 73,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 71,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Tạo vai trò",
+          "width": 99,
+          "height": 36
+        },
+        {
+          "text": "roles-filter-q",
+          "width": 254,
+          "height": 36
+        },
+        {
+          "text": "roles-filter-active",
+          "width": 204,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái vai trò",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Mã vai trò",
+          "width": 85,
+          "height": 19
+        },
+        {
+          "text": "Tên vai trò",
+          "width": 88,
+          "height": 19
+        },
+        {
+          "text": "Nhân sự",
+          "width": 73,
+          "height": 19
+        },
+        {
+          "text": "Thứ tự",
+          "width": 63,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        }
+      ],
+      "navClipped": [],
+      "headings": [
+        {
+          "height": 280,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        },
+        {
+          "height": 332,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif",
+      "keyboardScroll": {
+        "outer": 0,
+        "inner": 0,
+        "active": "Bảng danh sách vai trò"
+      }
+    },
+    {
+      "width": 320,
+      "tab": "units",
+      "rootWidth": 320,
+      "scrollWidth": 320,
+      "tableWidth": 723,
+      "wrapWidth": 286,
+      "wrapScrollWidth": 723,
+      "scrollHint": false,
+      "regionTabIndex": 0,
+      "wrapTabIndex": -1,
+      "rowHeaders": 0,
+      "sortHeaders": [
+        {
+          "text": "Mã đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Tên đơn vị",
+          "ariaSort": null
+        },
+        {
+          "text": "Cơ quan chủ trì",
+          "ariaSort": null
+        },
+        {
+          "text": "Mô tả",
+          "ariaSort": null
+        },
+        {
+          "text": "Thứ tự",
+          "ariaSort": null
+        },
+        {
+          "text": "Trạng thái",
+          "ariaSort": null
+        }
+      ],
+      "badges": [
+        {
+          "text": "Bộ Nông nghiệp (BNN)",
+          "width": 120,
+          "height": 44
+        },
+        {
+          "text": "Đang hoạt động",
+          "width": 86,
+          "height": 44
+        }
+      ],
+      "smallControls": [
+        {
+          "text": "Người dùng",
+          "width": 108,
+          "height": 36
+        },
+        {
+          "text": "Vai trò",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Đơn vị",
+          "width": 72,
+          "height": 36
+        },
+        {
+          "text": "Tải lại",
+          "width": 66,
+          "height": 36
+        },
+        {
+          "text": "Tạo đơn vị",
+          "width": 98,
+          "height": 36
+        },
+        {
+          "text": "units-filter-q",
+          "width": 254,
+          "height": 36
+        },
+        {
+          "text": "units-filter-active",
+          "width": 204,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách trạng thái đơn vị",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "units-filter-agency",
+          "width": 204,
+          "height": 34
+        },
+        {
+          "text": "Mở danh sách cơ quan chủ trì",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "Áp dụng",
+          "width": 85,
+          "height": 36
+        },
+        {
+          "text": "Mã đơn vị",
+          "width": 84,
+          "height": 19
+        },
+        {
+          "text": "Tên đơn vị",
+          "width": 87,
+          "height": 19
+        },
+        {
+          "text": "Cơ quan chủ trì",
+          "width": 120,
+          "height": 19
+        },
+        {
+          "text": "Mô tả",
+          "width": 58,
+          "height": 19
+        },
+        {
+          "text": "Thứ tự",
+          "width": 63,
+          "height": 19
+        },
+        {
+          "text": "Trạng thái",
+          "width": 86,
+          "height": 19
+        },
+        {
+          "text": "Sửa",
+          "width": 48,
+          "height": 36
+        },
+        {
+          "text": "Số dòng mỗi trang",
+          "width": 78,
+          "height": 34
+        },
+        {
+          "text": "",
+          "width": 16,
+          "height": 16
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        },
+        {
+          "text": "",
+          "width": 38,
+          "height": 36
+        }
+      ],
+      "navClipped": [],
+      "headings": [
+        {
+          "height": 280,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        },
+        {
+          "height": 332,
+          "firstChildHeight": 280,
+          "direction": "column",
+          "basis": "280px"
+        }
+      ],
+      "font": "\"Google Sans Flex\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif",
+      "keyboardScroll": {
+        "outer": 0,
+        "inner": 0,
+        "active": "Bảng đơn vị công tác"
+      }
+    }
+  ]
+}

@@ -171,7 +171,11 @@ try {
     const page1Html = await page1Res.text();
 
     assert.ok(seenProductRequests.length >= 1, 'SSR loader must request /products');
-    assert.equal(seenProductRequests[0].approvedOnly, true, 'Catalog query must pass approvedOnly: true');
+    assert.equal(
+      seenProductRequests[0].approvedOnly,
+      true,
+      'Catalog query must pass approvedOnly: true',
+    );
     assert.equal(seenProductRequests[0].page, 1);
     assert.equal(seenProductRequests[0].limit, 10);
 
@@ -208,11 +212,18 @@ try {
 
     // Verify readable product codes (including >6 digits) are rendered in public catalog
     assert.ok(page1Html.includes('OCOP-1234567'), 'Page 1 must display >6 digit code OCOP-1234567');
-    assert.ok(page1Html.includes('OCOP-000002'), 'Page 1 must display 6-digit padded code OCOP-000002');
+    assert.ok(
+      page1Html.includes('OCOP-000002'),
+      'Page 1 must display 6-digit padded code OCOP-000002',
+    );
 
     // Verify unpublished product (prod-eligible-02, SCORING + UNPUBLISHED) does NOT leak starRating
     // while published product (prod-eligible-03, COMPLETED + PUBLISHED) shows 5 sao
-    assert.match(page1Html, /5(?:<!-- -->|\s)*sao/, 'Published product starRating must be rendered');
+    assert.match(
+      page1Html,
+      /5(?:<!-- -->|\s)*sao/,
+      'Published product starRating must be rendered',
+    );
     assert.doesNotMatch(
       page1Html,
       /4(?:<!-- -->|\s)*sao/,
@@ -258,9 +269,7 @@ try {
 
     // 3. Multi-page completeness, no duplicates, and no ineligible leaks across Page 1 and Page 2
     const extractProductIds = (html) => [
-      ...new Set(
-        [...html.matchAll(/href="\/products\/(prod-[a-z0-9-]+)"/g)].map((m) => m[1]),
-      ),
+      ...new Set([...html.matchAll(/href="\/products\/(prod-[a-z0-9-]+)"/g)].map((m) => m[1])),
     ];
     const page1Ids = extractProductIds(page1Html);
     const page2Ids = extractProductIds(page2Html);
@@ -297,9 +306,7 @@ try {
 
     // 4. Search & filter variants (`?q=...`, `?categoryId=...`, `?limit=20`)
     // Must work in SSR, exclude ineligible products, and emit `noindex`
-    const searchRes = await renderAppRequest(
-      new Request('https://ocop.vn/products?q=Số%2001'),
-    );
+    const searchRes = await renderAppRequest(new Request('https://ocop.vn/products?q=Số%2001'));
     assert.equal(searchRes.status, 200);
     assert.equal(searchRes.headers.get('x-robots-tag'), 'noindex');
     const searchHtml = await searchRes.text();
@@ -312,7 +319,10 @@ try {
     assert.ok(!searchHtml.includes('Sản Phẩm Đạt Chuẩn Số 02'));
     for (const ineligible of ineligibleProducts) {
       assert.ok(!searchHtml.includes(ineligible.id), `Search HTML must not leak ${ineligible.id}`);
-      assert.ok(!searchHtml.includes(ineligible.name), `Search HTML must not leak ${ineligible.name}`);
+      assert.ok(
+        !searchHtml.includes(ineligible.name),
+        `Search HTML must not leak ${ineligible.name}`,
+      );
     }
 
     // Search by readable product code (case-insensitive & substring) and old ID
@@ -349,9 +359,7 @@ try {
       );
     }
 
-    const customLimitRes = await renderAppRequest(
-      new Request('https://ocop.vn/products?limit=20'),
-    );
+    const customLimitRes = await renderAppRequest(new Request('https://ocop.vn/products?limit=20'));
     assert.equal(customLimitRes.status, 200);
     assert.equal(customLimitRes.headers.get('x-robots-tag'), 'noindex');
 
@@ -369,7 +377,13 @@ try {
     // Empty unfiltered catalog
     baseRequest.defaults.adapter = async (config) => {
       if (config.url === '/categories') {
-        return { status: 200, statusText: '200', data: { data: categoriesFixture }, headers: {}, config };
+        return {
+          status: 200,
+          statusText: '200',
+          data: { data: categoriesFixture },
+          headers: {},
+          config,
+        };
       }
       return {
         status: 200,
@@ -419,7 +433,13 @@ try {
     // 7. Products API failure during SSR MUST return 5xx status, NOT a 200 empty catalog
     baseRequest.defaults.adapter = async (config) => {
       if (config.url === '/categories') {
-        return { status: 200, statusText: '200', data: { data: categoriesFixture }, headers: {}, config };
+        return {
+          status: 200,
+          statusText: '200',
+          data: { data: categoriesFixture },
+          headers: {},
+          config,
+        };
       }
       const response = {
         status: 503,
@@ -446,7 +466,13 @@ try {
     const { createWebSsrServer } = await server.ssrLoadModule('/src/server.ts');
     baseRequest.defaults.adapter = async (config) => {
       if (config.url === '/categories') {
-        return { status: 200, statusText: '200', data: { data: categoriesFixture }, headers: {}, config };
+        return {
+          status: 200,
+          statusText: '200',
+          data: { data: categoriesFixture },
+          headers: {},
+          config,
+        };
       }
       const page = Number(config.params?.page ?? 1);
       const limit = Number(config.params?.limit ?? 10);
@@ -486,113 +512,321 @@ try {
       await new Promise((resolve) => httpServer.close(resolve));
     }
 
-    console.log('PASS catalog-ssr: eligibility, multi-page URLs, sequential links, canonicals, noindex filters, error status');
+    console.log(
+      'PASS catalog-ssr: eligibility, multi-page URLs, sequential links, canonicals, noindex filters, error status',
+    );
 
-    // 9. Verify print sheets render consistent product code (>6 digits and 6 digits) and label historical snapshot code as current code
+    // 9. Existing HTML sheets retain historical codes; the vector registration editor renders a safe SSR placeholder.
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+    const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
+      await import('@tanstack/react-router');
+    const printRouter = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory({ initialEntries: ['/'] }),
+    });
+    await printRouter.load();
     const {
+      BlankCriteriaPrintSheet,
       EvaluationPrintSheet,
+      Mau02PrintSheet,
+      Mau03PrintSheet,
       ProductResultsPrintSheet,
       RegistrationPrintSheet,
     } = await server.ssrLoadModule('/src/components/print/OcopPrintSheets.tsx');
 
     const evalHtmlHistorical = renderToStaticMarkup(
-      createElement(EvaluationPrintSheet, {
-        data: {
-          kind: 'EVALUATION',
-          generatedAt: '2026-10-24T08:00:00.000Z',
-          evaluationId: 'eval-1',
-          status: 'SUBMITTED',
-          isDraft: false,
-          provenance: 'SNAPSHOT_V2',
-          historicalValuesVerified: true,
-          submittedAt: '2026-10-20T09:00:00.000Z',
-          product: {
-            id: 'prod-old-1',
-            codeNumber: 1234567,
-            code: 'OCOP-1234567',
-            codeFromCurrentProduct: true,
-            name: 'Trà Shan Tuyết lịch sử',
-            categoryName: 'Chè',
-            entityName: 'HTX Trà',
-          },
-          judge: {
-            id: 'judge-1',
-            fullName: 'Nguyễn Văn Giám Khảo',
-            organizationUnitName: 'Sở Nông nghiệp',
-          },
-          criteriaSet: {
-            id: 'set-1',
-            name: 'Bộ tiêu chí Chè',
-            source: 'QĐ 26/2026/QĐ-TTg',
-            version: '1',
-            sourceHash: 'abc',
-          },
-          isPartialScope: false,
-          total: 90,
-          scopeMaxScore: 100,
-          criteria: [],
-        },
-      }),
+      createElement(
+        RouterContextProvider,
+        { router: printRouter },
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient() },
+          createElement(EvaluationPrintSheet, {
+            data: {
+              kind: 'EVALUATION',
+              generatedAt: '2026-10-24T08:00:00.000Z',
+              evaluationId: 'eval-1',
+              status: 'SUBMITTED',
+              isDraft: false,
+              provenance: 'SNAPSHOT_V2',
+              historicalValuesVerified: true,
+              submittedAt: '2026-10-20T09:00:00.000Z',
+              product: {
+                id: 'prod-old-1',
+                codeNumber: 1234567,
+                code: 'OCOP-1234567',
+                codeFromCurrentProduct: true,
+                name: 'Trà Shan Tuyết lịch sử',
+                categoryName: 'Chè',
+                entityName: 'HTX Trà',
+              },
+              judge: {
+                id: 'judge-1',
+                fullName: 'Nguyễn Văn Giám Khảo',
+                organizationUnitName: 'Sở Nông nghiệp',
+              },
+              criteriaSet: {
+                id: 'set-1',
+                name: 'Bộ tiêu chí Chè',
+                source: 'QĐ 26/2026/QĐ-TTg',
+                version: '1',
+                sourceHash: 'abc',
+              },
+              isPartialScope: false,
+              total: 90,
+              scopeMaxScore: 100,
+              criteria: [],
+            },
+          }),
+        ),
+      ),
     );
     assert.ok(
       evalHtmlHistorical.includes('Mã hồ sơ hiện tại:') &&
         evalHtmlHistorical.includes('OCOP-1234567'),
       'EvaluationPrintSheet must display "Mã hồ sơ hiện tại: OCOP-1234567" for historical snapshot',
     );
+    assert.ok(
+      evalHtmlHistorical.includes('90') && evalHtmlHistorical.includes('/100'),
+      'EvaluationPrintSheet must display actual score summary on toolbar',
+    );
 
-    const regHtmlHistorical = renderToStaticMarkup(
-      createElement(RegistrationPrintSheet, {
-        attachmentMode: 'owner',
-        data: {
-          kind: 'REGISTRATION',
-          generatedAt: '2026-10-24T08:00:00.000Z',
-          isDraft: false,
-          hasSubmissionSnapshot: true,
-          product: {
-            id: 'prod-old-1',
-            codeNumber: 1234567,
-            code: 'OCOP-1234567',
-            codeFromCurrentProduct: true,
-            name: 'Trà Shan Tuyết lịch sử',
-            description: null,
-            status: 'SUBMITTED',
-            submittedAt: '2026-10-20T09:00:00.000Z',
-            createdAt: '2026-10-19T09:00:00.000Z',
-          },
-          registrant: {
-            id: 'reg-1',
-            fullName: 'Chủ thể Trà',
-            email: 'tra@ocop.vn',
-            phone: '0900000001',
-          },
-          category: { id: 'cat-1', name: 'Chè' },
-          locality: {
-            id: 'loc-1',
-            code: 'XP1',
-            name: 'Xã Suối Giàng',
-            provinceName: 'Tỉnh Yên Bái',
-          },
-          formData: {
-            entityName: 'HTX Trà',
-            representativeName: 'Chủ thể Trà',
-            representativeTitle: 'Giám đốc',
-            contactAddress: 'Suối Giàng',
-            provinceName: 'Tỉnh Yên Bái',
-            registrationType: 'FIRST',
-            sampleQuantity: 2,
-            assessmentYear: 2026,
-            declarationAccepted: true,
-          },
-          attachments: [],
-        },
-      }),
+    const blankCriteriaHtml = renderToStaticMarkup(
+      createElement(
+        RouterContextProvider,
+        { router: printRouter },
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient() },
+          createElement(BlankCriteriaPrintSheet, {
+            data: {
+              kind: 'BLANK_CRITERIA',
+              generatedAt: '2026-10-24T08:00:00.000Z',
+              criteriaSet: {
+                id: 'cs-1',
+                categoryId: 'fresh-produce',
+                categoryName: 'Rau, củ, quả, hạt tươi',
+                name: 'Bộ sản phẩm: Rau, củ, quả, hạt tươi',
+                source: 'QĐ 26/2026/QĐ-TTg',
+                version: '1',
+                sourceHash: 'abc',
+                isActive: true,
+                criterionCount: 0,
+                maxScore: 100,
+                criteria: [],
+              },
+              product: {
+                id: 'prod-blank-1',
+                codeNumber: 123,
+                code: 'OCOP-000123',
+                name: 'Rau hữu cơ',
+                categoryId: 'fresh-produce',
+                categoryName: 'Rau, củ, quả, hạt tươi',
+                entityName: 'HTX Rau Sạch',
+                phone: '0912345678',
+                contactAddress: 'Xã Cổ Loa',
+                provinceName: 'Thành phố Hà Nội',
+                localityCode: 'XP00004',
+                assessmentYear: 2026,
+              },
+            },
+          }),
+        ),
+      ),
     );
     assert.ok(
-      regHtmlHistorical.includes('OCOP-1234567') &&
-        regHtmlHistorical.includes('(Mã hồ sơ hiện tại)'),
-      'RegistrationPrintSheet must display "OCOP-1234567 (Mã hồ sơ hiện tại)" for historical snapshot',
+      blankCriteriaHtml.includes('Xem trước Phiếu tiêu chí trắng gắn hồ sơ'),
+      'BlankCriteriaPrintSheet must render product-scoped A4 editor toolbar in SSR',
+    );
+
+    const regHtmlHistorical = renderToStaticMarkup(
+      createElement(
+        RouterContextProvider,
+        { router: printRouter },
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient() },
+          createElement(RegistrationPrintSheet, {
+            attachmentMode: 'owner',
+            data: {
+              kind: 'REGISTRATION',
+              generatedAt: '2026-10-24T08:00:00.000Z',
+              isDraft: false,
+              hasSubmissionSnapshot: true,
+              product: {
+                id: 'prod-old-1',
+                codeNumber: 1234567,
+                code: 'OCOP-1234567',
+                codeFromCurrentProduct: true,
+                name: 'Trà Shan Tuyết lịch sử',
+                description: null,
+                status: 'SUBMITTED',
+                submittedAt: '2026-10-20T09:00:00.000Z',
+                createdAt: '2026-10-19T09:00:00.000Z',
+              },
+              registrant: {
+                id: 'reg-1',
+                fullName: 'Chủ thể Trà',
+                email: 'tra@ocop.vn',
+                phone: '0900000001',
+              },
+              category: { id: 'cat-1', name: 'Chè', classification: ['Đồ uống', 'Chè'] },
+              locality: {
+                id: 'loc-1',
+                code: 'XP1',
+                name: 'Xã Suối Giàng',
+                provinceName: 'Tỉnh Yên Bái',
+              },
+              formData: {
+                entityName: 'HTX Trà',
+                representativeName: 'Chủ thể Trà',
+                representativeTitle: 'Giám đốc',
+                contactAddress: 'Suối Giàng',
+                provinceName: 'Tỉnh Yên Bái',
+                registrationType: 'FIRST',
+                sampleQuantity: 2,
+                assessmentYear: 2026,
+                declarationAccepted: true,
+              },
+              attachments: [],
+            },
+          }),
+        ),
+      ),
+    );
+    assert.ok(
+      regHtmlHistorical.includes('registration-pdfme-root') && regHtmlHistorical.includes('A4'),
+      'RegistrationPrintSheet must render its A4 editor placeholder without browser-only APIs during SSR',
+    );
+    assert.ok(
+      !regHtmlHistorical.includes('OCOP-1234567'),
+      'internal code stays outside the default form',
+    );
+    assert.ok(
+      !regHtmlHistorical.includes('page-149.png') && !regHtmlHistorical.includes('page-150.png'),
+      'the vector editor must not render scan backgrounds',
+    );
+
+    const mau03HtmlHistorical = renderToStaticMarkup(
+      createElement(
+        RouterContextProvider,
+        { router: printRouter },
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient() },
+          createElement(Mau03PrintSheet, {
+            data: {
+              kind: 'REGISTRATION',
+              generatedAt: '2026-10-24T08:00:00.000Z',
+              isDraft: false,
+              hasSubmissionSnapshot: true,
+              product: {
+                id: 'prod-old-1',
+                codeNumber: 1234567,
+                code: 'OCOP-1234567',
+                codeFromCurrentProduct: true,
+                name: 'Trà Shan Tuyết lịch sử',
+                description: null,
+                status: 'SUBMITTED',
+                submittedAt: '2026-10-20T09:00:00.000Z',
+                createdAt: '2026-10-19T09:00:00.000Z',
+              },
+              registrant: {
+                id: 'reg-1',
+                fullName: 'Chủ thể Trà',
+                email: 'tra@ocop.vn',
+                phone: '0900000001',
+              },
+              category: { id: 'cat-1', name: 'Chè', classification: ['Đồ uống', 'Chè'] },
+              locality: {
+                id: 'loc-1',
+                code: 'XP1',
+                name: 'Xã Suối Giàng',
+                provinceName: 'Tỉnh Yên Bái',
+              },
+              formData: {
+                entityName: 'HTX Trà',
+                representativeName: 'Chủ thể Trà',
+                representativeTitle: 'Giám đốc',
+                contactAddress: 'Suối Giàng',
+                provinceName: 'Tỉnh Yên Bái',
+                registrationType: 'FIRST',
+                sampleQuantity: 2,
+                assessmentYear: 2026,
+                declarationAccepted: true,
+              },
+              attachments: [],
+            },
+          }),
+        ),
+      ),
+    );
+    assert.ok(
+      mau03HtmlHistorical.includes('registration-pdfme-root') &&
+        mau03HtmlHistorical.includes('Mẫu số 03'),
+      'Mau03PrintSheet must render its A4 editor placeholder during SSR',
+    );
+
+    const mau02HtmlHistorical = renderToStaticMarkup(
+      createElement(
+        RouterContextProvider,
+        { router: printRouter },
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient() },
+          createElement(Mau02PrintSheet, {
+            data: {
+              kind: 'REGISTRATION',
+              generatedAt: '2026-10-24T08:00:00.000Z',
+              isDraft: false,
+              hasSubmissionSnapshot: true,
+              product: {
+                id: 'prod-old-1',
+                codeNumber: 1234567,
+                code: 'OCOP-1234567',
+                codeFromCurrentProduct: true,
+                name: 'Trà Shan Tuyết lịch sử',
+                description: null,
+                status: 'SUBMITTED',
+                submittedAt: '2026-10-20T09:00:00.000Z',
+                createdAt: '2026-10-19T09:00:00.000Z',
+              },
+              registrant: {
+                id: 'reg-1',
+                fullName: 'Chủ thể Trà',
+                email: 'tra@ocop.vn',
+                phone: '0900000001',
+              },
+              category: { id: 'cat-1', name: 'Chè', classification: ['Đồ uống', 'Chè'] },
+              locality: {
+                id: 'loc-1',
+                code: 'XP1',
+                name: 'Xã Suối Giàng',
+                provinceName: 'Tỉnh Yên Bái',
+              },
+              formData: {
+                entityName: 'HTX Trà',
+                representativeName: 'Chủ thể Trà',
+                representativeTitle: 'Giám đốc',
+                contactAddress: 'Suối Giàng',
+                provinceName: 'Tỉnh Yên Bái',
+                registrationType: 'FIRST',
+                sampleQuantity: 2,
+                assessmentYear: 2026,
+                declarationAccepted: true,
+              },
+              attachments: [],
+            },
+          }),
+        ),
+      ),
+    );
+    assert.ok(
+      mau02HtmlHistorical.includes('registration-pdfme-root') &&
+        mau02HtmlHistorical.includes('Mẫu số 02'),
+      'Mau02PrintSheet must render its A4 editor placeholder during SSR',
     );
 
     const resultsHtmlNormal = renderToStaticMarkup(

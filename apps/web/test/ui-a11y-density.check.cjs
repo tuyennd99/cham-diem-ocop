@@ -508,6 +508,11 @@ async function main() {
       '/my/products must set data-density="comfortable"',
     );
     await auditMobileTouchTargets(mobilePage, '/my/products (390x844)');
+    const searchBox = mobilePage.locator('#my-product-q');
+    const searchRect = await searchBox.boundingBox();
+    assert.ok(searchRect, 'Ô tìm kiếm phải hiển thị');
+    await mobilePage.touchscreen.tap(searchRect.x + searchRect.width / 2, searchRect.y + 2);
+    assert.equal(await searchBox.evaluate((element) => document.activeElement === element), true);
 
     // 1b. /my/products/prod-1/edit (split ProductDraftEditor + saved attachment link)
     await mobilePage.goto(`${BASE}/my/products/${FIXTURE_PRODUCT.id}/edit`, {
@@ -569,7 +574,7 @@ async function main() {
         .trim(),
     }));
     assert.equal(adminDensity.rootDensity, 'compact', '/admin must set data-density="compact"');
-    assert.equal(adminDensity.controlHeight, '36px', '/admin desktop control height must be 36px');
+    assert.equal(adminDensity.controlHeight, '2.25rem', '/admin desktop control height must be 2.25rem');
 
     // Keyboard Tab focus check on page combobox & input
     await adminPage.locator('#admin-users-q').focus();
@@ -595,10 +600,10 @@ async function main() {
         submitBtnHeight: Math.round(btn.getBoundingClientRect().height),
       };
     });
-    assert.equal(portalDensity.dialogControlHeight, '36px', 'Portaled /admin dialog must inherit compact 36px');
+    assert.equal(portalDensity.dialogControlHeight, '2.25rem', 'Portaled /admin dialog must inherit 2.25rem controls');
     assert.ok(
-      portalDensity.submitBtnHeight <= 38,
-      `Portaled /admin dialog button must stay compact (<=38px), got ${portalDensity.submitBtnHeight}px`,
+      portalDensity.submitBtnHeight === 36,
+      `Portaled /admin dialog button must be 36px, got ${portalDensity.submitBtnHeight}px`,
     );
 
     // Tab from password field until #user-editor-15 (organizationUnitId combobox) receives focus

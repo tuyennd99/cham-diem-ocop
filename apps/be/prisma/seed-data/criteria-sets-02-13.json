@@ -107,11 +107,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ",
                   "points": 2
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP*****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP",
                   "points": 3
                 }
               ]
@@ -122,7 +122,7 @@
               "order": 6,
               "options": [
                 {
-                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường****",
+                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường",
                   "points": 1
                 },
                 {
@@ -174,7 +174,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Sản phẩm được nuôi trồng, đánh bắt ở nhiều nơi trên địa bàn, là sản phẩm đặc trưng của tỉnh, có chất lượng nổi trội, thương mại gắn với chỉ dẫn nguồn gốc địa lý****",
+                  "label": "Sản phẩm được nuôi trồng, đánh bắt ở nhiều nơi trên địa bàn, là sản phẩm đặc trưng của tỉnh, có chất lượng nổi trội, thương mại gắn với chỉ dẫn nguồn gốc địa lý",
                   "points": 3
                 }
               ]
@@ -216,7 +216,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử****",
+                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử",
                   "points": 3
                 }
               ]
@@ -305,7 +305,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá****",
+                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá",
                   "points": 2
                 }
               ]
@@ -320,7 +320,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)****",
+                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)",
                   "points": 2
                 },
                 {
@@ -353,11 +353,11 @@
                   "points": 2
                 },
                 {
-                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối****",
+                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối",
                   "points": 3
                 },
                 {
-                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)*****",
+                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)",
                   "points": 5
                 }
               ]
@@ -444,7 +444,7 @@
                   "points": 3
                 },
                 {
-                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử****",
+                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử",
                   "points": 5
                 }
               ]
@@ -515,7 +515,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Sạch, không phát hiện tạp chất*****",
+                  "label": "Sạch, không phát hiện tạp chất",
                   "points": 4
                 }
               ]
@@ -538,7 +538,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Đồng đều****",
+                  "label": "Đồng đều",
                   "points": 3
                 }
               ]
@@ -557,11 +557,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Tốt, phù hợp với đặc tính sản phẩm****",
+                  "label": "Tốt, phù hợp với đặc tính sản phẩm",
                   "points": 3
                 },
                 {
-                  "label": "Rất tốt, phù hợp với đặc tính sản phẩm*****",
+                  "label": "Rất tốt, phù hợp với đặc tính sản phẩm",
                   "points": 5
                 }
               ]
@@ -580,11 +580,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Có mùi rõ, phù hợp với sản phẩm****",
+                  "label": "Có mùi rõ, phù hợp với sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Có mùi rõ, rất phù hợp với sản phẩm*****",
+                  "label": "Có mùi rõ, rất phù hợp với sản phẩm",
                   "points": 3
                 }
               ]
@@ -613,11 +613,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Độc đáo, mang tính đặc trưng****",
+                  "label": "Độc đáo, mang tính đặc trưng",
                   "points": 3
                 },
                 {
-                  "label": "Rất độc đáo và có tính đặc trưng*****",
+                  "label": "Rất độc đáo và có tính đặc trưng",
                   "points": 5
                 }
               ]
@@ -671,7 +671,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Cơ sở sơ chế, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,...)****",
+                  "label": "Cơ sở sơ chế, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,...)",
                   "points": 3
                 },
                 {
@@ -803,7 +803,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Ứng dụng công nghệ tiên tiến trong sơ chế, bảo quản (nâng cao chất lượng sản phẩm/ kéo dài thời gian bảo quản và giữ chất lượng ổn định trong quá trình bảo quản...)*****",
+                  "label": "Ứng dụng công nghệ tiên tiến trong sơ chế, bảo quản (nâng cao chất lượng sản phẩm/ kéo dài thời gian bảo quản và giữ chất lượng ổn định trong quá trình bảo quản...)",
                   "points": 3
                 }
               ]
@@ -841,11 +841,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ",
                   "points": 2
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP*****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP",
                   "points": 3
                 }
               ]
@@ -856,7 +856,7 @@
               "order": 6,
               "options": [
                 {
-                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường****",
+                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường",
                   "points": 1
                 },
                 {
@@ -908,7 +908,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Sản phẩm được trồng ở nhiều nơi trên địa bàn, là sản phẩm đặc trưng của tỉnh, có chất lượng nổi trội, thương mại gắn với chỉ dẫn nguồn gốc địa lý****",
+                  "label": "Sản phẩm được trồng ở nhiều nơi trên địa bàn, là sản phẩm đặc trưng của tỉnh, có chất lượng nổi trội, thương mại gắn với chỉ dẫn nguồn gốc địa lý",
                   "points": 3
                 }
               ]
@@ -950,7 +950,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử****",
+                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử",
                   "points": 3
                 }
               ]
@@ -1039,7 +1039,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá****",
+                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá",
                   "points": 2
                 }
               ]
@@ -1054,7 +1054,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)****",
+                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)",
                   "points": 2
                 },
                 {
@@ -1087,11 +1087,11 @@
                   "points": 2
                 },
                 {
-                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối****",
+                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối",
                   "points": 3
                 },
                 {
-                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)*****",
+                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)",
                   "points": 5
                 }
               ]
@@ -1178,7 +1178,7 @@
                   "points": 3
                 },
                 {
-                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử****",
+                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử",
                   "points": 5
                 }
               ]
@@ -1249,7 +1249,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Sạch, không phát hiện tạp chất****",
+                  "label": "Sạch, không phát hiện tạp chất",
                   "points": 3
                 }
               ]
@@ -1272,7 +1272,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Đồng đều****",
+                  "label": "Đồng đều",
                   "points": 3
                 }
               ]
@@ -1291,11 +1291,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Tốt, phù hợp với đặc tính sản phẩm****",
+                  "label": "Tốt, phù hợp với đặc tính sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Rất tốt, phù hợp với đặc tính sản phẩm*****",
+                  "label": "Rất tốt, phù hợp với đặc tính sản phẩm",
                   "points": 3
                 }
               ]
@@ -1314,11 +1314,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Có mùi/vị phù hợp với đặc tính sản phẩm****",
+                  "label": "Có mùi/vị phù hợp với đặc tính sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Có mùi/vị rất phù hợp với đặc tính sản phẩm*****",
+                  "label": "Có mùi/vị rất phù hợp với đặc tính sản phẩm",
                   "points": 3
                 }
               ]
@@ -1376,11 +1376,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Độc đáo, mang tính đặc trưng****",
+                  "label": "Độc đáo, mang tính đặc trưng",
                   "points": 3
                 },
                 {
-                  "label": "Rất độc đáo và có tính đặc trưng*****",
+                  "label": "Rất độc đáo và có tính đặc trưng",
                   "points": 5
                 }
               ]
@@ -1434,7 +1434,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Cơ sở sơ chế, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,...)****",
+                  "label": "Cơ sở sơ chế, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,...)",
                   "points": 3
                 },
                 {
@@ -1562,7 +1562,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Ứng dụng công nghệ tiên tiến trong sơ chế, bảo quản (nâng cao chất lượng sản phẩm/ kéo dài thời gian bảo quản và giữ chất lượng ổn định trong quá trình bảo quản...)*****",
+                  "label": "Ứng dụng công nghệ tiên tiến trong sơ chế, bảo quản (nâng cao chất lượng sản phẩm/ kéo dài thời gian bảo quản và giữ chất lượng ổn định trong quá trình bảo quản...)",
                   "points": 3
                 }
               ]
@@ -1600,11 +1600,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ",
                   "points": 2
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP*****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP",
                   "points": 3
                 }
               ]
@@ -1615,7 +1615,7 @@
               "order": 6,
               "options": [
                 {
-                  "label": "Có hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường****",
+                  "label": "Có hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường",
                   "points": 1
                 },
                 {
@@ -1667,7 +1667,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Sản phẩm được sản xuất ở nhiều nơi trên địa bàn, là sản phẩm đặc trưng của tỉnh, có chất lượng nổi trội, thương mại gắn với chỉ dẫn nguồn gốc địa lý****",
+                  "label": "Sản phẩm được sản xuất ở nhiều nơi trên địa bàn, là sản phẩm đặc trưng của tỉnh, có chất lượng nổi trội, thương mại gắn với chỉ dẫn nguồn gốc địa lý",
                   "points": 3
                 }
               ]
@@ -1709,7 +1709,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử****",
+                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử",
                   "points": 3
                 }
               ]
@@ -1798,7 +1798,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá****",
+                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá",
                   "points": 2
                 }
               ]
@@ -1813,7 +1813,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý, gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)****",
+                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý, gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)",
                   "points": 2
                 },
                 {
@@ -1846,11 +1846,11 @@
                   "points": 2
                 },
                 {
-                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối****",
+                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối",
                   "points": 3
                 },
                 {
-                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dân gian hàng điện tử)*****",
+                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dân gian hàng điện tử)",
                   "points": 5
                 }
               ]
@@ -1937,7 +1937,7 @@
                   "points": 3
                 },
                 {
-                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử****",
+                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử",
                   "points": 5
                 }
               ]
@@ -2008,7 +2008,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Sạch, không phát hiện tạp chất****",
+                  "label": "Sạch, không phát hiện tạp chất",
                   "points": 2
                 }
               ]
@@ -2027,7 +2027,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Đồng đều****",
+                  "label": "Đồng đều",
                   "points": 2
                 }
               ]
@@ -2046,11 +2046,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Tốt, phù hợp với đặc tính sản phẩm****",
+                  "label": "Tốt, phù hợp với đặc tính sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Rất tốt, phù hợp với đặc tính sản phẩm*****",
+                  "label": "Rất tốt, phù hợp với đặc tính sản phẩm",
                   "points": 4
                 }
               ]
@@ -2073,11 +2073,11 @@
                   "points": 2
                 },
                 {
-                  "label": "Có mùi/vị tự nhiên, phù hợp với đặc tính sản phẩm****",
+                  "label": "Có mùi/vị tự nhiên, phù hợp với đặc tính sản phẩm",
                   "points": 3
                 },
                 {
-                  "label": "Có mùi/vị tự nhiên, rất phù hợp với đặc tính sản phẩm*****",
+                  "label": "Có mùi/vị tự nhiên, rất phù hợp với đặc tính sản phẩm",
                   "points": 4
                 }
               ]
@@ -2135,11 +2135,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Độc đáo, mang tính đặc trưng****",
+                  "label": "Độc đáo, mang tính đặc trưng",
                   "points": 3
                 },
                 {
-                  "label": "Rất độc đáo và có tính đặc trưng*****",
+                  "label": "Rất độc đáo và có tính đặc trưng",
                   "points": 5
                 }
               ]
@@ -2193,7 +2193,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Cơ sở sơ chế, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP, ...)****",
+                  "label": "Cơ sở sơ chế, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP, ...)",
                   "points": 3
                 },
                 {
@@ -2344,11 +2344,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ",
                   "points": 2
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP*****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP",
                   "points": 3
                 }
               ]
@@ -2359,7 +2359,7 @@
               "order": 5,
               "options": [
                 {
-                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường****",
+                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường",
                   "points": 1
                 },
                 {
@@ -2411,7 +2411,7 @@
                   "points": 3
                 },
                 {
-                  "label": "Sản phẩm được sản xuất ở nhiều nơi trên địa bàn, là sản phẩm đặc trưng của tỉnh, có chất lượng nổi trội, thương mại gắn với chỉ dẫn nguồn gốc địa lý****",
+                  "label": "Sản phẩm được sản xuất ở nhiều nơi trên địa bàn, là sản phẩm đặc trưng của tỉnh, có chất lượng nổi trội, thương mại gắn với chỉ dẫn nguồn gốc địa lý",
                   "points": 5
                 }
               ]
@@ -2453,7 +2453,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử****",
+                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử",
                   "points": 3
                 }
               ]
@@ -2542,7 +2542,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá****",
+                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá",
                   "points": 2
                 }
               ]
@@ -2557,7 +2557,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)****",
+                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)",
                   "points": 2
                 },
                 {
@@ -2590,11 +2590,11 @@
                   "points": 2
                 },
                 {
-                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối****",
+                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối",
                   "points": 3
                 },
                 {
-                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)*****",
+                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)",
                   "points": 5
                 }
               ]
@@ -2681,7 +2681,7 @@
                   "points": 3
                 },
                 {
-                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử****",
+                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử",
                   "points": 5
                 }
               ]
@@ -2752,7 +2752,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Sạch, không phát hiện tạp chất****",
+                  "label": "Sạch, không phát hiện tạp chất",
                   "points": 2
                 }
               ]
@@ -2817,11 +2817,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Mùi phù hợp đặc trưng của sản phẩm****",
+                  "label": "Mùi phù hợp đặc trưng của sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Mùi phù hợp đặc trưng của sản phẩm, hấp dẫn*****",
+                  "label": "Mùi phù hợp đặc trưng của sản phẩm, hấp dẫn",
                   "points": 3
                 }
               ]
@@ -2840,11 +2840,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Phù hợp với đặc trưng của sản phẩm****",
+                  "label": "Phù hợp với đặc trưng của sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Phù hợp với đặc trưng của sản phẩm, hấp dẫn*****",
+                  "label": "Phù hợp với đặc trưng của sản phẩm, hấp dẫn",
                   "points": 4
                 }
               ]
@@ -2873,11 +2873,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Độc đáo, mang tính đặc trưng****",
+                  "label": "Độc đáo, mang tính đặc trưng",
                   "points": 3
                 },
                 {
-                  "label": "Rất độc đáo và có tính đặc trưng*****",
+                  "label": "Rất độc đáo và có tính đặc trưng",
                   "points": 5
                 }
               ]
@@ -2931,7 +2931,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,..)****",
+                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,..)",
                   "points": 3
                 },
                 {
@@ -3101,11 +3101,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ",
                   "points": 2
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP*****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP",
                   "points": 3
                 }
               ]
@@ -3116,7 +3116,7 @@
               "order": 6,
               "options": [
                 {
-                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường****",
+                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường",
                   "points": 1
                 },
                 {
@@ -3172,7 +3172,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng****",
+                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng",
                   "points": 3
                 }
               ]
@@ -3214,7 +3214,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử****",
+                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử",
                   "points": 3
                 }
               ]
@@ -3303,7 +3303,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá****",
+                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá",
                   "points": 2
                 }
               ]
@@ -3318,7 +3318,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)****",
+                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)",
                   "points": 2
                 },
                 {
@@ -3351,11 +3351,11 @@
                   "points": 2
                 },
                 {
-                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối****",
+                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối",
                   "points": 3
                 },
                 {
-                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)*****",
+                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)",
                   "points": 5
                 }
               ]
@@ -3442,7 +3442,7 @@
                   "points": 3
                 },
                 {
-                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử****",
+                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử",
                   "points": 5
                 }
               ]
@@ -3513,7 +3513,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Sạch, không phát hiện tạp chất****",
+                  "label": "Sạch, không phát hiện tạp chất",
                   "points": 3
                 }
               ]
@@ -3578,11 +3578,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Mùi phù hợp đặc trưng của sản phẩm****",
+                  "label": "Mùi phù hợp đặc trưng của sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Mùi phù hợp đặc trưng của sản phẩm, hấp dẫn*****",
+                  "label": "Mùi phù hợp đặc trưng của sản phẩm, hấp dẫn",
                   "points": 3
                 }
               ]
@@ -3601,11 +3601,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Phù hợp với đặc trưng của sản phẩm****",
+                  "label": "Phù hợp với đặc trưng của sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Phù hợp với đặc trưng của sản phẩm, hấp dẫn*****",
+                  "label": "Phù hợp với đặc trưng của sản phẩm, hấp dẫn",
                   "points": 3
                 }
               ]
@@ -3634,11 +3634,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Độc đáo, mang tính đặc trưng****",
+                  "label": "Độc đáo, mang tính đặc trưng",
                   "points": 3
                 },
                 {
-                  "label": "Rất độc đáo và có tính đặc trưng*****",
+                  "label": "Rất độc đáo và có tính đặc trưng",
                   "points": 5
                 }
               ]
@@ -3692,7 +3692,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,...)****",
+                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,...)",
                   "points": 3
                 },
                 {
@@ -3858,11 +3858,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ",
                   "points": 2
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP*****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP",
                   "points": 3
                 }
               ]
@@ -3873,7 +3873,7 @@
               "order": 6,
               "options": [
                 {
-                  "label": "Có hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường****",
+                  "label": "Có hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường",
                   "points": 1
                 },
                 {
@@ -3929,7 +3929,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng****",
+                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng",
                   "points": 3
                 }
               ]
@@ -3971,7 +3971,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử****",
+                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử",
                   "points": 3
                 }
               ]
@@ -4060,7 +4060,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá****",
+                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá",
                   "points": 2
                 }
               ]
@@ -4075,7 +4075,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)****",
+                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)",
                   "points": 2
                 },
                 {
@@ -4108,11 +4108,11 @@
                   "points": 2
                 },
                 {
-                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối****",
+                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối",
                   "points": 3
                 },
                 {
-                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)*****",
+                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)",
                   "points": 5
                 }
               ]
@@ -4199,7 +4199,7 @@
                   "points": 3
                 },
                 {
-                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử****",
+                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử",
                   "points": 5
                 }
               ]
@@ -4270,7 +4270,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Sạch, không phát hiện tạp chất****",
+                  "label": "Sạch, không phát hiện tạp chất",
                   "points": 2
                 }
               ]
@@ -4308,11 +4308,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Phù hợp với đặc tính sản phẩm****",
+                  "label": "Phù hợp với đặc tính sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Rất phù hợp với đặc tính sản phẩm*****",
+                  "label": "Rất phù hợp với đặc tính sản phẩm",
                   "points": 3
                 }
               ]
@@ -4327,11 +4327,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Tự nhiên của thành phần nguyên liệu****",
+                  "label": "Tự nhiên của thành phần nguyên liệu",
                   "points": 2
                 },
                 {
-                  "label": "Tự nhiên của thành phần nguyên liệu, phù hợp, hấp dẫn*****",
+                  "label": "Tự nhiên của thành phần nguyên liệu, phù hợp, hấp dẫn",
                   "points": 3
                 }
               ]
@@ -4350,11 +4350,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Phù hợp với đặc trưng của sản phẩm****",
+                  "label": "Phù hợp với đặc trưng của sản phẩm",
                   "points": 3
                 },
                 {
-                  "label": "Phù hợp với đặc trưng của sản phẩm, hấp dẫn*****",
+                  "label": "Phù hợp với đặc trưng của sản phẩm, hấp dẫn",
                   "points": 5
                 }
               ]
@@ -4383,11 +4383,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Độc đáo, mang tính đặc trưng****",
+                  "label": "Độc đáo, mang tính đặc trưng",
                   "points": 3
                 },
                 {
-                  "label": "Rất độc đáo và có tính đặc trưng*****",
+                  "label": "Rất độc đáo và có tính đặc trưng",
                   "points": 5
                 }
               ]
@@ -4441,7 +4441,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,...)****",
+                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,...)",
                   "points": 3
                 },
                 {
@@ -4611,11 +4611,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ",
                   "points": 2
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP*****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP",
                   "points": 3
                 }
               ]
@@ -4626,7 +4626,7 @@
               "order": 6,
               "options": [
                 {
-                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường****",
+                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường",
                   "points": 1
                 },
                 {
@@ -4678,7 +4678,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng****",
+                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng",
                   "points": 3
                 }
               ]
@@ -4720,7 +4720,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử****",
+                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử",
                   "points": 3
                 }
               ]
@@ -4809,7 +4809,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá****",
+                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá",
                   "points": 2
                 }
               ]
@@ -4824,7 +4824,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)****",
+                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)",
                   "points": 2
                 },
                 {
@@ -4857,11 +4857,11 @@
                   "points": 2
                 },
                 {
-                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối****",
+                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối",
                   "points": 3
                 },
                 {
-                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)*****",
+                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)",
                   "points": 5
                 }
               ]
@@ -4948,7 +4948,7 @@
                   "points": 3
                 },
                 {
-                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử****",
+                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử",
                   "points": 5
                 }
               ]
@@ -5019,7 +5019,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Sạch, không phát hiện tạp chất****",
+                  "label": "Sạch, không phát hiện tạp chất",
                   "points": 2
                 }
               ]
@@ -5061,11 +5061,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Phù hợp với đặc tính sản phẩm****",
+                  "label": "Phù hợp với đặc tính sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Rất phù hợp với đặc tính sản phẩm*****",
+                  "label": "Rất phù hợp với đặc tính sản phẩm",
                   "points": 3
                 }
               ]
@@ -5084,11 +5084,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Mùi phù hợp đặc trưng của sản phẩm****",
+                  "label": "Mùi phù hợp đặc trưng của sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Mùi phù hợp đặc trưng của sản phẩm, hấp dẫn*****",
+                  "label": "Mùi phù hợp đặc trưng của sản phẩm, hấp dẫn",
                   "points": 3
                 }
               ]
@@ -5107,11 +5107,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Phù hợp với đặc trưng của sản phẩm****",
+                  "label": "Phù hợp với đặc trưng của sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Phù hợp với đặc trưng của sản phẩm, hấp dẫn*****",
+                  "label": "Phù hợp với đặc trưng của sản phẩm, hấp dẫn",
                   "points": 4
                 }
               ]
@@ -5140,11 +5140,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Độc đáo, mang tính đặc trưng****",
+                  "label": "Độc đáo, mang tính đặc trưng",
                   "points": 3
                 },
                 {
-                  "label": "Rất độc đáo và có tính đặc trưng*****",
+                  "label": "Rất độc đáo và có tính đặc trưng",
                   "points": 5
                 }
               ]
@@ -5198,7 +5198,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP, ...)****",
+                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP, ...)",
                   "points": 3
                 },
                 {
@@ -5349,11 +5349,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ",
                   "points": 2
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP*****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP",
                   "points": 3
                 }
               ]
@@ -5364,7 +5364,7 @@
               "order": 5,
               "options": [
                 {
-                  "label": "Có hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường****",
+                  "label": "Có hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường",
                   "points": 1
                 },
                 {
@@ -5420,7 +5420,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng****",
+                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng",
                   "points": 3
                 }
               ]
@@ -5462,7 +5462,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử****",
+                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử",
                   "points": 3
                 }
               ]
@@ -5551,7 +5551,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá****",
+                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá",
                   "points": 2
                 }
               ]
@@ -5566,7 +5566,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)****",
+                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)",
                   "points": 2
                 },
                 {
@@ -5599,11 +5599,11 @@
                   "points": 2
                 },
                 {
-                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối****",
+                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối",
                   "points": 3
                 },
                 {
-                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)*****",
+                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)",
                   "points": 5
                 }
               ]
@@ -5690,7 +5690,7 @@
                   "points": 3
                 },
                 {
-                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử****",
+                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử",
                   "points": 5
                 }
               ]
@@ -5761,7 +5761,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Sạch, không phát hiện tạp chất****",
+                  "label": "Sạch, không phát hiện tạp chất",
                   "points": 2
                 }
               ]
@@ -5803,11 +5803,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Phù hợp với đặc tính sản phẩm****",
+                  "label": "Phù hợp với đặc tính sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Rất phù hợp với đặc tính sản phẩm*****",
+                  "label": "Rất phù hợp với đặc tính sản phẩm",
                   "points": 3
                 }
               ]
@@ -5826,11 +5826,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Mùi phù hợp đặc trưng của sản phẩm****",
+                  "label": "Mùi phù hợp đặc trưng của sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Mùi phù hợp đặc trưng của sản phẩm, hấp dẫn*****",
+                  "label": "Mùi phù hợp đặc trưng của sản phẩm, hấp dẫn",
                   "points": 3
                 }
               ]
@@ -5849,11 +5849,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Phù hợp với đặc trưng của sản phẩm****",
+                  "label": "Phù hợp với đặc trưng của sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Phù hợp với đặc trưng của sản phẩm, hấp dẫn*****",
+                  "label": "Phù hợp với đặc trưng của sản phẩm, hấp dẫn",
                   "points": 4
                 }
               ]
@@ -5882,11 +5882,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Độc đáo, mang tính đặc trưng****",
+                  "label": "Độc đáo, mang tính đặc trưng",
                   "points": 3
                 },
                 {
-                  "label": "Rất độc đáo và có tính đặc trưng*****",
+                  "label": "Rất độc đáo và có tính đặc trưng",
                   "points": 5
                 }
               ]
@@ -5940,7 +5940,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP, ...)****",
+                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP, ...)",
                   "points": 3
                 },
                 {
@@ -6106,11 +6106,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ",
                   "points": 2
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP*****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP",
                   "points": 3
                 }
               ]
@@ -6121,7 +6121,7 @@
               "order": 6,
               "options": [
                 {
-                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường****",
+                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường",
                   "points": 1
                 },
                 {
@@ -6177,7 +6177,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng****",
+                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng",
                   "points": 3
                 }
               ]
@@ -6219,7 +6219,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử****",
+                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử",
                   "points": 3
                 }
               ]
@@ -6308,7 +6308,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá****",
+                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá",
                   "points": 2
                 }
               ]
@@ -6356,11 +6356,11 @@
                   "points": 2
                 },
                 {
-                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối****",
+                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối",
                   "points": 3
                 },
                 {
-                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)*****",
+                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)",
                   "points": 5
                 }
               ]
@@ -6447,7 +6447,7 @@
                   "points": 3
                 },
                 {
-                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử****",
+                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử",
                   "points": 5
                 }
               ]
@@ -6518,7 +6518,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Sạch, không phát hiện tạp chất****",
+                  "label": "Sạch, không phát hiện tạp chất",
                   "points": 2
                 }
               ]
@@ -6560,11 +6560,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Phù hợp với đặc tính sản phẩm****",
+                  "label": "Phù hợp với đặc tính sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Rất phù hợp với đặc tính sản phẩm*****",
+                  "label": "Rất phù hợp với đặc tính sản phẩm",
                   "points": 3
                 }
               ]
@@ -6583,11 +6583,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Mùi phù hợp đặc trưng của sản phẩm****",
+                  "label": "Mùi phù hợp đặc trưng của sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Mùi phù hợp đặc trưng của sản phẩm, hấp dẫn*****",
+                  "label": "Mùi phù hợp đặc trưng của sản phẩm, hấp dẫn",
                   "points": 3
                 }
               ]
@@ -6606,11 +6606,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Phù hợp với đặc trưng của sản phẩm****",
+                  "label": "Phù hợp với đặc trưng của sản phẩm",
                   "points": 2
                 },
                 {
-                  "label": "Phù hợp với đặc trưng của sản phẩm, hấp dẫn*****",
+                  "label": "Phù hợp với đặc trưng của sản phẩm, hấp dẫn",
                   "points": 4
                 }
               ]
@@ -6639,11 +6639,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Độc đáo, mang tính đặc trưng****",
+                  "label": "Độc đáo, mang tính đặc trưng",
                   "points": 3
                 },
                 {
-                  "label": "Rất độc đáo và có tính đặc trưng*****",
+                  "label": "Rất độc đáo và có tính đặc trưng",
                   "points": 5
                 }
               ]
@@ -6697,7 +6697,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,...)****",
+                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,...)",
                   "points": 3
                 },
                 {
@@ -6867,11 +6867,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ",
                   "points": 2
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP*****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP",
                   "points": 3
                 }
               ]
@@ -6882,7 +6882,7 @@
               "order": 6,
               "options": [
                 {
-                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường****",
+                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường",
                   "points": 1
                 },
                 {
@@ -6938,7 +6938,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng****",
+                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng",
                   "points": 3
                 }
               ]
@@ -6980,7 +6980,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử****",
+                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử",
                   "points": 3
                 }
               ]
@@ -7069,7 +7069,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá****",
+                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá",
                   "points": 2
                 }
               ]
@@ -7084,7 +7084,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)****",
+                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)",
                   "points": 2
                 },
                 {
@@ -7117,11 +7117,11 @@
                   "points": 2
                 },
                 {
-                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối****",
+                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối",
                   "points": 3
                 },
                 {
-                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)*****",
+                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)",
                   "points": 5
                 }
               ]
@@ -7208,7 +7208,7 @@
                   "points": 3
                 },
                 {
-                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,..,) và đưa vào nội dung truy xuất nguồn gốc điện tử****",
+                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,..,) và đưa vào nội dung truy xuất nguồn gốc điện tử",
                   "points": 5
                 }
               ]
@@ -7279,7 +7279,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Sạch, không phát hiện tạp chất****",
+                  "label": "Sạch, không phát hiện tạp chất",
                   "points": 2
                 }
               ]
@@ -7298,7 +7298,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Đồng đều, màu tự nhiên, phù hợp với tính chất sản phẩm****",
+                  "label": "Đồng đều, màu tự nhiên, phù hợp với tính chất sản phẩm",
                   "points": 2
                 }
               ]
@@ -7396,11 +7396,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Độc đáo, mang tính đặc trưng****",
+                  "label": "Độc đáo, mang tính đặc trưng",
                   "points": 3
                 },
                 {
-                  "label": "Rất độc đáo và có tính đặc trưng*****",
+                  "label": "Rất độc đáo và có tính đặc trưng",
                   "points": 5
                 }
               ]
@@ -7454,7 +7454,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP, ...)****",
+                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP, ...)",
                   "points": 3
                 },
                 {
@@ -7628,11 +7628,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ",
                   "points": 2
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP*****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP",
                   "points": 3
                 }
               ]
@@ -7643,7 +7643,7 @@
               "order": 6,
               "options": [
                 {
-                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường****",
+                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường",
                   "points": 1
                 },
                 {
@@ -7699,7 +7699,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng****",
+                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng",
                   "points": 3
                 }
               ]
@@ -7741,7 +7741,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử****",
+                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử",
                   "points": 3
                 }
               ]
@@ -7830,7 +7830,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá****",
+                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá",
                   "points": 2
                 }
               ]
@@ -7845,7 +7845,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)****",
+                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)",
                   "points": 2
                 },
                 {
@@ -7878,11 +7878,11 @@
                   "points": 2
                 },
                 {
-                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối****",
+                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối",
                   "points": 3
                 },
                 {
-                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)*****",
+                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)",
                   "points": 5
                 }
               ]
@@ -7969,7 +7969,7 @@
                   "points": 3
                 },
                 {
-                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip, ...) và đưa vào nội dung truy xuất nguồn gốc điện tử****",
+                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip, ...) và đưa vào nội dung truy xuất nguồn gốc điện tử",
                   "points": 5
                 }
               ]
@@ -8040,7 +8040,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Sạch, không phát hiện tạp chất****",
+                  "label": "Sạch, không phát hiện tạp chất",
                   "points": 2
                 }
               ]
@@ -8078,7 +8078,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Trong sáng, rất phù hợp****",
+                  "label": "Trong sáng, rất phù hợp",
                   "points": 2
                 },
                 {
@@ -8101,7 +8101,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Thơm tự nhiên, mạnh****",
+                  "label": "Thơm tự nhiên, mạnh",
                   "points": 2
                 },
                 {
@@ -8124,7 +8124,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Vị đậm, dịu, phù hợp****",
+                  "label": "Vị đậm, dịu, phù hợp",
                   "points": 3
                 },
                 {
@@ -8157,11 +8157,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Độc đáo, mang tính đặc trưng****",
+                  "label": "Độc đáo, mang tính đặc trưng",
                   "points": 3
                 },
                 {
-                  "label": "Rất độc đáo và có tính đặc trưng*****",
+                  "label": "Rất độc đáo và có tính đặc trưng",
                   "points": 5
                 }
               ]
@@ -8215,7 +8215,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,...)****",
+                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,...)",
                   "points": 3
                 },
                 {
@@ -8389,11 +8389,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ",
                   "points": 2
                 },
                 {
-                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP*****",
+                  "label": "Có hợp đồng liên kết trên 75% sản lượng tiêu thụ và tổ chức thực hiện hợp đồng ổn định từ 12 tháng trở lên tính đến thời điểm đăng ký đánh giá, phân hạng OCOP",
                   "points": 3
                 }
               ]
@@ -8404,7 +8404,7 @@
               "order": 6,
               "options": [
                 {
-                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường****",
+                  "label": "Có Hồ sơ, thủ tục về môi trường theo quy định của pháp luật và các quy định khác về bảo vệ môi trường",
                   "points": 1
                 },
                 {
@@ -8460,7 +8460,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng****",
+                  "label": "Sản phẩm là đặc sản, truyền thống, chỉ sản xuất trên địa bàn của xã, có chất lượng đặc sắc, thương mại gắn với chỉ dẫn nguồn gốc địa lý hoặc sản phẩm mới được chế biến từ nguyên liệu đặc trưng của địa phương, được thương mại ổn định ít nhất 36 tháng",
                   "points": 3
                 }
               ]
@@ -8502,7 +8502,7 @@
                   "points": 2
                 },
                 {
-                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử****",
+                  "label": "Ghi nhãn hàng hóa đầy đủ, đúng quy định, đẹp và thể hiện được thông điệp câu chuyện sản phẩm (hình ảnh hoặc lời giới thiệu) và có mã truy xuất nguồn gốc điện tử",
                   "points": 3
                 }
               ]
@@ -8591,7 +8591,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá****",
+                  "label": "Hợp tác xã xếp loại khá trở lên hoặc có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá; các loại hình khác: Có 02 năm liên tiếp tăng trưởng dương về lợi nhuận tính từ năm trước liền kề năm đánh giá",
                   "points": 2
                 }
               ]
@@ -8606,7 +8606,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)****",
+                  "label": "Các nhãn hiệu sử dụng trên bao bì, nhãn của sản phẩm được cấp Giấy chứng nhận đăng ký nhãn hiệu và sản phẩm có sử dụng dấu hiệu chỉ dẫn nguồn gốc địa lý gắn với cộng đồng địa phương (trường hợp sản phẩm đã được nhà nước bảo hộ chỉ dẫn địa lý, nhãn hiệu tập thể, nhãn hiệu chứng nhận thì phải có văn bản ghi nhận quyền sử dụng)",
                   "points": 2
                 },
                 {
@@ -8639,11 +8639,11 @@
                   "points": 2
                 },
                 {
-                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối****",
+                  "label": "Thị trường ngoài địa bàn cấp xã, có ≥ 5 đại diện/đại lý phân phối",
                   "points": 3
                 },
                 {
-                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)*****",
+                  "label": "Thị trường quốc tế (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng) hoặc phân phối tại các kênh thương mại hiện đại: siêu thị, thương mại điện tử,... (có hợp đồng và tài liệu minh chứng thực hiện hợp đồng, đường dẫn gian hàng điện tử)",
                   "points": 5
                 }
               ]
@@ -8730,7 +8730,7 @@
                   "points": 3
                 },
                 {
-                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử****",
+                  "label": "Có câu chuyện sản phẩm được tư liệu hóa, thể hiện trên tờ rơi, website (dưới dạng hình ảnh, clip,...) và đưa vào nội dung truy xuất nguồn gốc điện tử",
                   "points": 5
                 }
               ]
@@ -8944,11 +8944,11 @@
                   "points": 1
                 },
                 {
-                  "label": "Độc đáo, mang tính đặc trưng****",
+                  "label": "Độc đáo, mang tính đặc trưng",
                   "points": 3
                 },
                 {
-                  "label": "Rất độc đáo và có tính đặc trưng*****",
+                  "label": "Rất độc đáo và có tính đặc trưng",
                   "points": 5
                 }
               ]
@@ -9002,7 +9002,7 @@
                   "points": 1
                 },
                 {
-                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,..)****",
+                  "label": "Cơ sở chế biến, đóng gói có chứng nhận quản lý chất lượng theo tiêu chuẩn quốc gia (ISO, HACCP,..)",
                   "points": 3
                 },
                 {

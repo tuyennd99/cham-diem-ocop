@@ -726,7 +726,7 @@ export function ProductDraftEditor({ mode, productId, returnSearch }: ProductDra
                 registrationUnitsLoading={registrationUnitsQuery.isLoading}
                 registrationUnitsFetching={registrationUnitsQuery.isFetching}
                 registrationUnitsError={registrationUnitsQuery.error}
-                onRefetchRegistrationUnits={() => void registrationUnitsQuery.refetch()}
+                onRefetchRegistrationUnits={() => registrationUnitsQuery.refetch()}
                 selectedUnitId={selectedUnitId}
                 saveUnitToSettings={saveUnitToSettings}
                 unitSaveNotice={unitSaveNotice}

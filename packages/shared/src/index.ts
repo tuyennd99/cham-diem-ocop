@@ -908,7 +908,12 @@ export interface RegistrationSnapshotV2 extends Omit<
     name: string;
     description: string | null;
   };
-  category: { id: string; name: string };
+  category: {
+    id: string;
+    name: string;
+    groupName?: string | null;
+    subGroupName?: string | null;
+  };
 }
 
 export type RegistrationSnapshot =
@@ -1107,6 +1112,8 @@ export interface AdminProductDetail extends Omit<
   agencyCoverage?: ProductAgencyCoverageItem[];
   missingAgencyNames?: string[];
   resultHistory?: ProductResultHistoryItem[];
+  hasReopenedCurrentResult?: boolean;
+  historyHasMore?: { status: boolean; result: boolean };
   statusEvents: {
     fromStatus: ProductStatus | null;
     toStatus: ProductStatus;
@@ -1289,10 +1296,28 @@ export interface AdminEvaluationRecord {
   };
 }
 
+export interface CriteriaPrintProductHeader {
+  id: string;
+  codeNumber?: number;
+  code?: string;
+  codeFromCurrentProduct?: boolean;
+  name: string;
+  categoryId?: string;
+  categoryName: string;
+  entityName: string | null;
+  phone?: string | null;
+  contactAddress?: string | null;
+  provinceName?: string | null;
+  localityName?: string | null;
+  localityCode?: string | null;
+  assessmentYear?: number | null;
+}
+
 export interface BlankCriteriaPrintData {
   kind: "BLANK_CRITERIA";
   generatedAt: string;
   criteriaSet: AdminCriteriaSetDetail;
+  product?: CriteriaPrintProductHeader;
 }
 
 export interface EvaluationPrintSubCriterionRow {
@@ -1327,15 +1352,7 @@ export interface EvaluationPrintData {
   provenance: "SNAPSHOT_V1" | "SNAPSHOT_V2" | "PRE_UPGRADE" | "LIVE_DRAFT";
   historicalValuesVerified: boolean;
   submittedAt: string | null;
-  product: {
-    id: string;
-    codeNumber?: number;
-    code?: string;
-    codeFromCurrentProduct?: boolean;
-    name: string;
-    categoryName: string;
-    entityName: string | null;
-  };
+  product: CriteriaPrintProductHeader;
   judge: {
     id: string;
     fullName: string;
@@ -1343,6 +1360,7 @@ export interface EvaluationPrintData {
   };
   criteriaSet: {
     id: string;
+    categoryId?: string;
     name: string | null;
     source: string | null;
     version: string | null;
@@ -1431,6 +1449,7 @@ export interface RegistrationPrintData {
   category: {
     id: string;
     name: string;
+    classification: string[];
   };
   locality: {
     id: string;
@@ -1722,6 +1741,11 @@ export interface ApiError {
 }
 
 export type ApiResult<T> = ApiSuccess<T> | ApiError;
+
+export interface RegistrationUnitQuery {
+  page?: number;
+  limit?: number;
+}
 
 export interface RegistrationUnitRecord {
   id: string;

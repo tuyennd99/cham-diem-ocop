@@ -165,7 +165,8 @@ export const adminProductDetailSelect = {
     },
   },
   resultHistory: {
-    orderBy: [{ createdAt: 'desc' as const }],
+    orderBy: [{ createdAt: 'desc' as const }, { id: 'desc' as const }],
+    take: 6,
     select: {
       id: true,
       action: true,
@@ -178,7 +179,8 @@ export const adminProductDetailSelect = {
     },
   },
   statusEvents: {
-    orderBy: [{ sequence: 'asc' as const }],
+    orderBy: [{ sequence: 'desc' as const }],
+    take: 6,
     select: {
       fromStatus: true,
       toStatus: true,

@@ -28,7 +28,9 @@ import { Route as AppAdminJudgesRouteImport } from './routes/_app.admin.judges'
 import { Route as AppAdminLocalitiesRouteImport } from './routes/_app.admin.localities'
 import { Route as AppAdminProductGroupsRouteImport } from './routes/_app.admin.product-groups'
 import { Route as AppAdminReportsRouteImport } from './routes/_app.admin.reports'
+import { Route as AppAdminRolesRouteImport } from './routes/_app.admin.roles'
 import { Route as AppAdminScoringFormsRouteImport } from './routes/_app.admin.scoring-forms'
+import { Route as AppAdminUnitsRouteImport } from './routes/_app.admin.units'
 import { Route as AppAdminUsersRouteImport } from './routes/_app.admin.users'
 import { Route as AppJudgeIndexRouteImport } from './routes/_app.judge.index'
 import { Route as AppMySettingsRouteImport } from './routes/_app.my.settings'
@@ -48,6 +50,7 @@ import { Route as AppAdminRegistrationsIdEditRouteImport } from './routes/_app.a
 import { Route as AppMyProductsIdIndexRouteImport } from './routes/_app.my.products.$id.index'
 import { Route as AppMyProductsIdEditRouteImport } from './routes/_app.my.products.$id.edit'
 import { Route as AppPrintJudgeProductsIdRouteImport } from './routes/_app.print.judge.products.$id'
+import { Route as AppPrintProductsIdCriteriaRouteImport } from './routes/_app.print.products.$id.criteria'
 import { Route as AppPrintProductsIdRegistrationRouteImport } from './routes/_app.print.products.$id.registration'
 import { Route as AppPrintProductsIdResultsRouteImport } from './routes/_app.print.products.$id.results'
 
@@ -143,9 +146,19 @@ const AppAdminReportsRoute = AppAdminReportsRouteImport.update({
   path: '/admin/reports',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAdminRolesRoute = AppAdminRolesRouteImport.update({
+  id: '/admin/roles',
+  path: '/admin/roles',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAdminScoringFormsRoute = AppAdminScoringFormsRouteImport.update({
   id: '/admin/scoring-forms',
   path: '/admin/scoring-forms',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminUnitsRoute = AppAdminUnitsRouteImport.update({
+  id: '/admin/units',
+  path: '/admin/units',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
@@ -247,6 +260,12 @@ const AppPrintJudgeProductsIdRoute = AppPrintJudgeProductsIdRouteImport.update({
   path: '/print/judge/products/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPrintProductsIdCriteriaRoute =
+  AppPrintProductsIdCriteriaRouteImport.update({
+    id: '/print/products/$id/criteria',
+    path: '/print/products/$id/criteria',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppPrintProductsIdRegistrationRoute =
   AppPrintProductsIdRegistrationRouteImport.update({
     id: '/print/products/$id/registration',
@@ -275,7 +294,9 @@ export interface FileRoutesByFullPath {
   '/admin/localities': typeof AppAdminLocalitiesRoute
   '/admin/product-groups': typeof AppAdminProductGroupsRoute
   '/admin/reports': typeof AppAdminReportsRoute
+  '/admin/roles': typeof AppAdminRolesRoute
   '/admin/scoring-forms': typeof AppAdminScoringFormsRoute
+  '/admin/units': typeof AppAdminUnitsRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/my/settings': typeof AppMySettingsRoute
   '/products/$id': typeof PublicProductsIdRoute
@@ -295,6 +316,7 @@ export interface FileRoutesByFullPath {
   '/admin/registrations/$id/edit': typeof AppAdminRegistrationsIdEditRoute
   '/my/products/$id/edit': typeof AppMyProductsIdEditRoute
   '/print/judge/products/$id': typeof AppPrintJudgeProductsIdRoute
+  '/print/products/$id/criteria': typeof AppPrintProductsIdCriteriaRoute
   '/print/products/$id/registration': typeof AppPrintProductsIdRegistrationRoute
   '/print/products/$id/results': typeof AppPrintProductsIdResultsRoute
   '/admin/registrations/$id/': typeof AppAdminRegistrationsIdIndexRoute
@@ -315,7 +337,9 @@ export interface FileRoutesByTo {
   '/admin/localities': typeof AppAdminLocalitiesRoute
   '/admin/product-groups': typeof AppAdminProductGroupsRoute
   '/admin/reports': typeof AppAdminReportsRoute
+  '/admin/roles': typeof AppAdminRolesRoute
   '/admin/scoring-forms': typeof AppAdminScoringFormsRoute
+  '/admin/units': typeof AppAdminUnitsRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/my/settings': typeof AppMySettingsRoute
   '/products/$id': typeof PublicProductsIdRoute
@@ -335,6 +359,7 @@ export interface FileRoutesByTo {
   '/admin/registrations/$id/edit': typeof AppAdminRegistrationsIdEditRoute
   '/my/products/$id/edit': typeof AppMyProductsIdEditRoute
   '/print/judge/products/$id': typeof AppPrintJudgeProductsIdRoute
+  '/print/products/$id/criteria': typeof AppPrintProductsIdCriteriaRoute
   '/print/products/$id/registration': typeof AppPrintProductsIdRegistrationRoute
   '/print/products/$id/results': typeof AppPrintProductsIdResultsRoute
   '/admin/registrations/$id': typeof AppAdminRegistrationsIdIndexRoute
@@ -359,7 +384,9 @@ export interface FileRoutesById {
   '/_app/admin/localities': typeof AppAdminLocalitiesRoute
   '/_app/admin/product-groups': typeof AppAdminProductGroupsRoute
   '/_app/admin/reports': typeof AppAdminReportsRoute
+  '/_app/admin/roles': typeof AppAdminRolesRoute
   '/_app/admin/scoring-forms': typeof AppAdminScoringFormsRoute
+  '/_app/admin/units': typeof AppAdminUnitsRoute
   '/_app/admin/users': typeof AppAdminUsersRoute
   '/_app/my/settings': typeof AppMySettingsRoute
   '/_public/products/$id': typeof PublicProductsIdRoute
@@ -379,6 +406,7 @@ export interface FileRoutesById {
   '/_app/admin/registrations/$id/edit': typeof AppAdminRegistrationsIdEditRoute
   '/_app/my/products/$id/edit': typeof AppMyProductsIdEditRoute
   '/_app/print/judge/products/$id': typeof AppPrintJudgeProductsIdRoute
+  '/_app/print/products/$id/criteria': typeof AppPrintProductsIdCriteriaRoute
   '/_app/print/products/$id/registration': typeof AppPrintProductsIdRegistrationRoute
   '/_app/print/products/$id/results': typeof AppPrintProductsIdResultsRoute
   '/_app/admin/registrations/$id/': typeof AppAdminRegistrationsIdIndexRoute
@@ -401,7 +429,9 @@ export interface FileRouteTypes {
     | '/admin/localities'
     | '/admin/product-groups'
     | '/admin/reports'
+    | '/admin/roles'
     | '/admin/scoring-forms'
+    | '/admin/units'
     | '/admin/users'
     | '/my/settings'
     | '/products/$id'
@@ -421,6 +451,7 @@ export interface FileRouteTypes {
     | '/admin/registrations/$id/edit'
     | '/my/products/$id/edit'
     | '/print/judge/products/$id'
+    | '/print/products/$id/criteria'
     | '/print/products/$id/registration'
     | '/print/products/$id/results'
     | '/admin/registrations/$id/'
@@ -441,7 +472,9 @@ export interface FileRouteTypes {
     | '/admin/localities'
     | '/admin/product-groups'
     | '/admin/reports'
+    | '/admin/roles'
     | '/admin/scoring-forms'
+    | '/admin/units'
     | '/admin/users'
     | '/my/settings'
     | '/products/$id'
@@ -461,6 +494,7 @@ export interface FileRouteTypes {
     | '/admin/registrations/$id/edit'
     | '/my/products/$id/edit'
     | '/print/judge/products/$id'
+    | '/print/products/$id/criteria'
     | '/print/products/$id/registration'
     | '/print/products/$id/results'
     | '/admin/registrations/$id'
@@ -484,7 +518,9 @@ export interface FileRouteTypes {
     | '/_app/admin/localities'
     | '/_app/admin/product-groups'
     | '/_app/admin/reports'
+    | '/_app/admin/roles'
     | '/_app/admin/scoring-forms'
+    | '/_app/admin/units'
     | '/_app/admin/users'
     | '/_app/my/settings'
     | '/_public/products/$id'
@@ -504,6 +540,7 @@ export interface FileRouteTypes {
     | '/_app/admin/registrations/$id/edit'
     | '/_app/my/products/$id/edit'
     | '/_app/print/judge/products/$id'
+    | '/_app/print/products/$id/criteria'
     | '/_app/print/products/$id/registration'
     | '/_app/print/products/$id/results'
     | '/_app/admin/registrations/$id/'
@@ -653,11 +690,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminReportsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admin/roles': {
+      id: '/_app/admin/roles'
+      path: '/admin/roles'
+      fullPath: '/admin/roles'
+      preLoaderRoute: typeof AppAdminRolesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/admin/scoring-forms': {
       id: '/_app/admin/scoring-forms'
       path: '/admin/scoring-forms'
       fullPath: '/admin/scoring-forms'
       preLoaderRoute: typeof AppAdminScoringFormsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/units': {
+      id: '/_app/admin/units'
+      path: '/admin/units'
+      fullPath: '/admin/units'
+      preLoaderRoute: typeof AppAdminUnitsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/admin/users': {
@@ -793,6 +844,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPrintJudgeProductsIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/print/products/$id/criteria': {
+      id: '/_app/print/products/$id/criteria'
+      path: '/print/products/$id/criteria'
+      fullPath: '/print/products/$id/criteria'
+      preLoaderRoute: typeof AppPrintProductsIdCriteriaRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/print/products/$id/registration': {
       id: '/_app/print/products/$id/registration'
       path: '/print/products/$id/registration'
@@ -817,7 +875,9 @@ interface AppRouteChildren {
   AppAdminLocalitiesRoute: typeof AppAdminLocalitiesRoute
   AppAdminProductGroupsRoute: typeof AppAdminProductGroupsRoute
   AppAdminReportsRoute: typeof AppAdminReportsRoute
+  AppAdminRolesRoute: typeof AppAdminRolesRoute
   AppAdminScoringFormsRoute: typeof AppAdminScoringFormsRoute
+  AppAdminUnitsRoute: typeof AppAdminUnitsRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
   AppMySettingsRoute: typeof AppMySettingsRoute
   AppAccountIndexRoute: typeof AppAccountIndexRoute
@@ -835,6 +895,7 @@ interface AppRouteChildren {
   AppAdminRegistrationsIdEditRoute: typeof AppAdminRegistrationsIdEditRoute
   AppMyProductsIdEditRoute: typeof AppMyProductsIdEditRoute
   AppPrintJudgeProductsIdRoute: typeof AppPrintJudgeProductsIdRoute
+  AppPrintProductsIdCriteriaRoute: typeof AppPrintProductsIdCriteriaRoute
   AppPrintProductsIdRegistrationRoute: typeof AppPrintProductsIdRegistrationRoute
   AppPrintProductsIdResultsRoute: typeof AppPrintProductsIdResultsRoute
   AppAdminRegistrationsIdIndexRoute: typeof AppAdminRegistrationsIdIndexRoute
@@ -848,7 +909,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminLocalitiesRoute: AppAdminLocalitiesRoute,
   AppAdminProductGroupsRoute: AppAdminProductGroupsRoute,
   AppAdminReportsRoute: AppAdminReportsRoute,
+  AppAdminRolesRoute: AppAdminRolesRoute,
   AppAdminScoringFormsRoute: AppAdminScoringFormsRoute,
+  AppAdminUnitsRoute: AppAdminUnitsRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
   AppMySettingsRoute: AppMySettingsRoute,
   AppAccountIndexRoute: AppAccountIndexRoute,
@@ -866,6 +929,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminRegistrationsIdEditRoute: AppAdminRegistrationsIdEditRoute,
   AppMyProductsIdEditRoute: AppMyProductsIdEditRoute,
   AppPrintJudgeProductsIdRoute: AppPrintJudgeProductsIdRoute,
+  AppPrintProductsIdCriteriaRoute: AppPrintProductsIdCriteriaRoute,
   AppPrintProductsIdRegistrationRoute: AppPrintProductsIdRegistrationRoute,
   AppPrintProductsIdResultsRoute: AppPrintProductsIdResultsRoute,
   AppAdminRegistrationsIdIndexRoute: AppAdminRegistrationsIdIndexRoute,

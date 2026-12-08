@@ -101,8 +101,11 @@ function DataQualityBanner({
       <div className='report-period-summary text-sm'>
         <p>
           <strong>Kỳ báo cáo:</strong> {period.label} · <strong>Mốc chốt số liệu:</strong>{' '}
-          {formatViTime(period.asOf)} · <strong>Thời điểm tổng hợp:</strong>{' '}
-          {formatViTime(period.generatedAt)}
+          {formatViTime(period.asOf)}
+          <span className='report-generated-print'>
+            {' '}
+            · <strong>Thời điểm tổng hợp:</strong> {formatViTime(period.generatedAt)}
+          </span>
           {period.isPartialPeriod && (
             <Badge variant='secondary' className='ml-2'>
               Kỳ hiện tại chưa kết thúc (so sánh tương ứng cùng khoảng kỳ trước)
@@ -112,7 +115,8 @@ function DataQualityBanner({
         <details className='text-muted mt-1 text-xs'>
           <summary className='cursor-pointer font-semibold'>Chi tiết kỳ báo cáo</summary>
           <p className='mt-1'>
-            Múi giờ: <code>{period.timezone}</code> · Khoảng thời gian:{' '}
+            Thời điểm tổng hợp: {formatViTime(period.generatedAt)} · Múi giờ:{' '}
+            <code>{period.timezone}</code> · Khoảng thời gian:{' '}
             <code>
               [{period.from}, {period.toExclusive})
             </code>
@@ -614,6 +618,22 @@ export function AdminReportsPage({
     (appliedSearch.groupBy && appliedSearch.groupBy !== REPORT_GROUP_BY.MONTH) ||
     (appliedSearch.year && appliedSearch.year !== defaultYear),
   );
+  const filterKeys = [
+    'year',
+    'month',
+    'groupBy',
+    'categoryId',
+    'localityId',
+    'registrationType',
+    'assessmentYear',
+  ] as const;
+  const filtersChanged = filterKeys.some((key) => draftFilters[key] !== appliedSearch[key]);
+  const advancedCount = [
+    draftFilters.categoryId,
+    draftFilters.localityId,
+    draftFilters.registrationType,
+    draftFilters.assessmentYear,
+  ].filter(Boolean).length;
 
   return (
     <section className='admin-page report-landscape-page'>
@@ -678,6 +698,7 @@ export function AdminReportsPage({
             assessmentYearLabel='Năm đánh giá khai báo'
             showAdvanced={showAdvanced}
             onToggleAdvanced={() => setShowAdvanced((open) => !open)}
+            advancedCount={advancedCount}
             hasExtraFilters={hasExtraFilters}
             onResetFilters={() =>
               applySearch({
@@ -777,6 +798,11 @@ export function AdminReportsPage({
             }
           />
         </form>
+        <p className='report-filter-status no-print' role='status'>
+          {filtersChanged
+            ? 'Bộ lọc đã thay đổi. Nhấn Áp dụng để cập nhật báo cáo.'
+            : 'Báo cáo đang hiển thị theo bộ lọc đã áp dụng.'}
+        </p>
 
         {activeError && (
           <div className='mt-4'>
@@ -815,7 +841,7 @@ export function AdminReportsPage({
                   <small>{formatComparisonDelta(regQuery.data.comparison.completedCount)}</small>
                 </article>
                 <article className='dashboard-stat'>
-                  <span>Đạt ngưỡng ≥ 3 sao theo điểm</span>
+                  <span>Đạt từ 50 điểm (≥ 3 sao)</span>
                   <strong style={{ fontVariantNumeric: 'tabular-nums' }}>
                     {regQuery.data.totals.passedCount}
                   </strong>
@@ -830,8 +856,16 @@ export function AdminReportsPage({
                 </article>
               </div>
 
+              <p className='report-table-help no-print'>
+                Trong các hồ sơ đã hoàn tất, kết quả đạt, chưa đạt, điểm trung bình và mức sao chỉ
+                tính hồ sơ có kết quả hợp lệ. Tỷ lệ đạt = số hồ sơ đạt từ 50 điểm / số hồ sơ hoàn
+                tất có kết quả hợp lệ.
+              </p>
+              <p className='report-scroll-hint no-print'>
+                Cuộn ngang bảng để xem các cột còn lại; dùng phím mũi tên khi bảng được chọn.
+              </p>
               <div
-                className='admin-table-region table-wrap'
+                className='admin-table-region table-wrap report-table-region'
                 role='region'
                 aria-label='Bảng báo cáo hồ sơ đăng ký theo kỳ'
                 tabIndex={0}
@@ -839,6 +873,7 @@ export function AdminReportsPage({
                 <DataTable
                   columns={registrationColumns}
                   data={regQuery.data.rows}
+                  fetching={regQuery.isFetching}
                   manual={false}
                   paginated={false}
                   getRowId={(row) => row.key}
@@ -887,7 +922,7 @@ export function AdminReportsPage({
                   <small>{formatComparisonDelta(resQuery.data.comparison.completedCount)}</small>
                 </article>
                 <article className='dashboard-stat'>
-                  <span>Đạt ngưỡng ≥ 3 sao theo điểm</span>
+                  <span>Đạt từ 50 điểm (≥ 3 sao)</span>
                   <strong style={{ fontVariantNumeric: 'tabular-nums' }}>
                     {resQuery.data.totals.passedCount}
                   </strong>
@@ -909,8 +944,15 @@ export function AdminReportsPage({
                 </article>
               </div>
 
+              <p className='report-table-help no-print'>
+                Kết quả đạt, chưa đạt, điểm trung bình và mức sao chỉ tính hồ sơ có kết quả hợp lệ.
+                Tỷ lệ đạt = số hồ sơ đạt từ 50 điểm / số hồ sơ hoàn tất có kết quả hợp lệ.
+              </p>
+              <p className='report-scroll-hint no-print'>
+                Cuộn ngang bảng để xem các cột còn lại; dùng phím mũi tên khi bảng được chọn.
+              </p>
               <div
-                className='admin-table-region table-wrap'
+                className='admin-table-region table-wrap report-table-region'
                 role='region'
                 aria-label='Bảng báo cáo kết quả hoàn tất theo kỳ'
                 tabIndex={0}
@@ -918,6 +960,7 @@ export function AdminReportsPage({
                 <DataTable
                   columns={resultsColumns}
                   data={resQuery.data.rows}
+                  fetching={resQuery.isFetching}
                   manual={false}
                   paginated={false}
                   getRowId={(row) => row.key}

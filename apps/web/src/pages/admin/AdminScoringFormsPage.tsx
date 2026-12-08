@@ -6,6 +6,9 @@ import type {
 } from '@ocop/shared';
 import { Link } from '@tanstack/react-router';
 import { Filter, RotateCcw } from 'lucide-react';
+import { useRetry } from '@/hooks/use-retry';
+import { useSearchAction } from '@/hooks/use-search-action';
+import { SearchSubmitButton } from '@/components/search-submit-button';
 import AlertError from '@/components/alert-error';
 import { CategoryCombobox } from '@/components/category-combobox';
 import { FormField } from '@/components/form-field';
@@ -23,14 +26,15 @@ import {
   ComboboxTrigger,
 } from '@/components/ui/combobox';
 import { DataTable, type DataTableColumnDef } from '@/components/ui/data-table';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   ADMIN_SCORING_TAB,
@@ -39,7 +43,11 @@ import {
   EVALUATION_STATUS,
   STAFF_PERMISSION,
 } from '../../constants/consts';
-import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
+import {
+  useClampPage,
+  usePaginatedList,
+  type SearchUpdateOptions,
+} from '../../hooks/use-paginated-list';
 import { formatDateTime } from '../../lib/admin-date';
 import {
   parseAdminScoringSearch,
@@ -62,7 +70,10 @@ import { CriteriaSetDetailView } from './CriteriaSetDetailView';
 
 interface AdminScoringFormsPageProps {
   search?: AdminScoringSearch;
-  onSearchChange?: (next: AdminScoringSearch) => void;
+  onSearchChange?: (
+    next: AdminScoringSearch,
+    options?: SearchUpdateOptions,
+  ) => void | Promise<void>;
 }
 
 export function AdminScoringFormsPage({
@@ -77,6 +88,7 @@ export function AdminScoringFormsPage({
     appliedSearch,
     applySearch,
     page: requestedPage,
+    paginationScope,
     pageSize,
     setPage,
     setPageSize,
@@ -128,11 +140,18 @@ export function AdminScoringFormsPage({
 
   const setsError = errorText(setsQuery.error);
   const setDetailError = errorText(setDetailQuery.error);
+  const setDetailRetry = useRetry(setDetailError, setDetailQuery.refetch);
+  const searchAction = useSearchAction(appliedSearch, isSetsTab ? setsQuery.isFetching : evaluationsQuery.isFetching, applySearch, parseAdminScoringSearch);
   const evaluationsError = errorText(evaluationsQuery.error);
 
   const activeMeta = isEvaluationsTab ? evalsMeta : setsMeta;
   const activePending = isEvaluationsTab ? evaluationsQuery.isPending : setsQuery.isPending;
-  useClampPage(requestedPage, activeMeta?.totalPages, activePending, setPage);
+  const isClampingPage = useClampPage(
+    requestedPage,
+    activeMeta?.totalPages,
+    activePending,
+    setPage,
+  );
 
   const setColumns = useMemo<DataTableColumnDef<AdminCriteriaSetRecord>[]>(
     () => [
@@ -146,7 +165,7 @@ export function AdminScoringFormsPage({
             <>
               <div className='text-fg font-semibold'>{set.categoryName}</div>
               <div className='text-muted mt-0.5 text-xs'>
-                <code className='font-mono'>{set.categoryId}</code>
+                <span>{set.categoryId}</span>
               </div>
             </>
           );
@@ -164,7 +183,7 @@ export function AdminScoringFormsPage({
                 {set.source ?? 'Quyết định 26/2026/QĐ-TTg'} · v{set.version}
               </div>
               <div className='text-muted text-xs'>
-                Mã bộ: <code className='font-mono'>{set.id}</code>
+                Mã bộ: <span>{set.id}</span>
               </div>
             </div>
           );
@@ -328,7 +347,11 @@ export function AdminScoringFormsPage({
               </Button>
               {canView && (
                 <Button asChild variant='secondary' size='sm'>
-                  <Link to='/print/products/$id/results' params={{ id: ev.product.id }}>
+                  <Link
+                    to='/print/products/$id/results'
+                    params={{ id: ev.product.id }}
+                    search={{ returnMode: 'scoring-forms' }}
+                  >
                     In tổng hợp
                   </Link>
                 </Button>
@@ -377,7 +400,7 @@ export function AdminScoringFormsPage({
               className='admin-form filter-card admin-filter-panel'
               onSubmit={(event) => {
                 event.preventDefault();
-                applySearch({
+                searchAction.submit({
                   tab: ADMIN_SCORING_TAB.SETS,
                   page: 1,
                   limit: appliedSearch.limit ?? DEFAULT_PAGE_SIZE,
@@ -455,7 +478,7 @@ export function AdminScoringFormsPage({
                 </FormField>
 
                 <div className='admin-actions admin-filter-actions'>
-                  <Button type='submit'>Áp dụng</Button>
+            <SearchSubmitButton pending={searchAction.pending} loading={searchAction.loading} />
                   {(appliedSearch.q !== undefined ||
                     appliedSearch.categoryId !== undefined ||
                     appliedSearch.isActive !== undefined) && (
@@ -488,8 +511,8 @@ export function AdminScoringFormsPage({
             </form>
 
             {setsError && <AlertError title='Không thể tải bộ phiếu' errors={[setsError]} />}
-            {setsQuery.isPending && <PageSpin />}
-            {!setsQuery.isPending && !setsError && sets.length === 0 && (
+            {(setsQuery.isPending || isClampingPage) && <PageSpin />}
+            {!setsQuery.isPending && !isClampingPage && !setsError && sets.length === 0 && (
               <Card className='admin-table-region empty-card'>
                 <h2>Không có bộ phiếu phù hợp</h2>
                 <p className='text-muted text-sm'>
@@ -498,7 +521,7 @@ export function AdminScoringFormsPage({
               </Card>
             )}
 
-            {!setsQuery.isPending && !setsError && sets.length > 0 && (
+            {!setsQuery.isPending && !isClampingPage && !setsError && sets.length > 0 && (
               <div
                 className='admin-table-region'
                 role='region'
@@ -511,6 +534,9 @@ export function AdminScoringFormsPage({
                   total={setsMeta?.total ?? sets.length}
                   page={setsMeta?.page ?? requestedPage}
                   pageSize={pageSize}
+                  fetching={setsQuery.isFetching}
+                  requestedPage={requestedPage}
+                  paginationScope={paginationScope}
                   enableSorting
                   sorting={sorting}
                   onSortingChange={setSorting}
@@ -529,7 +555,7 @@ export function AdminScoringFormsPage({
               className='admin-form filter-card admin-filter-panel'
               onSubmit={(event) => {
                 event.preventDefault();
-                applySearch({
+                searchAction.submit({
                   tab: ADMIN_SCORING_TAB.EVALUATIONS,
                   page: 1,
                   limit: appliedSearch.limit ?? DEFAULT_PAGE_SIZE,
@@ -616,7 +642,7 @@ export function AdminScoringFormsPage({
                 </FormField>
 
                 <div className='admin-actions admin-filter-actions'>
-                  <Button type='submit'>Áp dụng</Button>
+                  <SearchSubmitButton pending={searchAction.pending} loading={searchAction.loading} />
                   <Button
                     type='button'
                     variant='secondary'
@@ -696,90 +722,102 @@ export function AdminScoringFormsPage({
             {evaluationsError && (
               <AlertError title='Không thể tải phiếu chấm' errors={[evaluationsError]} />
             )}
-            {evaluationsQuery.isPending && <PageSpin />}
-            {!evaluationsQuery.isPending && !evaluationsError && evaluations.length === 0 && (
-              <Card className='admin-table-region empty-card'>
-                <h2>Chưa có phiếu chấm phù hợp</h2>
-                <p className='text-muted text-sm'>
-                  Chưa có phiếu chấm nào khớp với điều kiện lọc hiện tại.
-                </p>
-              </Card>
-            )}
+            {(evaluationsQuery.isPending || isClampingPage) && <PageSpin />}
+            {!evaluationsQuery.isPending &&
+              !isClampingPage &&
+              !evaluationsError &&
+              evaluations.length === 0 && (
+                <Card className='admin-table-region empty-card'>
+                  <h2>Chưa có phiếu chấm phù hợp</h2>
+                  <p className='text-muted text-sm'>
+                    Chưa có phiếu chấm nào khớp với điều kiện lọc hiện tại.
+                  </p>
+                </Card>
+              )}
 
-            {!evaluationsQuery.isPending && !evaluationsError && evaluations.length > 0 && (
-              <div
-                className='admin-table-region'
-                role='region'
-                aria-label='Bảng danh sách phiếu chấm thực tế'
-                tabIndex={0}
-              >
-                <DataTable
-                  columns={evaluationColumns}
-                  data={evaluations}
-                  total={evalsMeta?.total ?? evaluations.length}
-                  page={evalsMeta?.page ?? requestedPage}
-                  pageSize={pageSize}
-                  enableSorting
-                  sorting={sorting}
-                  onSortingChange={setSorting}
-                  getRowId={(row) => row.id}
-                  onPageChange={setPage}
-                  onPageSizeChange={setPageSize}
-                />
-              </div>
-            )}
+            {!evaluationsQuery.isPending &&
+              !isClampingPage &&
+              !evaluationsError &&
+              evaluations.length > 0 && (
+                <div
+                  className='admin-table-region'
+                  role='region'
+                  aria-label='Bảng danh sách phiếu chấm thực tế'
+                  tabIndex={0}
+                >
+                  <DataTable
+                    columns={evaluationColumns}
+                    data={evaluations}
+                    total={evalsMeta?.total ?? evaluations.length}
+                    page={evalsMeta?.page ?? requestedPage}
+                    pageSize={pageSize}
+                    fetching={evaluationsQuery.isFetching}
+                    requestedPage={requestedPage}
+                    paginationScope={paginationScope}
+                    enableSorting
+                    sorting={sorting}
+                    onSortingChange={setSorting}
+                    getRowId={(row) => row.id}
+                    onPageChange={setPage}
+                    onPageSizeChange={setPageSize}
+                  />
+                </div>
+              )}
           </div>
         </TabsContent>
       </Tabs>
 
-      <Dialog open={criteriaDialogOpen} onOpenChange={changeCriteriaDialogOpen}>
-        <DialogContent
-          className='admin-dialog max-w-[min(64rem,calc(100vw-2rem))]'
-          data-admin-ui='true'
-        >
-          <DialogHeader>
-            <DialogTitle>Cấu trúc bộ phiếu</DialogTitle>
-            <DialogDescription>
+      <Sheet open={criteriaDialogOpen} onOpenChange={changeCriteriaDialogOpen}>
+        <SheetContent side='right' className='admin-dialog sm:max-w-3xl' data-admin-ui='true'>
+          <SheetHeader>
+            <SheetTitle>Cấu trúc bộ phiếu</SheetTitle>
+            <SheetDescription>
               {selectedSet
                 ? selectedSet.categoryName
                 : 'Đang tải cấu trúc chi tiết bộ phiếu tiêu chí.'}
-            </DialogDescription>
-          </DialogHeader>
+            </SheetDescription>
+          </SheetHeader>
 
-          {setDetailQuery.isPending && <PageSpin />}
-          {setDetailError && (
-            <div className='space-y-2'>
-              <AlertError title='Không thể tải cấu trúc bộ phiếu' errors={[setDetailError]} />
-              <Button
-                type='button'
-                variant='secondary'
-                size='sm'
-                onClick={() => void setDetailQuery.refetch()}
-              >
-                Thử lại
-              </Button>
-            </div>
-          )}
-
-          {selectedSet && (
-            <div className='grid gap-4'>
-              <div className='admin-actions justify-between'>
-                <p className='text-muted text-sm'>
-                  {selectedSet.source ?? 'Quyết định 26/2026/QĐ-TTg'} · Phiên bản v
-                  {selectedSet.version} · {selectedSet.criterionCount} tiêu chí · Tổng tối đa{' '}
-                  {selectedSet.maxScore} điểm
-                </p>
-                <Button asChild size='sm'>
-                  <Link to='/print/criteria-sets/$id' params={{ id: selectedSet.id }}>
-                    In mẫu trắng A4
-                  </Link>
+          <SheetBody>
+            {setDetailQuery.isPending && <PageSpin />}
+            {setDetailRetry.error && (
+              <div className='space-y-2'>
+                <AlertError
+                  title='Không thể tải cấu trúc bộ phiếu'
+                  errors={[setDetailRetry.error]}
+                />
+                <Button
+                  type='button'
+                  variant='secondary'
+                  size='sm'
+                  loading={setDetailRetry.retrying}
+                  onClick={() => void setDetailRetry.retry()}
+                >
+                  Thử lại
                 </Button>
               </div>
-              <CriteriaSetDetailView key={selectedSet.id} criteria={selectedSet.criteria} />
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+            )}
+
+            {selectedSet && (
+              <div className='grid gap-4'>
+                <div className='admin-actions justify-between'>
+                  <p className='text-muted text-sm'>
+                    {selectedSet.source ?? 'Quyết định 26/2026/QĐ-TTg'} · Phiên bản v
+                    {selectedSet.version} · {selectedSet.criterionCount} tiêu chí · Tổng tối đa{' '}
+                    {selectedSet.maxScore} điểm
+                  </p>
+                  <Button asChild size='sm'>
+                    <Link to='/print/criteria-sets/$id' params={{ id: selectedSet.id }}>
+                      In mẫu trắng A4
+                    </Link>
+                  </Button>
+                </div>
+                <CriteriaSetDetailView key={selectedSet.id} criteria={selectedSet.criteria} />
+              </div>
+            )}
+          </SheetBody>
+        </SheetContent>
+      </Sheet>
     </section>
   );
 }

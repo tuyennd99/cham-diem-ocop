@@ -4,6 +4,7 @@ import { ATTACHMENT_TYPE, EVALUATION_STATUS, type ScoreOption } from '@ocop/shar
 import { Link, useBlocker } from '@tanstack/react-router';
 import { ArrowLeft, Check } from 'lucide-react';
 import { toast } from 'sonner';
+import { useRetry } from '@/hooks/use-retry';
 import AlertError from '@/components/alert-error';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ImagePreviewDialog } from '@/components/image-preview-dialog';
@@ -34,10 +35,7 @@ import { displayProductCode } from '../../lib/print-format';
 import { partitionFormEntries } from '../../lib/utils';
 import { useEvaluation, useSaveEvaluation, useSubmitEvaluation } from '../../queries/judge';
 import type { EvaluationData } from '../../types/judge';
-import {
-  openProductAttachmentByMode,
-  PrivateAttachmentThumbnail,
-} from '../registrant/AttachmentLink';
+import { AttachmentLink, PrivateAttachmentThumbnail } from '../registrant/AttachmentLink';
 
 const JUDGE_WORKSPACE_STORAGE_KEY = 'ocop:judge-workspace-widths:v1';
 const JUDGE_WORKSPACE_COLUMNS = {
@@ -56,6 +54,7 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
     isFetching,
     refetch,
   } = useEvaluation(productId);
+  const initialRetry = useRetry(errorText(loadError), refetch);
   const saveMutation = useSaveEvaluation(productId);
   const submitMutation = useSubmitEvaluation(productId);
   const [data, setData] = useState<EvaluationData | null>(null);
@@ -69,10 +68,13 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [activeAction, setActiveAction] = useState<'save' | 'submit' | null>(null);
-  const busy = activeAction !== null;
+  const [isReloading, setIsReloading] = useState(false);
+  const busy = activeAction !== null || isReloading;
   const [submitConfirmOpen, setSubmitConfirmOpen] = useState(false);
   const [previewImageIndex, setPreviewImageIndex] = useState<number | null>(null);
   const seededProductIdRef = useRef('');
+  const reloadInProgress = useRef(false);
+  const [reloadVersion, setReloadVersion] = useState(0);
   const localStateRef = useRef({
     selected,
     notes,
@@ -98,7 +100,7 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
   });
 
   useEffect(() => {
-    if (!remoteData) return;
+    if (!remoteData || reloadInProgress.current) return;
     setData(remoteData);
     const seedKey = `${session?.user.id ?? 'anon'}:${remoteData.product.id}`;
     const isInitialSeed = seededProductIdRef.current !== seedKey;
@@ -128,7 +130,7 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
     if (outcome.notice !== undefined) setNotice(outcome.notice);
     if (outcome.clearDraft) clearStoredJudgeDraft(draftStorageKey);
     if (outcome.activeCriterionId !== undefined) setActiveCriterionId(outcome.activeCriterionId);
-  }, [remoteData, draftStorageKey, session?.user.id]);
+  }, [remoteData, draftStorageKey, session?.user.id, reloadVersion]);
 
   const sectionGroups = useMemo(() => (data ? groupJudgeCriteria(data.criteria) : []), [data]);
 
@@ -167,14 +169,28 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
   ]);
 
   const reloadFromServer = async () => {
-    if (busy || isFetching) return;
-    clearStoredJudgeDraft(draftStorageKey);
-    seededProductIdRef.current = '';
-    setError('');
-    setHasConflict(false);
-    const refreshed = await refetch();
-    if (refreshed.data) {
-      toast.info('Đã tải lại dữ liệu phiếu chấm mới nhất từ máy chủ.');
+    if (busy || isFetching || reloadInProgress.current) return;
+    const reloadErrorMessage =
+      'Không thể tải lại dữ liệu mới nhất. Bản nháp vẫn được giữ lại. Vui lòng thử lại.';
+    reloadInProgress.current = true;
+    setIsReloading(true);
+    try {
+      const refreshed = await refetch();
+      if (refreshed.isSuccess && refreshed.data) {
+        clearStoredJudgeDraft(draftStorageKey);
+        seededProductIdRef.current = '';
+        setError('');
+        setHasConflict(false);
+        setReloadVersion((value) => value + 1);
+        toast.info('Đã tải lại dữ liệu phiếu chấm mới nhất từ máy chủ.');
+      } else {
+        setError(reloadErrorMessage);
+      }
+    } catch {
+      setError(reloadErrorMessage);
+    } finally {
+      reloadInProgress.current = false;
+      setIsReloading(false);
     }
   };
 
@@ -268,7 +284,7 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
     }
   }
 
-  const initialLoadError = errorText(loadError);
+  const initialLoadError = initialRetry.error;
 
   if (initialLoadError && !data)
     return (
@@ -279,11 +295,11 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
           <Button
             type='button'
             variant='secondary'
-            loading={isFetching}
+            loading={initialRetry.retrying}
             disabled={isFetching}
-            onClick={() => void refetch()}
+            onClick={() => void initialRetry.retry()}
           >
-            {isFetching ? 'Đang tải…' : 'Thử lại'}
+            {initialRetry.retrying ? 'Đang tải…' : 'Thử lại'}
           </Button>
           <Button asChild variant='secondary'>
             <Link to='/judge'>Quay lại hàng chờ</Link>
@@ -580,7 +596,7 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
                       type='button'
                       size='sm'
                       variant='secondary'
-                      loading={isFetching}
+                      loading={isReloading}
                       disabled={busy || isFetching}
                       onClick={() => void reloadFromServer()}
                     >
@@ -643,23 +659,17 @@ export function JudgeEvaluationPage({ productId }: { productId: string }) {
               <ul>
                 {documentAttachments.map((file) => (
                   <li key={file.id}>
-                    <Button
-                      type='button'
-                      variant='link'
-                      className='attachment-link-btn text-link h-auto min-h-0 justify-start p-0 text-left'
-                      onClick={() =>
-                        void openProductAttachmentByMode(
-                          'judge',
-                          productId,
-                          file.id,
-                          file.fileName,
-                          false,
-                        )
-                      }
+                    <AttachmentLink
+                      mode='judge'
+                      productId={productId}
+                      attachmentId={file.id}
+                      name={file.fileName}
+                      download={false}
+                      className='font-normal break-normal'
                     >
                       {/\.pdf$/i.test(file.fileName) ? 'PDF · ' : 'Tệp · '}
                       {file.fileName}
-                    </Button>
+                    </AttachmentLink>
                   </li>
                 ))}
               </ul>

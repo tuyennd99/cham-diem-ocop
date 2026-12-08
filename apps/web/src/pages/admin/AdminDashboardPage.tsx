@@ -6,6 +6,7 @@ import type {
   DashboardKpiItem,
 } from '@ocop/shared';
 import { Link } from '@tanstack/react-router';
+import { useRetry } from '@/hooks/use-retry';
 import AlertError from '@/components/alert-error';
 import { AnalyticsFilterBar } from '@/components/analytics-filter-bar';
 import { DashboardList } from '@/components/dashboard-list';
@@ -137,6 +138,7 @@ export function AdminDashboardPage({
     judgeSearch: judgeSearch || undefined,
   });
   const error = errorText(loadError);
+  const retry = useRetry(error, refetch);
 
   useEffect(() => {
     const total = data?.needsAttentionTotal;
@@ -636,12 +638,6 @@ export function AdminDashboardPage({
           )}
       </form>
 
-      {isFetching && !loading && (
-        <p className='form-note' role='status'>
-          Đang cập nhật dữ liệu tổng quan…
-        </p>
-      )}
-
       {loading && (
         <div className='dashboard-skeleton' aria-label='Đang tải tổng quan' aria-busy='true'>
           <div className='skeleton-block' />
@@ -651,11 +647,16 @@ export function AdminDashboardPage({
         </div>
       )}
 
-      {error && (
+      {retry.error && (
         <div className='space-y-2'>
-          <AlertError title='Chưa tải được dữ liệu tổng quan' errors={[error]} />
+          <AlertError title='Chưa tải được dữ liệu tổng quan' errors={[retry.error]} />
           <div className='admin-actions'>
-            <Button type='button' variant='secondary' onClick={() => void refetch()}>
+            <Button
+              type='button'
+              variant='secondary'
+              loading={retry.retrying}
+              onClick={() => void retry.retry()}
+            >
               Thử lại
             </Button>
             <Button asChild variant='secondary'>
@@ -860,6 +861,7 @@ export function AdminDashboardPage({
                         <DataTable
                           columns={judgeColumns}
                           data={judges}
+                          fetching={isFetching}
                           manual={false}
                           paginated={false}
                           getRowId={(row) => row.judgeId}
@@ -971,6 +973,7 @@ export function AdminDashboardPage({
                                   <DataTable
                                     columns={monthlyTrendColumns}
                                     data={months}
+                                    fetching={isFetching}
                                     manual={false}
                                     paginated={false}
                                     getRowId={(row) => String(row.month)}
@@ -1011,6 +1014,7 @@ export function AdminDashboardPage({
                               <DataTable
                                 columns={monthlyTrendColumns}
                                 data={months}
+                                fetching={isFetching}
                                 manual={false}
                                 paginated={false}
                                 getRowId={(row) => String(row.month)}
@@ -1384,6 +1388,7 @@ export function AdminDashboardPage({
                         <DataTable
                           columns={starDistributionColumns}
                           data={stars}
+                          fetching={isFetching}
                           manual={false}
                           paginated={false}
                           getRowId={(row) => String(row.stars)}
@@ -1418,6 +1423,7 @@ export function AdminDashboardPage({
                     <DataTable
                       columns={comparisonColumns}
                       data={items}
+                      fetching={isFetching}
                       manual={false}
                       paginated={false}
                       getRowId={(row) => row.id}

@@ -1,4 +1,5 @@
 import {
+  buildBlankCriteriaPrintData,
   buildEvaluationPrintData,
   buildProductResultsPrintData,
   buildRegistrationPrintData,
@@ -299,7 +300,10 @@ describe('print-data builders', () => {
                       name: 'Nhóm lớn lúc nộp',
                     },
                   }
-                : {}),
+                : {
+                    groupName: 'Ngành lúc nộp',
+                    subGroupName: 'Phân nhóm lúc nộp',
+                  }),
             },
             locality: {
               id: 'loc-1',
@@ -329,6 +333,8 @@ describe('print-data builders', () => {
           category: {
             id: 'cat-1',
             name: 'Phân loại đổi tên',
+            groupName: 'Nhóm hiện tại',
+            subGroupName: 'Phân nhóm hiện tại',
           },
           locality: {
             id: 'loc-1',
@@ -357,11 +363,132 @@ describe('print-data builders', () => {
       expect(result.category).toEqual({
         id: 'cat-1',
         name: 'Phân loại lúc nộp',
+        classification:
+          version === 1
+            ? ['Nhóm lớn lúc nộp', 'Nhóm con lúc nộp', 'Phân loại lúc nộp']
+            : ['Ngành lúc nộp', 'Phân nhóm lúc nộp', 'Phân loại lúc nộp'],
       });
       expect(result.locality?.name).toBe('Xã lúc nộp');
       expect(result.formData.entityName).toBe('HTX lúc nộp');
     },
   );
+
+  it('falls back to current groupName and subGroupName for legacy v2 snapshots while preserving submitted category name', () => {
+    const result = buildRegistrationPrintData({
+      generatedAt: new Date('2026-10-24T08:00:00.000Z'),
+      product: {
+        id: 'prod-legacy-v2',
+        codeNumber: 42,
+        name: 'Tên hiện tại',
+        description: null,
+        status: 'SUBMITTED',
+        submittedAt: new Date('2026-10-21T03:00:00.000Z'),
+        createdAt: new Date('2026-10-20T01:00:00.000Z'),
+        localityCodeAtSubmit: 'LOC-01',
+        localityNameAtSubmit: 'Xã Cũ',
+        provinceNameAtSubmit: 'Tỉnh Cũ',
+        formData: {},
+        registrationSnapshot: {
+          version: 2,
+          submittedAt: '2026-10-21T03:00:00.000Z',
+          product: {
+            id: 'prod-legacy-v2',
+            name: 'Sản phẩm lúc nộp',
+            description: null,
+          },
+          registrant: {
+            id: 'reg-1',
+            fullName: 'Chủ thể lúc nộp',
+            email: 'old@example.invalid',
+            phone: null,
+          },
+          category: { id: 'cat-1', name: 'Phân loại lúc nộp' },
+          locality: {
+            id: 'loc-1',
+            code: 'LOC-01',
+            name: 'Xã lúc nộp',
+            provinceName: 'Tỉnh lúc nộp',
+          },
+          formData: {
+            entityName: 'HTX lúc nộp',
+            representativeName: 'Đại diện lúc nộp',
+            representativeTitle: 'Giám đốc',
+            contactAddress: 'Thôn 1',
+            provinceName: 'Tỉnh lúc nộp',
+            phone: '0900000001',
+            registrationType: 'FIRST',
+            sampleQuantity: 2,
+            assessmentYear: 2026,
+            declarationAccepted: true,
+          },
+        },
+        registrant: {
+          id: 'reg-1',
+          fullName: 'Chủ thể mới',
+          email: 'new@example.invalid',
+          phone: null,
+        },
+        category: {
+          id: 'cat-1',
+          name: 'Phân loại hiện tại',
+          groupName: 'SẢN PHẨM THỰC PHẨM',
+          subGroupName: 'Thực phẩm chế biến',
+        },
+        locality: null,
+        attachments: [],
+      },
+    });
+
+    expect(result.category).toEqual({
+      id: 'cat-1',
+      name: 'Phân loại lúc nộp',
+      classification: [
+        'SẢN PHẨM THỰC PHẨM',
+        'Thực phẩm chế biến',
+        'Phân loại lúc nộp',
+      ],
+    });
+  });
+
+  it('uses current category hierarchy for a draft registration', () => {
+    const result = buildRegistrationPrintData({
+      generatedAt: new Date('2026-10-24T08:00:00.000Z'),
+      product: {
+        id: 'draft-1',
+        name: 'Sản phẩm nháp',
+        description: null,
+        status: 'DRAFT',
+        submittedAt: null,
+        createdAt: new Date('2026-10-20T01:00:00.000Z'),
+        formData: {},
+        registrationSnapshot: null,
+        registrant: {
+          id: 'reg-1',
+          fullName: 'Người dùng',
+          email: 'user@example.invalid',
+          phone: null,
+        },
+        category: {
+          id: 'cat-1',
+          name: 'Rau, củ, quả, hạt tươi',
+          groupName: 'SẢN PHẨM THỰC PHẨM',
+          subGroupName: 'Thực phẩm tươi sống',
+        },
+        locality: null,
+        attachments: [],
+      },
+    });
+
+    expect(result.category).toEqual({
+      id: 'cat-1',
+      name: 'Rau, củ, quả, hạt tươi',
+      classification: [
+        'SẢN PHẨM THỰC PHẨM',
+        'Thực phẩm tươi sống',
+        'Rau, củ, quả, hạt tươi',
+      ],
+    });
+  });
 
   it('withholds finalScore and starRating in results print data when product is not COMPLETED', () => {
     const result = buildProductResultsPrintData({
@@ -486,5 +613,189 @@ describe('print-data builders', () => {
     expect(result.judge.fullName).toBe('Giám khảo Cũ');
     expect(result.product.entityName).toBe('HTX Cũ');
     expect(result.total).toBe(75);
+  });
+
+  it('populates phone, contactAddress, locality fields, assessmentYear and categoryId in evaluation print data without corrupting submitted snapshots', () => {
+    const submitted = buildEvaluationPrintData({
+      evaluationId: 'eval-v2-header',
+      status: 'SUBMITTED',
+      submittedAt: new Date('2026-10-20T03:00:00.000Z'),
+      total: 88,
+      assignedCriterionIds: ['c1'],
+      submissionSnapshot: {
+        version: 2,
+        submittedAt: '2026-10-20T03:00:00.000Z',
+        total: 88,
+        assignedCriterionIds: ['c1'],
+        judge: {
+          id: 'j1',
+          fullName: 'Nguyễn Giám Khảo',
+          organizationUnit: { name: 'Sở Nông nghiệp' },
+        },
+        product: {
+          id: 'prod-1',
+          codeNumber: 123,
+          name: 'Cải xanh hữu cơ (Lúc nộp)',
+          formData: {
+            entityName: 'HTX Rau An Toàn',
+            phone: '0912345678',
+            contactAddress: 'Thôn 2, Xã Cổ Loa',
+            provinceName: 'Thành phố Hà Nội',
+            localityName: 'Xã Cổ Loa',
+            localityCode: 'XP00004',
+            assessmentYear: 2026,
+          },
+          category: { id: 'fresh-produce', name: 'Rau, củ, quả, hạt tươi' },
+        },
+        criteriaSet: {
+          id: 'cs-1',
+          name: 'Bộ 1',
+          source: 'QĐ 26',
+          version: '1',
+          sourceHash: 'hash-1',
+        },
+        scores: [],
+      },
+      currentProduct: {
+        id: 'prod-1',
+        codeNumber: 999,
+        name: 'Tên bị sửa sau khi chấm',
+        formData: {
+          entityName: 'Chủ thể mới',
+          phone: '0999999999',
+          contactAddress: 'Địa chỉ mới',
+          provinceName: 'Tỉnh Nghệ An',
+          localityName: 'Xã Mới',
+          localityCode: 'XP99999',
+          assessmentYear: 2027,
+        },
+        category: {
+          id: 'tea',
+          name: 'Chè',
+          criteriaSet: null,
+        },
+      },
+      currentJudge: {
+        id: 'j1',
+        fullName: 'Giám khảo hiện tại',
+        organizationUnit: null,
+      },
+      liveScores: [],
+    });
+
+    expect(submitted.product).toMatchObject({
+      code: 'OCOP-000123',
+      codeNumber: 123,
+      categoryId: 'fresh-produce',
+      phone: '0912345678',
+      contactAddress: 'Thôn 2, Xã Cổ Loa',
+      provinceName: 'Thành phố Hà Nội',
+      localityName: 'Xã Cổ Loa',
+      localityCode: 'XP00004',
+      assessmentYear: 2026,
+    });
+    expect(submitted.criteriaSet.categoryId).toBe('fresh-produce');
+
+    const draft = buildEvaluationPrintData({
+      evaluationId: 'eval-draft-header',
+      status: 'IN_PROGRESS',
+      submittedAt: null,
+      total: null,
+      assignedCriterionIds: [],
+      submissionSnapshot: null,
+      currentProduct: {
+        id: 'prod-2',
+        codeNumber: 45,
+        name: 'Nhãn lồng',
+        formData: {
+          entityName: 'HTX Nhãn',
+          contactAddress: 'Thôn A',
+          provinceName: 'Tỉnh Hưng Yên',
+          localityCode: 'XP00012',
+          assessmentYear: 2026,
+        },
+        registrant: { phone: '0987654321' },
+        category: {
+          id: 'fresh-produce',
+          name: 'Rau, củ, quả, hạt tươi',
+          criteriaSet: null,
+        },
+      },
+      currentJudge: {
+        id: 'j2',
+        fullName: 'Trần Giám Khảo',
+        organizationUnit: null,
+      },
+      liveScores: [],
+    });
+
+    expect(draft.isDraft).toBe(true);
+    expect(draft.product).toMatchObject({
+      categoryId: 'fresh-produce',
+      phone: '0987654321',
+      contactAddress: 'Thôn A',
+      provinceName: 'Tỉnh Hưng Yên',
+      localityCode: 'XP00012',
+      assessmentYear: 2026,
+    });
+  });
+
+  it('builds product-scoped blank criteria print data without exposing judge or score data', () => {
+    const result = buildBlankCriteriaPrintData(
+      {
+        id: 'cs-1',
+        categoryId: 'fresh-produce',
+        categoryName: 'Rau, củ, quả, hạt tươi',
+        name: 'Bộ sản phẩm: Rau, củ, quả, hạt tươi',
+        source: 'QĐ 26/2026/QĐ-TTg',
+        version: '1',
+        sourceHash: 'abc',
+        isActive: true,
+        criterionCount: 0,
+        maxScore: 100,
+        criteria: [],
+      },
+      {
+        id: 'prod-blank-1',
+        codeNumber: 123,
+        name: 'Rau sạch',
+        status: 'DRAFT',
+        formData: {
+          entityName: 'HTX Xanh',
+          phone: '0901112223',
+          contactAddress: 'Xóm 1, Xã Phúc Lộc',
+          provinceName: 'Thành phố Hà Nội',
+          localityName: 'Xã Phúc Lộc',
+          localityCode: 'XP00004',
+          assessmentYear: 2026,
+        },
+        registrationSnapshot: null,
+        registrant: { phone: '0900000000' },
+        category: { id: 'fresh-produce', name: 'Rau, củ, quả, hạt tươi' },
+        locality: {
+          code: 'XP00004',
+          name: 'Xã Phúc Lộc',
+          provinceName: 'Thành phố Hà Nội',
+        },
+      },
+      new Date('2026-10-25T00:00:00.000Z'),
+    );
+
+    expect(result.kind).toBe('BLANK_CRITERIA');
+    expect(result.product).toMatchObject({
+      id: 'prod-blank-1',
+      codeNumber: 123,
+      code: 'OCOP-000123',
+      name: 'Rau sạch',
+      categoryId: 'fresh-produce',
+      entityName: 'HTX Xanh',
+      phone: '0901112223',
+      contactAddress: 'Xóm 1, Xã Phúc Lộc',
+      provinceName: 'Thành phố Hà Nội',
+      localityCode: 'XP00004',
+      assessmentYear: 2026,
+    });
+    expect(result).not.toHaveProperty('judge');
+    expect(result).not.toHaveProperty('total');
   });
 });

@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { AdminCategoryRecord } from '@ocop/shared';
 import { Link } from '@tanstack/react-router';
-import { Eye, Pencil, Plus, Printer, RotateCcw } from 'lucide-react';
+import { Plus, Printer, RotateCcw } from 'lucide-react';
+import { useRetry } from '@/hooks/use-retry';
+import { useSearchAction } from '@/hooks/use-search-action';
+import { SearchSubmitButton } from '@/components/search-submit-button';
+import {
+  ActionIconButton,
+  EditIconButton,
+  ViewDetailIconButton,
+} from '@/components/action-icon-button';
 import AlertError from '@/components/alert-error';
 import { FormField } from '@/components/form-field';
 import PageSpin from '@/components/page-spin';
@@ -18,17 +26,21 @@ import {
   ComboboxTrigger,
 } from '@/components/ui/combobox';
 import { DataTable, type DataTableColumnDef } from '@/components/ui/data-table';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { ALL, DEFAULT_PAGE_SIZE, STAFF_PERMISSION } from '../../constants/consts';
-import { usePaginatedList } from '../../hooks/use-paginated-list';
+import {
+  useClampPage,
+  usePaginatedList,
+  type SearchUpdateOptions,
+} from '../../hooks/use-paginated-list';
 import {
   parseAdminCatalogSearch,
   toAdminCategoryApiQuery,
@@ -48,7 +60,10 @@ import { CriteriaSetDetailView } from './CriteriaSetDetailView';
 
 interface AdminProductGroupsPageProps {
   search?: AdminCatalogSearch;
-  onSearchChange?: (next: AdminCatalogSearch) => void;
+  onSearchChange?: (
+    next: AdminCatalogSearch,
+    options?: SearchUpdateOptions,
+  ) => void | Promise<void>;
 }
 
 export function AdminProductGroupsPage({
@@ -59,7 +74,17 @@ export function AdminProductGroupsPage({
   const canManage = hasStaffPermission(session?.user, STAFF_PERMISSION.CATALOG_MANAGE);
   const mutations = useAdminCatalogMutations();
 
-  const { appliedSearch, applySearch, sorting, setSorting } = usePaginatedList<AdminCatalogSearch>({
+  const {
+    appliedSearch,
+    applySearch,
+    page: requestedPage,
+    paginationScope,
+    pageSize,
+    setPage,
+    setPageSize,
+    sorting,
+    setSorting,
+  } = usePaginatedList<AdminCatalogSearch>({
     search: controlledSearch,
     onSearchChange,
     parseSearch: parseAdminCatalogSearch,
@@ -98,6 +123,15 @@ export function AdminProductGroupsPage({
   const selectedDetail = detailQuery.data?.data ?? null;
   const categoriesError = errorText(categoriesQuery.error);
   const detailError = errorText(detailQuery.error);
+  const detailRetry = useRetry(detailError, detailQuery.refetch);
+  const searchAction = useSearchAction(appliedSearch, categoriesQuery.isFetching, applySearch, parseAdminCatalogSearch);
+
+  const isClampingPage = useClampPage(
+    requestedPage,
+    categoryMeta?.totalPages,
+    categoriesQuery.isPending,
+    setPage,
+  );
 
   const categoryColumns = useMemo<DataTableColumnDef<AdminCategoryRecord>[]>(
     () => [
@@ -199,56 +233,31 @@ export function AdminProductGroupsPage({
           const cat = row.original;
           return (
             <div className='admin-table-actions admin-table-actions--icons admin-table-actions--end min-w-24'>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type='button'
-                    variant='secondary'
-                    size='icon-sm'
-                    aria-label={`Xem tiêu chí ${cat.name}`}
-                    onClick={() => setSelectedCategoryId(cat.id)}
-                  >
-                    <Eye className='size-4' aria-hidden='true' />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Xem tiêu chí</TooltipContent>
-              </Tooltip>
+              <ViewDetailIconButton
+                tooltip='Xem tiêu chí'
+                label={`Xem tiêu chí ${cat.name}`}
+                onClick={() => setSelectedCategoryId(cat.id)}
+              />
 
               {cat.criteriaSet && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button asChild variant='secondary' size='icon-sm'>
-                      <Link
-                        to='/print/criteria-sets/$id'
-                        params={{ id: cat.criteriaSet.id }}
-                        aria-label={`In mẫu trắng ${cat.name}`}
-                      >
-                        <Printer className='size-4' aria-hidden='true' />
-                      </Link>
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>In mẫu trắng</TooltipContent>
-                </Tooltip>
+                <ActionIconButton
+                  icon={<Printer className='size-4' aria-hidden='true' />}
+                  tooltip='In mẫu trắng'
+                  label={`In mẫu trắng ${cat.name}`}
+                >
+                  <Link to='/print/criteria-sets/$id' params={{ id: cat.criteriaSet.id }} />
+                </ActionIconButton>
               )}
 
               {canManage && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type='button'
-                      variant='secondary'
-                      size='icon-sm'
-                      aria-label={`Sửa danh mục ${cat.name}`}
-                      onClick={() => {
-                        setCreateCategoryOpen(false);
-                        setEditingCategory(cat);
-                      }}
-                    >
-                      <Pencil className='size-4' aria-hidden='true' />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Sửa danh mục</TooltipContent>
-                </Tooltip>
+                <EditIconButton
+                  tooltip='Sửa danh mục'
+                  label={`Sửa danh mục ${cat.name}`}
+                  onClick={() => {
+                    setCreateCategoryOpen(false);
+                    setEditingCategory(cat);
+                  }}
+                />
               )}
             </div>
           );
@@ -301,7 +310,7 @@ export function AdminProductGroupsPage({
         className='admin-filters'
         onSubmit={(event) => {
           event.preventDefault();
-          applySearch({
+          searchAction.submit({
             ...appliedSearch,
             page: 1,
             q: searchText.trim() || undefined,
@@ -371,7 +380,7 @@ export function AdminProductGroupsPage({
           </Combobox>
         </FormField>
         <div className='admin-actions admin-filter-actions items-end'>
-          <Button type='submit'>Áp dụng</Button>
+            <SearchSubmitButton pending={searchAction.pending} loading={searchAction.loading} />
           {hasActiveFilters && (
             <Button
               type='button'
@@ -394,14 +403,14 @@ export function AdminProductGroupsPage({
         <AlertError title='Không thể tải dữ liệu danh mục' errors={[categoriesError]} />
       )}
 
-      {categoriesQuery.isPending && <PageSpin />}
-      {!categoriesQuery.isPending && categories.length === 0 && (
+      {(categoriesQuery.isPending || isClampingPage) && <PageSpin />}
+      {!categoriesQuery.isPending && !isClampingPage && categories.length === 0 && (
         <Card className='admin-table-region empty-card'>
           <h2>Chưa có danh mục phù hợp</h2>
         </Card>
       )}
 
-      {!categoriesQuery.isPending && categories.length > 0 && (
+      {!categoriesQuery.isPending && !isClampingPage && categories.length > 0 && (
         <div
           className='admin-table-region'
           role='region'
@@ -411,80 +420,87 @@ export function AdminProductGroupsPage({
           <DataTable
             columns={categoryColumns}
             data={categories}
-            paginated={false}
+            total={categoryMeta?.total ?? categories.length}
+            page={categoryMeta?.page ?? requestedPage}
+            pageSize={pageSize}
+            fetching={categoriesQuery.isFetching}
+            requestedPage={requestedPage}
+            paginationScope={paginationScope}
             enableSorting
             sorting={sorting}
             onSortingChange={setSorting}
             getRowId={(row) => row.id}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
           />
         </div>
       )}
 
-      <Dialog
+      <Sheet
         open={selectedCategoryId !== null}
         onOpenChange={(open) => {
           if (!open) setSelectedCategoryId(null);
         }}
       >
-        <DialogContent
-          className='admin-dialog max-w-[min(64rem,calc(100vw-2rem))]'
-          data-admin-ui='true'
-        >
-          <DialogHeader>
-            <DialogTitle>
+        <SheetContent side='right' className='admin-dialog sm:max-w-3xl' data-admin-ui='true'>
+          <SheetHeader>
+            <SheetTitle>
               {selectedDetail ? `Bộ tiêu chí: ${selectedDetail.name}` : 'Chi tiết bộ tiêu chí'}
-            </DialogTitle>
-            <DialogDescription>
+            </SheetTitle>
+            <SheetDescription>
               {selectedDetail
                 ? `Mã danh mục: ${selectedDetail.id}`
                 : 'Đang tải cấu trúc tiêu chí và điểm số của danh mục.'}
-            </DialogDescription>
-          </DialogHeader>
+            </SheetDescription>
+          </SheetHeader>
 
-          {detailQuery.isPending && <PageSpin />}
-          {detailError && (
-            <div className='space-y-2'>
-              <AlertError title='Không thể tải bộ tiêu chí' errors={[detailError]} />
-              <Button
-                type='button'
-                variant='secondary'
-                size='sm'
-                onClick={() => void detailQuery.refetch()}
-              >
-                Thử lại
-              </Button>
-            </div>
-          )}
-          {selectedDetail && (
-            <div className='grid gap-4'>
-              <div className='admin-actions justify-between'>
-                <p className='text-muted text-sm'>
-                  {selectedDetail.criteriaSet
-                    ? `Mã bộ phiếu: ${selectedDetail.criteriaSet.id} · Phiên bản v${selectedDetail.criteriaSet.version} · Nguồn: ${selectedDetail.criteriaSet.source ?? 'QĐ 26/2026/QĐ-TTg'} · ${selectedDetail.criteriaSet.criterionCount} tiêu chí · Tổng tối đa ${selectedDetail.criteriaSet.maxScore} điểm`
-                    : 'Danh mục này chưa có bộ tiêu chí được nạp.'}
-                </p>
+          <SheetBody>
+            {detailQuery.isPending && <PageSpin />}
+            {detailRetry.error && (
+              <div className='space-y-2'>
+                <AlertError title='Không thể tải bộ tiêu chí' errors={[detailRetry.error]} />
+                <Button
+                  type='button'
+                  variant='secondary'
+                  size='sm'
+                  loading={detailRetry.retrying}
+                  onClick={() => void detailRetry.retry()}
+                >
+                  Thử lại
+                </Button>
+              </div>
+            )}
+            {selectedDetail && (
+              <div className='grid gap-4'>
+                <div className='admin-actions justify-between'>
+                  <p className='text-muted text-sm'>
+                    {selectedDetail.criteriaSet
+                      ? `Mã bộ phiếu: ${selectedDetail.criteriaSet.id} · Phiên bản v${selectedDetail.criteriaSet.version} · Nguồn: ${selectedDetail.criteriaSet.source ?? 'QĐ 26/2026/QĐ-TTg'} · ${selectedDetail.criteriaSet.criterionCount} tiêu chí · Tổng tối đa ${selectedDetail.criteriaSet.maxScore} điểm`
+                      : 'Danh mục này chưa có bộ tiêu chí được nạp.'}
+                  </p>
+                  {selectedDetail.criteriaSet && (
+                    <Button asChild size='sm'>
+                      <Link
+                        to='/print/criteria-sets/$id'
+                        params={{ id: selectedDetail.criteriaSet.id }}
+                      >
+                        In mẫu trắng A4
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+
                 {selectedDetail.criteriaSet && (
-                  <Button asChild size='sm'>
-                    <Link
-                      to='/print/criteria-sets/$id'
-                      params={{ id: selectedDetail.criteriaSet.id }}
-                    >
-                      In mẫu trắng A4
-                    </Link>
-                  </Button>
+                  <CriteriaSetDetailView
+                    key={selectedDetail.criteriaSet.id}
+                    criteria={selectedDetail.criteriaSet.criteria}
+                  />
                 )}
               </div>
-
-              {selectedDetail.criteriaSet && (
-                <CriteriaSetDetailView
-                  key={selectedDetail.criteriaSet.id}
-                  criteria={selectedDetail.criteriaSet.criteria}
-                />
-              )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+            )}
+          </SheetBody>
+        </SheetContent>
+      </Sheet>
 
       <CategoryEditorDialog
         key={editingCategory?.id ?? (createCategoryOpen ? 'new-category' : 'closed-category')}

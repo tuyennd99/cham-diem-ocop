@@ -7,9 +7,9 @@ export const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-accent text-white',
+        default: 'border-transparent bg-accent text-primary-foreground',
         secondary: 'border-border bg-accent-soft text-fg',
-        destructive: 'border-transparent bg-destructive text-white',
+        destructive: 'border-transparent bg-destructive text-primary-foreground',
         outline: 'border-border text-fg',
       },
     },

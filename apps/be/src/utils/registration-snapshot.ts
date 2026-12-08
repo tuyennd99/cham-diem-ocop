@@ -162,7 +162,10 @@ export function buildRegistrationSnapshot(input: {
     codeNumber?: number | null;
   };
   registrant: Pick<User, 'id' | 'fullName' | 'email' | 'phone'>;
-  category: Pick<ProductCategory, 'id' | 'name'>;
+  category: Pick<ProductCategory, 'id' | 'name'> & {
+    groupName?: string | null;
+    subGroupName?: string | null;
+  };
   locality: Pick<Locality, 'id' | 'code' | 'name' | 'provinceName'>;
 }): RegistrationSnapshotV2 {
   const code =
@@ -190,6 +193,12 @@ export function buildRegistrationSnapshot(input: {
     category: {
       id: input.category.id,
       name: input.category.name,
+      ...(input.category.groupName !== undefined
+        ? { groupName: input.category.groupName }
+        : {}),
+      ...(input.category.subGroupName !== undefined
+        ? { subGroupName: input.category.subGroupName }
+        : {}),
     },
     locality: {
       id: input.locality.id,

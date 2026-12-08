@@ -123,6 +123,15 @@ export class AdminProductsRepository {
     });
     if (!product) return null;
 
+    const currentResult = await this.prisma.productResultHistory.findFirst({
+      where: {
+        productId: id,
+        isCurrent: true,
+        action: PRODUCT_RESULT_HISTORY_ACTION.PRODUCT_REOPENED,
+      },
+      select: { id: true },
+    });
+
     const categoryAgencies: ManagingAgencySummary[] =
       product.category.agencyLinks.map((l) => l.agency);
     const requiredAgencies = resolveRequiredAgencies(
@@ -221,10 +230,75 @@ export class AdminProductsRepository {
         judgeAssignments,
         agencyCoverage,
         missingAgencyNames,
-        resultHistory,
-        statusEvents,
+        resultHistory: resultHistory.slice(0, 5),
+        historyHasMore: {
+          status: statusEvents.length > 5,
+          result: resultHistory.length > 5,
+        },
+        hasReopenedCurrentResult: Boolean(currentResult),
+        statusEvents: statusEvents.slice(0, 5),
       }),
     );
+  }
+
+  async productHistory(
+    productId: string,
+    kind: 'status' | 'result',
+    limit: number,
+    cursor: string | undefined,
+    canManage: boolean,
+  ) {
+    const product = await this.prisma.product.findFirst({
+      where: {
+        id: productId,
+        ...(canManage ? {} : { status: { not: ProductStatus.DRAFT } }),
+      },
+      select: { id: true },
+    });
+    if (!product) throw new NotFoundException('Product not found');
+
+    if (kind === 'status') {
+      if (
+        cursor &&
+        !(await this.prisma.productStatusEvent.findFirst({
+          where: { id: cursor, productId },
+          select: { id: true },
+        }))
+      ) {
+        throw new BadRequestException('Invalid history cursor');
+      }
+      const rows = await this.prisma.productStatusEvent.findMany({
+        where: { productId },
+        orderBy: adminProductDetailSelect.statusEvents.orderBy,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        take: limit + 1,
+        select: { id: true, ...adminProductDetailSelect.statusEvents.select },
+      });
+      return {
+        items: rows.slice(0, limit),
+        nextCursor: rows.length > limit ? rows[limit - 1].id : null,
+      };
+    }
+    if (
+      cursor &&
+      !(await this.prisma.productResultHistory.findFirst({
+        where: { id: cursor, productId },
+        select: { id: true },
+      }))
+    ) {
+      throw new BadRequestException('Invalid history cursor');
+    }
+    const rows = await this.prisma.productResultHistory.findMany({
+      where: { productId },
+      orderBy: adminProductDetailSelect.resultHistory.orderBy,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+      select: adminProductDetailSelect.resultHistory.select,
+    });
+    return {
+      items: rows.slice(0, limit),
+      nextCursor: rows.length > limit ? rows[limit - 1].id : null,
+    };
   }
 
   async findAdminAttachments(productId: string, canManage = true) {

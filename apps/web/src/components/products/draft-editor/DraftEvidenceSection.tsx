@@ -67,12 +67,11 @@ export function DraftEvidenceSection({
     <section className='draft-form-section' aria-labelledby='draft-section-evidence'>
       <div className='draft-step-header'>
         <div>
-          <h2 id='draft-section-evidence'>Cam kết và tệp minh chứng</h2>
+          <h2 id='draft-section-evidence'>5. Tài liệu kèm theo</h2>
           <p className='draft-step-subtitle'>
             Đính kèm hình ảnh sản phẩm, tài liệu minh chứng và xác nhận cam kết theo Mẫu 01.
           </p>
         </div>
-        <span className='draft-step-counter'>Phần 3 / 3</span>
       </div>
 
       <div className='draft-step-three-stack'>
@@ -282,8 +281,9 @@ export function DraftEvidenceSection({
               />
               <div className='draft-declaration-copy'>
                 <Label htmlFor='product-draft-declaration' className='cursor-pointer'>
-                  Tôi cam đoan thông tin kê khai là đúng sự thật, tuân thủ quy định đánh giá, phân
-                  hạng OCOP và chịu trách nhiệm về hồ sơ.{' '}
+                  Cam đoan những thông tin trong Phiếu đăng ký là đúng sự thật, chúng tôi xin cam
+                  kết tuân thủ các quy định về đánh giá, phân hạng sản phẩm OCOP, chịu trách nhiệm
+                  trước Hội đồng và pháp luật về Hồ sơ đăng ký đánh giá, phân hạng sản phẩm.{' '}
                   <span className='label-required-mark' aria-hidden='true'>
                     *
                   </span>

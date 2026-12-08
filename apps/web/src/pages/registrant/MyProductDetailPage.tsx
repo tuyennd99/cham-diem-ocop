@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { PageContainer, PageHeader, PageSection } from '@/layouts/PageLayout';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
+import { useRetry } from '@/hooks/use-retry';
 import AlertError from '@/components/alert-error';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import PageSpin from '@/components/page-spin';
+import { RegistrationPrintMenu } from '@/components/print/OcopPrintSheets';
 import {
   partitionProductAttachments,
   PRODUCT_DETAIL_TABS,
@@ -84,6 +86,10 @@ export function MyProductDetailPage({ productId }: { productId: string }) {
 
   const product = ownerQuery.data;
   const visibleError = error || errorText(ownerQuery.error);
+  const retryLoad = useRetry(
+    visibleError || 'Không tìm thấy hồ sơ hoặc bạn không có quyền xem.',
+    ownerQuery.refetch,
+  );
 
   function changeDetailTab(value: string) {
     setSelectedTab(
@@ -145,7 +151,7 @@ export function MyProductDetailPage({ productId }: { productId: string }) {
     }
   }
 
-  if (ownerQuery.isPending && !product) {
+  if (ownerQuery.isPending && !product && !retryLoad.retrying) {
     return (
       <PageContainer aria-busy='true'>
         <PageSpin />
@@ -156,12 +162,14 @@ export function MyProductDetailPage({ productId }: { productId: string }) {
   if (!product) {
     return (
       <PageContainer>
-        <AlertError
-          title='Không thể tải hồ sơ'
-          errors={[visibleError || 'Không tìm thấy hồ sơ hoặc bạn không có quyền xem.']}
-        />
+        <AlertError title='Không thể tải hồ sơ' errors={[retryLoad.error]} />
         <div className='admin-actions'>
-          <Button type='button' variant='secondary' onClick={() => void ownerQuery.refetch()}>
+          <Button
+            type='button'
+            variant='secondary'
+            loading={retryLoad.retrying}
+            onClick={() => void retryLoad.retry()}
+          >
             Thử lại
           </Button>
           <Button asChild variant='secondary'>
@@ -215,11 +223,7 @@ export function MyProductDetailPage({ productId }: { productId: string }) {
         }
         actions={
           <>
-            <Button asChild variant='outline'>
-              <Link to='/print/products/$id/registration' params={{ id: product.id }}>
-                In phiếu đăng ký
-              </Link>
-            </Button>
+            <RegistrationPrintMenu productId={product.id} />
             {resultReady && (
               <Button asChild variant='outline'>
                 <Link to='/print/products/$id/results' params={{ id: product.id }}>

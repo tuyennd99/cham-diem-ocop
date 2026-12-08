@@ -7,6 +7,7 @@ import { Link } from '@tanstack/react-router';
 import { Check, KeyRound, Pencil, RotateCcw, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { STAFF_PERMISSION_LABELS } from '@/constants/permissions';
+import { useRetry } from '@/hooks/use-retry';
 import AlertError from '@/components/alert-error';
 import { FormField } from '@/components/form-field';
 import PageSpin from '@/components/page-spin';
@@ -25,7 +26,7 @@ export function AccountPage() {
   const session = useSession();
   const { data: meUser, error: loadError, isPending, isFetching, refetch } = useMe();
   const user = meUser ?? session?.user ?? null;
-  const error = errorText(loadError);
+  const { error, retrying, retry } = useRetry(errorText(loadError), refetch);
 
   const [isEditing, setIsEditing] = useState(false);
   const [fullName, setFullName] = useState('');
@@ -113,14 +114,20 @@ export function AccountPage() {
       {error && !user ? (
         <div className='space-y-2'>
           <AlertError title='Không tải được thông tin tài khoản' errors={[error]} />
-          <Button type='button' variant='secondary' size='sm' onClick={() => void refetch()}>
+          <Button
+            type='button'
+            variant='secondary'
+            size='sm'
+            loading={retrying}
+            onClick={() => void retry()}
+          >
             <RotateCcw className='size-4' aria-hidden='true' />
             <span>Thử lại</span>
           </Button>
         </div>
       ) : null}
 
-      {isPending && !user ? <PageSpin /> : null}
+      {isPending && !user && !retrying ? <PageSpin /> : null}
 
       {user ? (
         <PageSection>
@@ -247,7 +254,7 @@ export function AccountPage() {
               </div>
               <div>
                 <dt>Mã tài khoản</dt>
-                <dd className='font-mono text-xs'>{user.id}</dd>
+                <dd className='text-xs'>{user.id}</dd>
               </div>
             </dl>
 

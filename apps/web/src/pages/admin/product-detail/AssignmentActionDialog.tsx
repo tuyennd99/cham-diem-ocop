@@ -83,7 +83,13 @@ export function AssignmentActionDialog({
             {contextSummary && <div className='text-muted mt-0.5 text-xs'>{contextSummary}</div>}
           </div>
         )}
-        <div className='flex flex-col gap-4'>
+        <form
+          className='flex min-w-0 flex-col gap-4'
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!busy) onConfirm();
+          }}
+        >
           <FormField label={config.reasonLabel} htmlFor={reasonFieldId}>
             <Textarea
               id={reasonFieldId}
@@ -92,6 +98,7 @@ export function AssignmentActionDialog({
               value={reason}
               maxLength={255}
               disabled={busy}
+              aria-invalid={Boolean(error) || undefined}
               placeholder={config.placeholder}
               onChange={(event) => onReasonChange(event.target.value)}
             />
@@ -101,17 +108,11 @@ export function AssignmentActionDialog({
             <Button type='button' variant='outline' disabled={busy} onClick={onClose}>
               Đóng
             </Button>
-            <Button
-              type='button'
-              variant={config.variant}
-              loading={busy}
-              disabled={busy}
-              onClick={onConfirm}
-            >
+            <Button type='submit' variant={config.variant} loading={busy} disabled={busy}>
               {busy ? config.pendingLabel : config.confirmLabel}
             </Button>
           </DialogFooter>
-        </div>
+        </form>
       </DialogContent>
     </Dialog>
   );

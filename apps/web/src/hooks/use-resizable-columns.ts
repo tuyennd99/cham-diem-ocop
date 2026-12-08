@@ -21,6 +21,7 @@ export interface UseResizableColumnsOptions {
   centerMinWidth: number;
   handleSize?: number;
   keyboardStep?: number;
+  labels?: Partial<Record<ResizableColumnSide, string>>;
 }
 
 interface StoredColumnWidths {
@@ -124,6 +125,7 @@ export function useResizableColumns({
   centerMinWidth,
   handleSize = DEFAULT_HANDLE_SIZE,
   keyboardStep = DEFAULT_KEYBOARD_STEP,
+  labels,
 }: UseResizableColumnsOptions) {
   const [widths, setWidths] = useState<ResizableColumnWidths>(() => ({
     left: columns.left.defaultWidth,
@@ -133,8 +135,15 @@ export function useResizableColumns({
   const widthsRef = useRef(widths);
   widthsRef.current = widths;
 
-  const optionsRef = useRef({ storageKey, columns, centerMinWidth, handleSize, keyboardStep });
-  optionsRef.current = { storageKey, columns, centerMinWidth, handleSize, keyboardStep };
+  const optionsRef = useRef({
+    storageKey,
+    columns,
+    centerMinWidth,
+    handleSize,
+    keyboardStep,
+    labels,
+  });
+  optionsRef.current = { storageKey, columns, centerMinWidth, handleSize, keyboardStep, labels };
 
   const ghostRef = useRef<HTMLDivElement | null>(null);
   const rightHandleRef = useRef<HTMLDivElement | null>(null);
@@ -241,9 +250,10 @@ export function useResizableColumns({
       const bounds = columns[side];
       const valueNow = widths[side];
       const label =
-        side === 'left'
+        optionsRef.current.labels?.[side] ??
+        (side === 'left'
           ? 'Kéo để chỉnh độ rộng cột tiêu chí (nhấp đúp để đặt lại)'
-          : 'Kéo để chỉnh độ rộng cột minh chứng (nhấp đúp để đặt lại)';
+          : 'Kéo để chỉnh độ rộng cột minh chứng (nhấp đúp để đặt lại)');
 
       return {
         role: 'separator' as const,

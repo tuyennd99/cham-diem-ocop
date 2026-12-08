@@ -88,3 +88,12 @@ export const DRAFT_SAVE_RESULT_KIND = {
   SUBMITTED: 'submitted',
   UPLOAD_FAILED: 'upload-failed',
 } as const;
+
+export const REGISTRATION_PRINT_FORM = {
+  MAU_01: 'mau-01',
+  MAU_02: 'mau-02',
+  MAU_03: 'mau-03',
+} as const;
+
+export type RegistrationPrintForm =
+  (typeof REGISTRATION_PRINT_FORM)[keyof typeof REGISTRATION_PRINT_FORM];

@@ -148,7 +148,7 @@ const DateInput: React.FC<DateInputProps> = ({
     <div role='group' aria-label={label} className='flex min-w-0 flex-col gap-1'>
       <div
         className={cn(
-          'border-border bg-surface text-fg focus-within:border-ring focus-within:ring-ring/50 inline-flex h-8 items-center rounded-md border px-2 font-mono text-xs tabular-nums transition-shadow focus-within:ring-2',
+          'border-border bg-surface text-fg focus-within:border-ring focus-within:ring-ring/50 inline-flex h-9 items-center rounded-md border px-2 font-mono text-xs tabular-nums transition-shadow focus-within:ring-2',
           error && 'border-destructive',
         )}
       >

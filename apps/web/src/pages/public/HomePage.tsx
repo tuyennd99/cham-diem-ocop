@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { useRetry } from '@/hooks/use-retry';
 import { CategoryCombobox } from '@/components/category-combobox';
 import { FormField } from '@/components/form-field';
 import { Badge } from '@/components/ui/badge';
@@ -30,12 +31,10 @@ export function HomePage() {
   const categories = categoryRequest.data ?? [];
   const products = (productRequest.data?.data ?? []).filter(isSeoEligibleProduct);
   const loading = productRequest.isPending;
-  const error = errorText(categoryRequest.error) || errorText(productRequest.error);
-
-  function handleRetry() {
-    void categoryRequest.refetch();
-    void productRequest.refetch();
-  }
+  const { error, retrying, retry } = useRetry(
+    errorText(categoryRequest.error) || errorText(productRequest.error),
+    () => Promise.all([categoryRequest.refetch(), productRequest.refetch()]),
+  );
 
   return (
     <main id='content'>
@@ -144,7 +143,7 @@ export function HomePage() {
             </FormField>
           </div>
 
-          {loading && (
+          {loading && !retrying && (
             <div className='featured-grid' aria-busy='true' aria-label='Đang tải sản phẩm'>
               {Array.from({ length: 6 }, (_, index) => (
                 <div className='featured-card skeleton-card' key={index}>
@@ -158,7 +157,7 @@ export function HomePage() {
             </div>
           )}
 
-          {!loading && error && (
+          {(!loading || retrying) && error && (
             <div className='state-panel state-panel-error' role='alert'>
               <div className='state-panel-copy'>
                 <p className='state-eyebrow'>TẠM THỜI GIÁN ĐOẠN KẾT NỐI</p>
@@ -171,7 +170,7 @@ export function HomePage() {
                 <p className='state-tech-note'>Mã phản hồi: {error}</p>
               </div>
               <div className='state-actions'>
-                <Button type='button' onClick={handleRetry}>
+                <Button type='button' loading={retrying} onClick={() => void retry()}>
                   Thử lại
                 </Button>
                 <Button asChild variant='secondary'>

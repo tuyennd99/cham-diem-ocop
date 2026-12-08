@@ -12,6 +12,7 @@ export type AppFormProps = {
   error?: string;
   errorTitle?: string;
   className?: string;
+  footer?: ReactNode;
   children: ReactNode;
 };
 
@@ -32,6 +33,7 @@ export function AppForm({
   error,
   errorTitle = 'Không thể lưu',
   className,
+  footer,
   children,
 }: AppFormProps) {
   const [unexpectedError, setUnexpectedError] = useState('');
@@ -49,7 +51,12 @@ export function AppForm({
         }}
       >
         {children}
-        {message && <AlertError title={errorTitle} errors={[message]} />}
+        {message && (
+          <div className={cn(footer && 'shrink-0 px-4 pb-3 sm:px-6')}>
+            <AlertError title={errorTitle} errors={[message]} />
+          </div>
+        )}
+        {footer}
       </form>
     </formContext.Provider>
   );
@@ -58,6 +65,7 @@ export function AppForm({
 export function FormSubmitButton({
   busyLabel = 'Đang lưu…',
   disabled,
+  loading = false,
   children,
   ...props
 }: FormSubmitButtonProps) {
@@ -68,10 +76,10 @@ export function FormSubmitButton({
     <Button
       {...props}
       type='submit'
-      loading={isSubmitting}
-      disabled={disabled || isSubmitting || !canSubmit}
+      loading={isSubmitting || loading}
+      disabled={disabled || isSubmitting || loading || !canSubmit}
     >
-      {isSubmitting ? busyLabel : children}
+      {isSubmitting || loading ? busyLabel : children}
     </Button>
   );
 }

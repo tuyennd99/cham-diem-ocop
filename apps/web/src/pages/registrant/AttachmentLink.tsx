@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ImageOff, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PRODUCT_WORKSPACE_MODE } from '@/constants/consts';
@@ -52,13 +52,32 @@ export function AttachmentLink({
   attachmentId,
   name,
   className,
+  download = true,
+  children,
 }: {
   productId: string;
   attachmentId: string;
   name: string;
   mode?: ProductAttachmentMode;
   className?: string;
+  download?: boolean;
+  children?: ReactNode;
 }) {
+  const [loading, setLoading] = useState(false);
+  const pending = useRef(false);
+
+  async function open() {
+    if (pending.current) return;
+    pending.current = true;
+    setLoading(true);
+    try {
+      await openProductAttachmentByMode(mode, productId, attachmentId, name, download);
+    } finally {
+      pending.current = false;
+      setLoading(false);
+    }
+  }
+
   return (
     <Button
       type='button'
@@ -67,9 +86,10 @@ export function AttachmentLink({
         'attachment-link-btn text-link h-auto min-h-0 justify-start p-0 text-left font-semibold break-all whitespace-normal',
         className,
       )}
-      onClick={() => void openProductAttachmentByMode(mode, productId, attachmentId, name)}
+      loading={loading}
+      onClick={() => void open()}
     >
-      {name}
+      {children ?? name}
     </Button>
   );
 }

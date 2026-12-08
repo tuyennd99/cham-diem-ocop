@@ -144,12 +144,15 @@ export function useAdminUserMutations() {
     retry: false,
   });
 
-  const invalidateUsers = () => {
+  const invalidateUsers = (rolesRefetchType: 'active' | 'none' = 'active') => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.adminUsers.users.all });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.adminUsers.roles.all });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.adminUsers.roles.all,
+      refetchType: rolesRefetchType,
+    });
   };
-  const invalidateStaffViews = () => {
-    invalidateUsers();
+  const invalidateStaffViews = (rolesRefetchType: 'active' | 'none' = 'active') => {
+    invalidateUsers(rolesRefetchType);
     void queryClient.invalidateQueries({ queryKey: queryKeys.admin.judges });
     void queryClient.invalidateQueries({ queryKey: queryKeys.admin.assignments });
     void queryClient.invalidateQueries({ queryKey: queryKeys.admin.all });
@@ -257,9 +260,9 @@ export function useAdminUserMutations() {
       invalidateStaffViews();
       return result;
     },
-    deleteRole: async (id: string, reason?: string) => {
+    deleteRole: async (id: string, reason?: string, options?: { skipActiveRefetch?: boolean }) => {
       const result = await deleteRole.mutateAsync({ id, reason });
-      invalidateStaffViews();
+      invalidateStaffViews(options?.skipActiveRefetch ? 'none' : 'active');
       return result;
     },
   };

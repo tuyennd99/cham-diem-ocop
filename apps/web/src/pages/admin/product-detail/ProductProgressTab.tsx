@@ -3,7 +3,6 @@ import { CheckCircle2, UserPlus } from 'lucide-react';
 import type { RegistrantProduct } from '@/types/registrant';
 import { ALL, EVALUATION_STATUS } from '@/constants/consts';
 import { formatDateTime } from '@/lib/admin-date';
-import { formatExactScore, formatStarRatingLabel } from '@/lib/print-format';
 import { FormField } from '@/components/form-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,12 +16,8 @@ import {
   ComboboxTrigger,
 } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
-import {
-  formatStatusLabel,
-  RESULT_HISTORY_ACTION_LABELS,
-  type AdminDetailProduct,
-  type EligibleManualJudge,
-} from './shared';
+import { ProductHistorySection } from './ProductHistorySection';
+import { formatStatusLabel, type AdminDetailProduct, type EligibleManualJudge } from './shared';
 
 export interface ProductProgressTabProps {
   product: AdminDetailProduct | RegistrantProduct;
@@ -272,29 +267,11 @@ export function ProductProgressTab({
         </PageSection>
       )}
 
-      <PageSection>
-        <h2 className='mb-3'>Lịch sử trạng thái hồ sơ</h2>
-        {adminProduct ? (
-          adminProduct.statusEvents && adminProduct.statusEvents.length > 0 ? (
-            <ol className='record-list' style={{ paddingLeft: '20px', margin: 0 }}>
-              {adminProduct.statusEvents.map((event) => (
-                <li className='border-border border-b py-2 last:border-b-0' key={event.sequence}>
-                  <div>
-                    <strong>{formatStatusLabel(event.fromStatus)}</strong> →{' '}
-                    <strong>{formatStatusLabel(event.toStatus)}</strong>
-                  </div>
-                  <div className='text-muted mt-0.5 text-xs'>
-                    {formatDateTime(event.createdAt)}
-                    {event.actor ? ` · Người thực hiện: ${event.actor.fullName}` : ''}
-                    {event.reason ? ` · Lý do: ${event.reason}` : ''}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className='text-muted text-sm'>Chưa có sự kiện thay đổi trạng thái nào.</p>
-          )
-        ) : (
+      {adminProduct ? (
+        <ProductHistorySection id={adminProduct.id} kind='status' />
+      ) : (
+        <PageSection>
+          <h2 className='mb-3'>Lịch sử trạng thái hồ sơ</h2>
           <dl className='detail-facts'>
             <div>
               <dt>Trạng thái hiện tại</dt>
@@ -319,31 +296,10 @@ export function ProductProgressTab({
               </dd>
             </div>
           </dl>
-        )}
-      </PageSection>
-
-      {!isOwner && adminProduct?.resultHistory && adminProduct.resultHistory.length > 0 && (
-        <PageSection>
-          <h2 className='mb-3'>Lịch sử cập nhật &amp; công bố kết quả</h2>
-          <ol className='record-list' style={{ paddingLeft: '20px', margin: 0 }}>
-            {adminProduct.resultHistory.map((item) => (
-              <li className='border-border border-b py-2 last:border-b-0' key={item.id}>
-                <div>
-                  <strong>{RESULT_HISTORY_ACTION_LABELS[item.action] ?? item.action}</strong>:{' '}
-                  {item.finalScore !== null
-                    ? `${formatExactScore(item.finalScore)} điểm · ${formatStarRatingLabel(item.starRating)}`
-                    : 'Chưa chốt điểm'}
-                </div>
-                <div className='text-muted mt-0.5 text-xs'>
-                  {formatDateTime(item.createdAt)}
-                  {item.actor ? ` · bởi ${item.actor.fullName}` : ''}
-                  {item.reason ? ` · Ghi chú: ${item.reason}` : ''}
-                </div>
-              </li>
-            ))}
-          </ol>
         </PageSection>
       )}
+
+      {!isOwner && adminProduct && <ProductHistorySection id={adminProduct.id} kind='result' />}
     </div>
   );
 }

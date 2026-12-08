@@ -9,6 +9,7 @@ import { computePaginationSkip } from '../dtos/common.dto';
 import {
   AddProductJudgeAssignmentDto,
   AdminProductQueryDto,
+  ProductHistoryQueryDto,
   ApproveProductDto,
   PublishProductResultsDto,
   RemoveProductJudgeAssignmentDto,
@@ -61,6 +62,24 @@ export class AdminProductsService {
     const product = await this.products.findAdminProduct(id, canManage);
     if (!product) throw new NotFoundException('Product not found');
     return product;
+  }
+
+  productHistory(
+    id: string,
+    kind: string,
+    query: ProductHistoryQueryDto,
+    canManage: boolean,
+  ) {
+    if (kind !== 'status' && kind !== 'result') {
+      throw new BadRequestException('Invalid history type');
+    }
+    return this.products.productHistory(
+      id,
+      kind,
+      query.limit,
+      query.cursor,
+      canManage,
+    );
   }
 
   async productAttachments(id: string, canManage = true) {

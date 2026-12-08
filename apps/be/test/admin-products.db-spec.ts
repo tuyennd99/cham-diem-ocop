@@ -1,10 +1,6 @@
 import { adminFixture, draftPayload } from './support/admin-fixture';
 import { apiRequest, withTestApp } from './support/db-app';
-import {
-  Prisma,
-  ProductPublicationState,
-  ProductStatus,
-} from '@prisma/client';
+import { Prisma, ProductPublicationState, ProductStatus } from '@prisma/client';
 import { databaseObject } from '../src/prisma/sql';
 
 describe('admin product mutations and registration snapshots', () => {
@@ -1029,8 +1025,11 @@ describe('admin product mutations and registration snapshots', () => {
       });
       expect(createOnInactive.status).toBe(409);
       expect(
-        (await prisma.locality.findUniqueOrThrow({ where: { id: inactiveLoc.id } }))
-          .isActive,
+        (
+          await prisma.locality.findUniqueOrThrow({
+            where: { id: inactiveLoc.id },
+          })
+        ).isActive,
       ).toBe(false);
 
       const submitted = await prisma.product.create({
@@ -1180,9 +1179,14 @@ describe('admin product mutations and registration snapshots', () => {
 
       expect(
         (
-          await f.call('viewer', `/admin/products/${productId}/return`, 'POST', {
-            reason: 'Cần bổ sung minh chứng nguồn gốc',
-          })
+          await f.call(
+            'viewer',
+            `/admin/products/${productId}/return`,
+            'POST',
+            {
+              reason: 'Cần bổ sung minh chứng nguồn gốc',
+            },
+          )
         ).status,
       ).toBe(201);
 
@@ -1213,43 +1217,45 @@ describe('admin product mutations and registration snapshots', () => {
           actor: e.actor,
           reason: e.reason,
         })),
-      ).toEqual([
-        {
-          sequence: 1,
-          fromStatus: null,
-          toStatus: 'DRAFT',
-          actor: { id: f.owner.id, fullName: f.owner.fullName },
-          reason: null,
-        },
-        {
-          sequence: 2,
-          fromStatus: 'DRAFT',
-          toStatus: 'SUBMITTED',
-          actor: { id: f.owner.id, fullName: f.owner.fullName },
-          reason: null,
-        },
-        {
-          sequence: 3,
-          fromStatus: 'SUBMITTED',
-          toStatus: 'RETURNED',
-          actor: { id: f.viewer.id, fullName: f.viewer.fullName },
-          reason: 'Cần bổ sung minh chứng nguồn gốc',
-        },
-        {
-          sequence: 4,
-          fromStatus: 'RETURNED',
-          toStatus: 'SUBMITTED',
-          actor: { id: f.owner.id, fullName: f.owner.fullName },
-          reason: null,
-        },
-        {
-          sequence: 5,
-          fromStatus: 'SUBMITTED',
-          toStatus: 'APPROVED',
-          actor: { id: f.viewer.id, fullName: f.viewer.fullName },
-          reason: 'Hồ sơ đủ điều kiện chấm điểm',
-        },
-      ]);
+      ).toEqual(
+        [
+          {
+            sequence: 1,
+            fromStatus: null,
+            toStatus: 'DRAFT',
+            actor: { id: f.owner.id, fullName: f.owner.fullName },
+            reason: null,
+          },
+          {
+            sequence: 2,
+            fromStatus: 'DRAFT',
+            toStatus: 'SUBMITTED',
+            actor: { id: f.owner.id, fullName: f.owner.fullName },
+            reason: null,
+          },
+          {
+            sequence: 3,
+            fromStatus: 'SUBMITTED',
+            toStatus: 'RETURNED',
+            actor: { id: f.viewer.id, fullName: f.viewer.fullName },
+            reason: 'Cần bổ sung minh chứng nguồn gốc',
+          },
+          {
+            sequence: 4,
+            fromStatus: 'RETURNED',
+            toStatus: 'SUBMITTED',
+            actor: { id: f.owner.id, fullName: f.owner.fullName },
+            reason: null,
+          },
+          {
+            sequence: 5,
+            fromStatus: 'SUBMITTED',
+            toStatus: 'APPROVED',
+            actor: { id: f.viewer.id, fullName: f.viewer.fullName },
+            reason: 'Hồ sơ đủ điều kiện chấm điểm',
+          },
+        ].reverse(),
+      );
       for (const event of detail.body.data.statusEvents) {
         expect(typeof event.createdAt).toBe('string');
         expect(Number.isNaN(Date.parse(event.createdAt))).toBe(false);

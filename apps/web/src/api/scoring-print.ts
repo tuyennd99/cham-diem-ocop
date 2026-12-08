@@ -27,10 +27,14 @@ export const scoringPrintApi = {
     requestJson<EvaluationPrintData>({ url: API.judge.evaluationPrintData(productId) }),
   adminRegistrationPrintData: (productId: string) =>
     requestJson<RegistrationPrintData>({ url: API.admin.productRegistrationPrintData(productId) }),
+  adminCriteriaPrintData: (productId: string) =>
+    requestJson<BlankCriteriaPrintData>({ url: API.admin.productCriteriaPrintData(productId) }),
   adminResultsPrintData: (productId: string) =>
     requestJson<ProductResultsPrintData>({ url: API.admin.productResultsPrintData(productId) }),
   myRegistrationPrintData: (productId: string) =>
     requestJson<RegistrationPrintData>({ url: API.my.registrationPrintData(productId) }),
+  myCriteriaPrintData: (productId: string) =>
+    requestJson<BlankCriteriaPrintData>({ url: API.my.criteriaPrintData(productId) }),
   myResultsPrintData: (productId: string) =>
     requestJson<ProductResultsPrintData>({ url: API.my.resultsPrintData(productId) }),
 };

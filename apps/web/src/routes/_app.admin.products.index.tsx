@@ -20,8 +20,8 @@ function ProductsRoute() {
     <AdminProductsPage
       mode={PRODUCT_WORKSPACE_MODE.PRODUCTS}
       search={search}
-      onSearchChange={(next) => {
-        void navigate({ search: next });
+      onSearchChange={(next, options) => {
+        return navigate({ search: next, replace: options?.replace });
       }}
     />
   );

@@ -39,12 +39,19 @@ describe('MyRegistrationUnitsController & RegistrationUnitsService', () => {
     let seq = 1;
 
     const repository: Partial<RegistrationUnitsRepository> = {
-      list: jest.fn((registrantId: string) =>
-        Promise.resolve(
-          [...store.values()]
+      list: jest.fn(
+        (registrantId: string, query?: { page?: number; limit?: number }) => {
+          const all = [...store.values()]
             .filter((item) => item.registrantId === registrantId)
-            .map(({ registrantId: _owner, ...rest }) => rest),
-        ),
+            .map(({ registrantId: _owner, ...rest }) => rest);
+          const page = query?.page ?? 1;
+          const limit = query?.limit ?? 100;
+          const start = (page - 1) * limit;
+          return Promise.resolve({
+            data: all.slice(start, start + limit),
+            total: all.length,
+          });
+        },
       ),
       create: jest.fn((registrantId, input) => {
         const now = new Date();
@@ -130,10 +137,22 @@ describe('MyRegistrationUnitsController & RegistrationUnitsService', () => {
 
     const listA = await controller.list(registrantA);
     const listB = await controller.list(registrantB);
-    expect(listA).toHaveLength(1);
-    expect(listA[0]?.entityName).toBe('HTX Nông nghiệp A');
-    expect(listB).toHaveLength(1);
-    expect(listB[0]?.entityName).toBe('Công ty TNHH B');
+    expect(listA.data).toHaveLength(1);
+    expect(listA.data[0]?.entityName).toBe('HTX Nông nghiệp A');
+    expect(listA.meta).toEqual({
+      page: 1,
+      limit: 100,
+      total: 1,
+      totalPages: 1,
+    });
+    expect(listB.data).toHaveLength(1);
+    expect(listB.data[0]?.entityName).toBe('Công ty TNHH B');
+    expect(listB.meta).toEqual({
+      page: 1,
+      limit: 100,
+      total: 1,
+      totalPages: 1,
+    });
 
     await expect(
       controller.update(createdA.id, registrantB, {
@@ -173,7 +192,34 @@ describe('MyRegistrationUnitsController & RegistrationUnitsService', () => {
     await expect(controller.remove(createdA.id, registrantA)).resolves.toEqual({
       deleted: true,
     });
-    await expect(controller.list(registrantA)).resolves.toEqual([]);
-    await expect(controller.list(registrantB)).resolves.toHaveLength(1);
+    await expect(controller.list(registrantA)).resolves.toEqual({
+      data: [],
+      meta: { page: 1, limit: 100, total: 0, totalPages: 0 },
+    });
+    const finalB = await controller.list(registrantB);
+    expect(finalB.data).toHaveLength(1);
+    expect(finalB.meta.total).toBe(1);
+  });
+
+  it('paginates registration units by page and limit while preserving total count', async () => {
+    const { controller } = createHarness();
+    for (let i = 1; i <= 5; i += 1) {
+      await controller.create(registrantA, {
+        entityName: `HTX Số ${i}`,
+        representativeName: `Đại diện ${i}`,
+        representativeTitle: 'Giám đốc',
+        contactAddress: `Địa chỉ ${i}`,
+        provinceName: 'Tỉnh Thái Nguyên',
+        localityName: 'Xã Tân Cương',
+      });
+    }
+
+    const page1 = await controller.list(registrantA, { page: 1, limit: 2 });
+    expect(page1.data).toHaveLength(2);
+    expect(page1.meta).toEqual({ page: 1, limit: 2, total: 5, totalPages: 3 });
+
+    const page3 = await controller.list(registrantA, { page: 3, limit: 2 });
+    expect(page3.data).toHaveLength(1);
+    expect(page3.meta).toEqual({ page: 3, limit: 2, total: 5, totalPages: 3 });
   });
 });

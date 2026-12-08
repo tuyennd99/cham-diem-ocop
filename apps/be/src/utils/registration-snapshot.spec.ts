@@ -39,6 +39,8 @@ describe('buildRegistrationSnapshot', () => {
     category: {
       id: 'category-1',
       name: 'Category',
+      groupName: 'Food',
+      subGroupName: 'Fresh',
     },
     locality: {
       id: 'locality-1',
@@ -64,6 +66,8 @@ describe('buildRegistrationSnapshot', () => {
       category: {
         id: 'category-1',
         name: 'Category',
+        groupName: 'Food',
+        subGroupName: 'Fresh',
       },
       locality: {
         id: 'locality-1',

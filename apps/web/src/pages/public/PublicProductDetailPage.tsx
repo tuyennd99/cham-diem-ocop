@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft, Check, ChevronRight, Circle, Copy, Link2, Play, ZoomIn } from 'lucide-react';
+import { useRetry } from '@/hooks/use-retry';
 import { ImagePreviewDialog } from '@/components/image-preview-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,7 +13,7 @@ import {
   PUBLIC_PRODUCT_STATUS_TONE,
 } from '../../constants/product-status';
 import { formatDate } from '../../lib/admin-date';
-import { ApiError } from '../../lib/api-error';
+import { ApiError, errorText } from '../../lib/api-error';
 import {
   displayProductCode,
   formatExactScore,
@@ -346,6 +347,7 @@ export function PublicProductDetailPage({ id }: { id: string }) {
     isFetching,
     refetch,
   } = usePublicProduct<PublicProduct>(id);
+  const retry = useRetry(errorText(loadError), refetch);
   const [failedAttachmentIds, setFailedAttachmentIds] = useState<Set<string>>(() => new Set());
   const [selectedMediaIndex, setSelectedMediaIndex] = useState(0);
   const [previewImageIndex, setPreviewImageIndex] = useState<number | null>(null);
@@ -376,7 +378,7 @@ export function PublicProductDetailPage({ id }: { id: string }) {
 
   if (isNotFound) return <PublicProductNotFound />;
 
-  if (!product && isPending)
+  if (!product && isPending && !retry.retrying)
     return (
       <main className='route-main public-product-page' id='content' aria-busy='true'>
         <div className='route-container container'>
@@ -410,11 +412,11 @@ export function PublicProductDetailPage({ id }: { id: string }) {
             <p>Kiểm tra kết nối rồi thử lại.</p>
             <Button
               type='button'
-              loading={isFetching}
-              onClick={() => void refetch()}
+              loading={retry.retrying}
+              onClick={() => void retry.retry()}
               disabled={isFetching}
             >
-              {isFetching ? 'Đang thử lại…' : 'Thử lại'}
+              {retry.retrying ? 'Đang thử lại…' : 'Thử lại'}
             </Button>
           </div>
         </div>
@@ -463,17 +465,17 @@ export function PublicProductDetailPage({ id }: { id: string }) {
             </div>
           </header>
 
-          {loadError && (
+          {retry.error && (
             <div className='public-product-refresh-error' role='status'>
               <p>Không thể cập nhật sản phẩm lúc này. Nội dung đã tải vẫn được giữ lại.</p>
               <Button
                 variant='secondary'
                 type='button'
-                loading={isFetching}
-                onClick={() => void refetch()}
+                loading={retry.retrying}
+                onClick={() => void retry.retry()}
                 disabled={isFetching}
               >
-                {isFetching ? 'Đang thử lại…' : 'Thử lại'}
+                {retry.retrying ? 'Đang thử lại…' : 'Thử lại'}
               </Button>
             </div>
           )}

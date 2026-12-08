@@ -1,4 +1,8 @@
-import type { AdminProductQuery, ApprovalJudgeCandidate } from '@ocop/shared';
+import type {
+  AdminProductQuery,
+  ApprovalJudgeCandidate,
+  ProductResultHistoryItem,
+} from '@ocop/shared';
 import { API } from '../constants/api';
 import { validateProductFile } from '../lib/attachments';
 import type { AdminProduct, AdminProductDetail, ProductResults } from '../types/admin';
@@ -8,6 +12,13 @@ import { requestBlob, requestJson } from './base-request';
 
 export type AdminProductCreateInput = ProductWriteInput & { registrantId: string; reason: string };
 export type AdminProductUpdateInput = ProductWriteInput & { reason: string };
+
+export type StatusHistoryItem = AdminProductDetail['statusEvents'][number] & { id: string };
+export type ProductHistoryItem = StatusHistoryItem | ProductResultHistoryItem;
+export interface ProductHistoryPage<T> {
+  items: T[];
+  nextCursor: string | null;
+}
 
 export interface AddProductJudgeAssignmentResponse {
   requiresRestoreConfirmation: true;
@@ -26,6 +37,11 @@ export const adminProductsApi = {
   list: (query: AdminProductQuery) =>
     requestJson<AdminProduct[]>({ url: API.admin.products, params: query }),
   detail: (id: string) => requestJson<AdminProductDetail>({ url: API.admin.product(id) }),
+  history: <T extends ProductHistoryItem>(id: string, kind: 'status' | 'result', cursor?: string) =>
+    requestJson<ProductHistoryPage<T>>({
+      url: API.admin.productHistory(id, kind),
+      params: { cursor, limit: cursor ? 20 : 5 },
+    }),
   create: (data: AdminProductCreateInput) =>
     requestJson<RegistrantProduct>({ url: API.admin.products, method: 'POST', data }),
   update: (id: string, data: AdminProductUpdateInput) =>

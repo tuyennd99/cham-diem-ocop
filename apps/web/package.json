@@ -18,6 +18,11 @@
   "dependencies": {
     "@diceui/combobox": "^2.0.0",
     "@ocop/shared": "workspace:*",
+    "@pdfme/common": "6.2.8",
+    "@pdfme/generator": "6.2.8",
+    "@pdfme/pdf-lib": "6.2.8",
+    "@pdfme/schemas": "6.2.8",
+    "@pdfme/ui": "6.2.8",
     "@tanstack/react-form": "^1.33.5",
     "@tanstack/react-query": "^5.104.5",
     "@tanstack/react-router": "^1.170.44",

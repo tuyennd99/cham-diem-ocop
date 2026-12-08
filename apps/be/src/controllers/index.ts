@@ -12,6 +12,7 @@ import { LocalitiesController } from './localities.controller';
 import { MyProductsController } from './my-products.controller';
 import { MyRegistrationUnitsController } from './my-registration-units.controller';
 import { ProductsController } from './products.controller';
+import { PrintFontsController } from './print-fonts.controller';
 
 export const appControllers = [
   AdminUsersController,
@@ -28,4 +29,5 @@ export const appControllers = [
   MyProductsController,
   MyRegistrationUnitsController,
   ProductsController,
+  PrintFontsController,
 ];

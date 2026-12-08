@@ -23,7 +23,7 @@ export const USER_ROLE_LINK_SELECT = {
   select: {
     role: { select: STAFF_ROLE_SUMMARY_SELECT },
   },
-  orderBy: [{ role: { order: 'asc' } }, { role: { code: 'asc' } }],
+  orderBy: [{ role: { name: 'asc' } }, { role: { code: 'asc' } }],
 } satisfies Prisma.UserRoleFindManyArgs;
 
 export const ACTIVE_JUDGE_WHERE = {

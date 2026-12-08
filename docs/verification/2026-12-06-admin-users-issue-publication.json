@@ -1,0 +1,94 @@
+{
+  "date": "2026-12-06",
+  "repository": "tuyennd99/cham-diem-ocop",
+  "transport": "GitHub connector fallback after gh TLS failures",
+  "issues": [
+    {
+      "number": 131,
+      "title": "Đặc tả: Hoàn thiện Người dùng, Vai trò và Đơn vị",
+      "url": "https://github.com/tuyennd99/cham-diem-ocop/issues/131",
+      "bodyMatches": true,
+      "state": "open",
+      "labels": [
+        "ready-for-agent"
+      ],
+      "parent": null
+    },
+    {
+      "number": 132,
+      "title": "Thu gọn tiêu đề mobile và thống nhất thao tác của ba tab",
+      "url": "https://github.com/tuyennd99/cham-diem-ocop/issues/132",
+      "bodyMatches": true,
+      "state": "open",
+      "labels": [
+        "ready-for-agent"
+      ],
+      "parent": 131
+    },
+    {
+      "number": 133,
+      "title": "Cuộn và sắp xếp bảng bằng bàn phím, có trạng thái hỗ trợ",
+      "url": "https://github.com/tuyennd99/cham-diem-ocop/issues/133",
+      "bodyMatches": true,
+      "state": "open",
+      "labels": [
+        "ready-for-agent"
+      ],
+      "parent": 131
+    },
+    {
+      "number": 134,
+      "title": "Đọc nhanh vai trò, quyền và trạng thái trong danh sách",
+      "url": "https://github.com/tuyennd99/cham-diem-ocop/issues/134",
+      "bodyMatches": true,
+      "state": "open",
+      "labels": [
+        "ready-for-agent"
+      ],
+      "parent": 131
+    },
+    {
+      "number": 135,
+      "title": "Phân biệt hai danh sách phiếu và giữ khung giao diện nhất quán",
+      "url": "https://github.com/tuyennd99/cham-diem-ocop/issues/135",
+      "bodyMatches": true,
+      "state": "open",
+      "labels": [
+        "ready-for-agent"
+      ],
+      "parent": 131
+    }
+  ],
+  "blockers": [
+    {
+      "number": 132,
+      "blockerCount": 0
+    },
+    {
+      "number": 133,
+      "blockerCount": 0
+    },
+    {
+      "number": 134,
+      "blockerCount": 0
+    },
+    {
+      "number": 135,
+      "blockerCount": 0
+    }
+  ],
+  "parentRelation": {
+    "parent": 131,
+    "children": [
+      132,
+      133,
+      134,
+      135
+    ],
+    "native": false,
+    "textReference": "Part of #131",
+    "reason": "GitHub connector exposes no sub-issue mutation; gh TLS failures"
+  },
+  "parentBodyModifiedAfterCreation": false,
+  "productCodeChanged": false
+}

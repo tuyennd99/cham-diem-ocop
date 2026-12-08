@@ -7,6 +7,7 @@ import {
   formatProductCode,
   type AdminCriteriaSetDetail,
   type BlankCriteriaPrintData,
+  type CriteriaPrintProductHeader,
   type EvaluationPrintCriterionRow,
   type EvaluationPrintData,
   type EvaluationRecordStatus,
@@ -47,14 +48,109 @@ export function formatStarPrintLabel(
   return `Mức điểm ${starRating} sao`;
 }
 
+export interface BlankCriteriaProductContext {
+  id: string;
+  codeNumber?: number | null;
+  name: string;
+  status: ProductStatus;
+  localityCodeAtSubmit?: string | null;
+  localityNameAtSubmit?: string | null;
+  provinceNameAtSubmit?: string | null;
+  formData: unknown;
+  registrationSnapshot: unknown;
+  registrant: { phone: string | null } | null;
+  category: { id: string; name: string };
+  locality: {
+    code: string;
+    name: string;
+    provinceName: string;
+  } | null;
+}
+
 export function buildBlankCriteriaPrintData(
   criteriaSet: AdminCriteriaSetDetail,
-  generatedAt = new Date(),
+  generatedAtOrProduct: Date | BlankCriteriaProductContext = new Date(),
+  maybeGeneratedAt = new Date(),
 ): BlankCriteriaPrintData {
+  if (generatedAtOrProduct instanceof Date) {
+    return {
+      kind: PRINT_DATA_KIND.BLANK_CRITERIA,
+      generatedAt: generatedAtOrProduct.toISOString(),
+      criteriaSet,
+    };
+  }
+  const product = generatedAtOrProduct;
+  const isDraft = product.status === ProductStatus.DRAFT;
+  const regSnap = !isDraft
+    ? parseRegistrationSnapshot(product.registrationSnapshot)
+    : null;
+  const snapProdRec = regSnap ? asRecord(regSnap.product) : null;
+  const snapCodeNumber =
+    typeof snapProdRec?.codeNumber === 'number' ? snapProdRec.codeNumber : null;
+  const snapCode =
+    asString(snapProdRec?.code) ??
+    (snapCodeNumber !== null ? formatProductCode(snapCodeNumber) : null);
+  const currentCode =
+    typeof product.codeNumber === 'number'
+      ? formatProductCode(product.codeNumber)
+      : undefined;
+  const resolvedCode = snapCode ?? currentCode;
+  const resolvedCodeNumber =
+    snapCodeNumber ??
+    (typeof product.codeNumber === 'number' ? product.codeNumber : undefined);
+  const codeFromCurrentProduct = Boolean(regSnap && !snapCode && currentCode);
+  const activeForm = extractSafeApplicationForm(
+    regSnap ? regSnap.formData : product.formData,
+  );
+  const fallbackLoc =
+    !isDraft && product.localityNameAtSubmit
+      ? {
+          code: product.localityCodeAtSubmit ?? product.locality?.code ?? '',
+          name: product.localityNameAtSubmit,
+          provinceName:
+            product.provinceNameAtSubmit ??
+            product.locality?.provinceName ??
+            '',
+        }
+      : product.locality;
+  const header: CriteriaPrintProductHeader = {
+    id: product.id,
+    ...(resolvedCodeNumber !== undefined
+      ? { codeNumber: resolvedCodeNumber }
+      : {}),
+    ...(resolvedCode ? { code: resolvedCode } : {}),
+    ...(codeFromCurrentProduct ? { codeFromCurrentProduct: true } : {}),
+    name: regSnap ? regSnap.product.name : product.name,
+    categoryId: regSnap?.category.id ?? product.category.id,
+    categoryName: regSnap?.category.name ?? product.category.name,
+    entityName: asString(activeForm.entityName),
+    phone:
+      asString(activeForm.phone) ??
+      asString(regSnap?.registrant.phone) ??
+      asString(product.registrant?.phone),
+    contactAddress: asString(activeForm.contactAddress),
+    provinceName:
+      asString(activeForm.provinceName) ??
+      asString(regSnap?.locality.provinceName) ??
+      asString(fallbackLoc?.provinceName),
+    localityName:
+      asString(activeForm.localityName) ??
+      asString(regSnap?.locality.name) ??
+      asString(fallbackLoc?.name),
+    localityCode:
+      asString(activeForm.localityCode) ??
+      asString(regSnap?.locality.code) ??
+      asString(fallbackLoc?.code),
+    assessmentYear:
+      typeof activeForm.assessmentYear === 'number'
+        ? activeForm.assessmentYear
+        : null,
+  };
   return {
     kind: PRINT_DATA_KIND.BLANK_CRITERIA,
-    generatedAt: generatedAt.toISOString(),
+    generatedAt: maybeGeneratedAt.toISOString(),
     criteriaSet,
+    product: header,
   };
 }
 
@@ -88,6 +184,16 @@ export interface EvaluationPrintBuildInput {
     codeNumber?: number | null;
     name: string;
     formData: unknown;
+    registrationSnapshot?: unknown;
+    localityCodeAtSubmit?: string | null;
+    localityNameAtSubmit?: string | null;
+    provinceNameAtSubmit?: string | null;
+    locality?: {
+      code: string;
+      name: string;
+      provinceName: string;
+    } | null;
+    registrant?: { phone: string | null } | null;
     category: {
       id: string;
       name: string;
@@ -228,7 +334,17 @@ function parseEvaluationSnapshot(raw: unknown) {
           ? formatProductCode(productRec.codeNumber)
           : null),
       name: asString(productRec?.name),
+      categoryId: asString(catRec?.id),
       entityName: asString(formRec.entityName),
+      phone: asString(formRec.phone),
+      contactAddress: asString(formRec.contactAddress),
+      provinceName: asString(formRec.provinceName),
+      localityName: asString(formRec.localityName),
+      localityCode: asString(formRec.localityCode),
+      assessmentYear:
+        typeof formRec.assessmentYear === 'number'
+          ? formRec.assessmentYear
+          : null,
       categoryName: asString(catRec?.name),
     },
     criteriaSet: {
@@ -406,6 +522,14 @@ export function buildEvaluationPrintData(
     criteriaRows.length > 0 && criteriaRows.some((c) => !c.inScope);
 
   const currentForm = extractSafeApplicationForm(input.currentProduct.formData);
+  const regSnap = parseRegistrationSnapshot(
+    input.currentProduct.registrationSnapshot,
+  );
+  const regForm = regSnap ? extractSafeApplicationForm(regSnap.formData) : null;
+  const allowCurrentProductFallback =
+    !parsedSnap || parsedSnap.provenance === EVALUATION_PROVENANCE.PRE_UPGRADE;
+  const resolvedCategoryId =
+    parsedSnap?.product.categoryId ?? input.currentProduct.category.id;
   const currentCode =
     typeof input.currentProduct.codeNumber === 'number'
       ? formatProductCode(input.currentProduct.codeNumber)
@@ -443,10 +567,67 @@ export function buildEvaluationPrintData(
       ...(resolvedCode ? { code: resolvedCode } : {}),
       ...(codeFromCurrentProduct ? { codeFromCurrentProduct: true } : {}),
       name: parsedSnap?.product.name ?? input.currentProduct.name,
+      categoryId: resolvedCategoryId,
       categoryName:
         parsedSnap?.product.categoryName ?? input.currentProduct.category.name,
       entityName:
         parsedSnap?.product.entityName ?? currentForm.entityName ?? null,
+      phone:
+        parsedSnap?.product.phone ??
+        asString(regForm?.phone) ??
+        asString(regSnap?.registrant.phone) ??
+        (allowCurrentProductFallback
+          ? (asString(currentForm.phone) ??
+            asString(input.currentProduct.registrant?.phone))
+          : null) ??
+        null,
+      contactAddress:
+        parsedSnap?.product.contactAddress ??
+        asString(regForm?.contactAddress) ??
+        (allowCurrentProductFallback
+          ? asString(currentForm.contactAddress)
+          : null) ??
+        null,
+      provinceName:
+        parsedSnap?.product.provinceName ??
+        asString(regForm?.provinceName) ??
+        asString(regSnap?.locality.provinceName) ??
+        asString(input.currentProduct.provinceNameAtSubmit) ??
+        (allowCurrentProductFallback
+          ? (asString(currentForm.provinceName) ??
+            asString(input.currentProduct.locality?.provinceName))
+          : null) ??
+        null,
+      localityName:
+        parsedSnap?.product.localityName ??
+        asString(regForm?.localityName) ??
+        asString(regSnap?.locality.name) ??
+        asString(input.currentProduct.localityNameAtSubmit) ??
+        (allowCurrentProductFallback
+          ? (asString(currentForm.localityName) ??
+            asString(input.currentProduct.locality?.name))
+          : null) ??
+        null,
+      localityCode:
+        parsedSnap?.product.localityCode ??
+        asString(regForm?.localityCode) ??
+        asString(regSnap?.locality.code) ??
+        asString(input.currentProduct.localityCodeAtSubmit) ??
+        (allowCurrentProductFallback
+          ? (asString(currentForm.localityCode) ??
+            asString(input.currentProduct.locality?.code))
+          : null) ??
+        null,
+      assessmentYear:
+        parsedSnap?.product.assessmentYear ??
+        (typeof regForm?.assessmentYear === 'number'
+          ? regForm.assessmentYear
+          : null) ??
+        (allowCurrentProductFallback &&
+        typeof currentForm.assessmentYear === 'number'
+          ? currentForm.assessmentYear
+          : null) ??
+        null,
     },
     judge: {
       id: parsedSnap?.judge.id ?? input.currentJudge.id,
@@ -457,6 +638,7 @@ export function buildEvaluationPrintData(
     },
     criteriaSet: {
       id: parsedSnap?.criteriaSet.id ?? catalogSet?.id ?? '',
+      categoryId: resolvedCategoryId,
       name: parsedSnap?.criteriaSet.name ?? catalogSet?.name ?? null,
       source: parsedSnap?.criteriaSet.source ?? catalogSet?.source ?? null,
       version: parsedSnap?.criteriaSet.version ?? catalogSet?.version ?? null,
@@ -512,6 +694,8 @@ export function buildRegistrationPrintData(input: {
     category: {
       id: string;
       name: string;
+      groupName?: string | null;
+      subGroupName?: string | null;
     };
     locality: {
       id: string;
@@ -561,6 +745,42 @@ export function buildRegistrationPrintData(input: {
             '',
         }
       : product.locality;
+  const snapshotCategory = asRecord(snap?.category);
+  const snapshotGroup = asRecord(snapshotCategory?.group);
+  const hasSnapshotV2Hierarchy =
+    asString(snapshotCategory?.groupName) !== null ||
+    asString(snapshotCategory?.subGroupName) !== null;
+  const classificationValues = snap
+    ? snap.version === 1
+      ? [
+          snapshotGroup?.name,
+          snapshotCategory?.classificationGroup,
+          snapshotCategory?.classificationSubgroup,
+          snapshotCategory?.name,
+        ]
+      : hasSnapshotV2Hierarchy
+        ? [
+            snapshotCategory?.groupName,
+            snapshotCategory?.subGroupName,
+            snapshotCategory?.name,
+          ]
+        : [
+            product.category.groupName,
+            product.category.subGroupName,
+            snapshotCategory?.name,
+          ]
+    : [
+        product.category.groupName,
+        product.category.subGroupName,
+        product.category.name,
+      ];
+  const classification = Array.from(
+    new Set(
+      classificationValues
+        .map(asString)
+        .filter((value): value is string => value !== null),
+    ),
+  );
 
   return {
     kind: PRINT_DATA_KIND.REGISTRATION,
@@ -593,8 +813,13 @@ export function buildRegistrationPrintData(input: {
       ? {
           id: snap.category.id,
           name: snap.category.name,
+          classification,
         }
-      : product.category,
+      : {
+          id: product.category.id,
+          name: product.category.name,
+          classification,
+        },
     locality: snap ? snap.locality : fallbackLocality,
     formData: snap
       ? extractSafeApplicationForm(snap.formData)

@@ -1,5 +1,10 @@
 /* OCOP A4 Print Sheets, Print Preview Toolbar & @media print */
 
+@page report-landscape {
+  size: A4 landscape;
+  margin: 12mm;
+}
+
 .report-landscape-page .ocop-print-sheet.report-print-landscape {
   width: 100%;
   max-width: none;
@@ -13,7 +18,8 @@
 }
 
 .application-content:has(> .print-preview-page) {
-  padding: clamp(12px, 2vw, 24px);
+  /* padding: clamp(12px, 2vw, 24px); */
+  padding: clamp(8px, 2vw, 12px);
 }
 
 .application-shell:has(.print-preview-page) > .application-sidebar {
@@ -26,17 +32,9 @@
   padding: 8px 16px;
 }
 
-.print-preview-page > .registration-image-picker {
-  width: min(100%, 210mm);
-  margin-inline: auto;
-  padding: 12px 16px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .print-toolbar {
   display: grid;
-  grid-template-columns: minmax(max-content, 1fr) minmax(0, 2fr) minmax(max-content, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
@@ -62,10 +60,549 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+  min-width: 0;
+}
+
+.print-form-switcher {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+
+.print-score-summary {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+  color: var(--fg);
+}
+
+.print-score-summary-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.print-score-summary-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.print-score-summary-value {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+}
+
+.print-score-summary-max {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.print-score-summary-meta {
+  display: grid;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.print-score-summary-scope {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+
+.print-score-summary-code-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.print-score-summary-meta-label {
+  color: var(--muted-foreground);
+}
+
+.print-score-summary-code {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.print-form-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 150ms ease;
+}
+
+.print-form-switch:hover {
+  background: var(--surface);
+}
+
+.print-form-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.print-form-switch.is-active {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+@media (pointer: coarse) {
+  .print-form-switch {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
 }
 
 .print-toolbar .button {
   white-space: nowrap;
+}
+
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4 (Operate 3-pane workbench; locked tokens.css) */
+.registration-pdfme-root {
+  container-type: inline-size;
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.registration-pdfme-root [data-print-readiness] {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.print-preview-page:has(.registration-pdfme-root) {
+  padding-bottom: 0;
+}
+
+.registration-pdfme-workspace {
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    minmax(180px, var(--resizable-left-width, 236px))
+    8px
+    minmax(320px, 1fr)
+    8px
+    minmax(240px, var(--resizable-right-width, 280px));
+  min-width: 0;
+  height: max(640px, calc(100dvh - 146px));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.registration-pdfme-resize-handle {
+  width: 8px;
+}
+
+.registration-pdfme-resize-handle.is-left {
+  border-right: 1px solid var(--border);
+}
+
+.registration-pdfme-resize-handle.is-right {
+  border-left: 1px solid var(--border);
+}
+
+.registration-pdfme-rail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface);
+}
+
+.registration-pdfme-export,
+.registration-pdfme-pages,
+.registration-pdfme-options {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.registration-pdfme-export {
+  border-bottom: 1px solid var(--border);
+}
+
+.registration-pdfme-forms {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.registration-pdfme-export-bar {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.registration-pdfme-rail .print-form-switcher {
+  display: grid;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.registration-pdfme-rail .print-score-summary {
+  width: 100%;
+}
+
+.registration-pdfme-options {
+  border-top: 1px solid var(--border);
+}
+
+.registration-pdfme-rail-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.registration-pdfme-pages h2,
+.registration-pdfme-options h2,
+.registration-pdfme-inspector h2 {
+  margin: 0;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--fg);
+}
+
+.registration-pdfme-count {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.registration-pdfme-page-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.registration-pdfme-page-btn {
+  width: 100%;
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+
+.registration-pdfme-rail-action {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.registration-pdfme-add-page {
+  border-style: dashed;
+}
+
+.registration-pdfme-options > p,
+.registration-pdfme-inspector > p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.registration-pdfme-level-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.registration-pdfme-level-field label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.registration-pdfme-level-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+}
+
+.registration-pdfme-appendices {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.registration-pdfme-appendices label,
+.registration-pdfme-image-options label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.registration-pdfme-appendices label > button,
+.registration-pdfme-image-options label > button {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.registration-pdfme-image-options {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 4px 12px;
+  border-left: 1px solid var(--border);
+}
+
+.registration-pdfme-actions {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.registration-pdfme-actions a {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.registration-pdfme-reset {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.registration-pdfme-reset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.registration-pdfme-reset-actions > button {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+.registration-pdfme-notice {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+  color: var(--fg);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.registration-pdfme-canvas {
+  min-width: 0;
+  height: 100%;
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+
+.registration-pdfme-canvas [class$='left-sidebar'] {
+  display: none !important;
+}
+
+.registration-pdfme-canvas[inert],
+.registration-pdfme-inspector[inert] {
+  opacity: 0.65;
+}
+
+.registration-pdfme-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  background: var(--surface);
+}
+
+.registration-pdfme-inspector label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.registration-pdfme-inspector input,
+.registration-pdfme-inspector select,
+.registration-pdfme-inspector textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 150ms ease;
+}
+
+.registration-pdfme-inspector textarea {
+  resize: vertical;
+  font-size: 12px;
+  line-height: 1.5;
+  background: var(--surface-soft);
+}
+
+.registration-pdfme-rail :focus-visible,
+.registration-pdfme-inspector :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.registration-pdfme-inspector fieldset {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0;
+  padding: 0;
+  border: 0;
+}
+
+.registration-pdfme-inspector legend {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.registration-pdfme-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.registration-pdfme-print-message {
+  display: none;
+}
+
+@container (max-width: 959px) {
+  .registration-pdfme-workspace {
+    grid-template-columns: 216px minmax(0, 1fr);
+    height: auto;
+  }
+
+  .registration-pdfme-resize-handle {
+    display: none;
+  }
+
+  .registration-pdfme-rail {
+    max-height: 680px;
+    border-right: 1px solid var(--border);
+  }
+
+  .registration-pdfme-canvas {
+    height: 680px;
+  }
+
+  .registration-pdfme-inspector {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--border);
+  }
+}
+
+@container (max-width: 679px) {
+  .registration-pdfme-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .registration-pdfme-rail {
+    max-height: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .registration-pdfme-page-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .registration-pdfme-page-btn {
+    width: auto;
+    justify-content: center;
+  }
+
+  .registration-pdfme-canvas {
+    height: 540px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .registration-pdfme-inspector input,
+  .registration-pdfme-inspector select,
+  .registration-pdfme-inspector textarea {
+    transition: none;
+  }
+}
+
+@media print {
+  html:has(.report-landscape-page) {
+    page: report-landscape;
+  }
+
+  .registration-pdfme-print-message {
+    display: block;
+    margin: 20mm;
+    font-size: 14pt;
+  }
 }
 
 .ocop-print-sheet {
@@ -267,7 +804,7 @@
   text-align: right;
 }
 
-@media screen and (max-width: 960px) {
+@media screen and (max-width: 1120px) {
   .print-toolbar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -341,6 +878,23 @@
   .admin-table-region {
     overflow: visible;
     border: 0;
+  }
+
+  .report-table-region [data-slot='table-container'] {
+    overflow: visible;
+  }
+
+  [data-admin-ui='true'] .report-table-region .admin-data-table {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  [data-admin-ui='true'] .report-table-region .admin-data-table :is(th, td) {
+    padding: 3px 2px;
+    font-size: 8px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .report-landscape-page thead {

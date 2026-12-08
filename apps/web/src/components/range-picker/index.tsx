@@ -296,7 +296,7 @@ const DateRangePicker: FC<RangePickerProps> = ({
           type='button'
           variant={triggerProps?.variant ?? 'outline'}
           className={cn(
-            'h-9 min-h-9 w-full justify-between gap-2 px-3 font-normal',
+            'date-range-trigger h-9 min-h-9 w-full justify-between gap-2 px-3 font-normal',
             !range.from && 'text-muted-foreground',
             triggerProps?.className,
           )}
@@ -370,7 +370,7 @@ const DateRangePicker: FC<RangePickerProps> = ({
                     setPreset(value);
                   }}
                 >
-                  <SelectTrigger className='h-8 w-full text-xs'>
+                  <SelectTrigger className='w-full text-xs'>
                     <SelectValue placeholder='Chọn nhanh khoảng thời gian…' />
                   </SelectTrigger>
                   <SelectContent>

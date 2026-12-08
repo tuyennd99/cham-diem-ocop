@@ -83,11 +83,12 @@ function PublicCatalogRoute() {
   return (
     <PublicCatalogPage
       search={search}
-      onSearchChange={(next) => {
-        void navigate({
+      onSearchChange={(next, options) =>
+        navigate({
           search: normalizePublicProductsSearch(next, DEFAULT_PAGE_SIZE),
-        });
-      }}
+          replace: options?.replace,
+        })
+      }
     />
   );
 }

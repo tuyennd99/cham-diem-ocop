@@ -57,7 +57,7 @@ src/
 - Email registration with OTP verification, login, password reset, and account profile
 - Registrant product drafts, editing, attachments, and submission
 - Judge queue, evaluation scoring, save, and submit
-- MANAGE-only user and organization-unit administration at `/admin/users`; the legacy `/admin/judges` URL redirects to the SCORE-filtered user list, while assignment candidate lookup remains on the judge API
+- User, role, and organization-unit administration at `/admin/users`, `/admin/roles`, and `/admin/units` requires `USER_MANAGE`; the legacy `/admin/judges` URL redirects to the SCORE-filtered user list, while assignment candidate lookup remains on the judge API
 - Admin category/criterion assignments, products, and results
 
 Authenticated requests use Bearer tokens stored in localStorage under `ocop-session`. The session persists across browser restarts until cleared or rejected by the API. JSON responses use `{ statusCode, data, meta?, message? }`; errors use `{ statusCode, message, requestId? }`. File downloads return binary data.

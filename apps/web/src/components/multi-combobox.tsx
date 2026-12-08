@@ -53,7 +53,8 @@ export function MultiCombobox({
   maxTagCount,
   className,
 }: MultiComboboxProps) {
-  const selectedOptions = options.filter((option) => value.includes(option.value));
+  const selectedSet = new Set(value);
+  const selectedOptions = options.filter((option) => selectedSet.has(option.value));
   const tagLimit =
     maxTagCount === undefined || !Number.isFinite(maxTagCount)
       ? selectedOptions.length
@@ -62,9 +63,16 @@ export function MultiCombobox({
   const hiddenCount = selectedOptions.length - visibleOptions.length;
 
   return (
-    <Combobox value={value} onValueChange={onChange} disabled={disabled} multiple autoHighlight>
+    <Combobox
+      value={value}
+      onValueChange={onChange}
+      disabled={disabled}
+      options={options}
+      multiple
+      autoHighlight
+    >
       <ComboboxAnchor className={cn('h-auto min-h-9 flex-wrap py-1.5', className)}>
-        <ComboboxBadgeList>
+        <ComboboxBadgeList className='max-w-full min-w-0 flex-wrap'>
           {visibleOptions.map((option) => (
             <ComboboxBadgeItem key={option.value} value={option.value}>
               {option.label}

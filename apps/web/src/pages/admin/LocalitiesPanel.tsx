@@ -8,6 +8,9 @@ import type {
 import { useSelector } from '@tanstack/react-form';
 import { useBlocker } from '@tanstack/react-router';
 import { format } from 'date-fns';
+import { useRetry } from '@/hooks/use-retry';
+import { useSearchAction } from '@/hooks/use-search-action';
+import { SearchSubmitButton } from '@/components/search-submit-button';
 import AlertError from '@/components/alert-error';
 import { AppForm, useAppForm } from '@/components/form';
 import { FormField } from '@/components/form-field';
@@ -29,14 +32,20 @@ import {
 import { DataTable, type DataTableColumnDef } from '@/components/ui/data-table';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { ALL, DEFAULT_PAGE_SIZE } from '../../constants/consts';
-import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
+import {
+  useClampPage,
+  usePaginatedList,
+  type SearchUpdateOptions,
+} from '../../hooks/use-paginated-list';
 import {
   formatDate,
   nextVietnameseDayIso,
@@ -54,7 +63,7 @@ import { useAdminLocalities } from '../../queries/admin-catalogs';
 export interface LocalitiesPanelProps {
   canManage: boolean;
   query?: LocalityQuery;
-  onQueryChange?: (next: LocalityQuery) => void;
+  onQueryChange?: (next: LocalityQuery, options?: SearchUpdateOptions) => void | Promise<void>;
   onCreate: (input: CreateLocalityInput) => Promise<unknown>;
   onUpdate: (id: string, input: UpdateLocalityInput) => Promise<unknown>;
 }
@@ -221,7 +230,8 @@ function LocalityFormDialog({
   return (
     <Dialog open={open} onOpenChange={requestOpenChange}>
       <DialogContent
-        className='admin-dialog'
+        layout='sticky'
+        className='admin-dialog max-w-2xl'
         data-admin-ui='true'
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
@@ -237,158 +247,171 @@ function LocalityFormDialog({
         </DialogHeader>
         <AppForm
           form={form}
-          className='admin-form account-form'
+          className='flex min-h-0 flex-1 flex-col overflow-hidden'
           error={error}
           errorTitle='Không thể lưu sự kiện'
+          footer={
+            <DialogFooter>
+              <form.Actions submitLabel='Lưu' onCancel={() => requestOpenChange(false)} />
+            </DialogFooter>
+          }
         >
-          {isEdit && (
-            <form.AppField name='code'>
+          <DialogBody className='admin-form account-form'>
+            {isEdit && (
+              <form.AppField name='code'>
+                {(field) => (
+                  <field.Input
+                    id='locality-code'
+                    label='Mã sự kiện (tự sinh)'
+                    maxLength={50}
+                    disabled
+                  />
+                )}
+              </form.AppField>
+            )}
+            <form.AppField
+              name='eventName'
+              validators={{
+                onChange: ({ value }) => (!value.trim() ? 'Vui lòng nhập tên sự kiện.' : undefined),
+              }}
+            >
               {(field) => (
                 <field.Input
-                  id='locality-code'
-                  label='Mã sự kiện (tự sinh)'
-                  maxLength={50}
-                  disabled
+                  id='locality-event-name'
+                  label='Tên sự kiện'
+                  placeholder='VD: Đánh giá OCOP đợt 1 năm 2026'
+                  maxLength={255}
+                  required
                 />
               )}
             </form.AppField>
-          )}
-          <form.AppField
-            name='eventName'
-            validators={{
-              onChange: ({ value }) => (!value.trim() ? 'Vui lòng nhập tên sự kiện.' : undefined),
-            }}
-          >
-            {(field) => (
-              <field.Input
-                id='locality-event-name'
-                label='Tên sự kiện'
-                placeholder='VD: Đánh giá OCOP đợt 1 năm 2026'
-                maxLength={255}
-                required
-              />
-            )}
-          </form.AppField>
-          <form.AppField
-            name='provinceName'
-            validators={{
-              onChange: ({ value }) =>
-                !value.trim() ? 'Vui lòng chọn tỉnh / thành phố.' : undefined,
-            }}
-          >
-            {(field) => (
-              <field.Combobox
-                id='locality-province'
-                label='Tỉnh / thành phố'
-                required
-                options={ADMINISTRATIVE_PROVINCES.map((item) => ({
-                  value: item.name_with_type,
-                  label: item.name_with_type,
-                }))}
-                allowClear
-                preserveUnknownValue
-                placeholder='Chọn tỉnh / thành phố trước'
-                onValueChange={() => form.setFieldValue('name', '')}
-              />
-            )}
-          </form.AppField>
-          <form.AppField
-            name='name'
-            validators={{
-              onChange: ({ value }) => (!value.trim() ? 'Vui lòng chọn xã / phường.' : undefined),
-            }}
-          >
-            {(field) => (
-              <field.Combobox
-                id='locality-name'
-                label='Xã / phường'
-                required
-                options={wardsInSelectedProvince.map((item) => ({
-                  value: item.name_with_type,
-                  label: item.name_with_type,
-                }))}
-                disabled={!provinceName}
-                allowClear
-                preserveUnknownValue
-                placeholder={
-                  wardsLoading
-                    ? 'Đang tải danh sách xã / phường…'
-                    : provinceName
-                      ? 'Chọn xã / phường trong tỉnh…'
-                      : 'Chọn tỉnh / thành phố trước'
-                }
-                emptyText={
-                  wardsLoading ? 'Đang tải danh sách xã / phường…' : 'Không tìm thấy xã / phường.'
-                }
-              />
-            )}
-          </form.AppField>
-          <form.AppField
-            name='eventDateRange'
-            validators={{
-              onChange: ({ value }) => {
-                if (!value.fromDay || !value.toDay) {
-                  return 'Vui lòng chọn đầy đủ thời gian bắt đầu và kết thúc sự kiện.';
-                }
-                if (value.fromDay < todayYmd) {
-                  return 'Ngày bắt đầu sự kiện không được là ngày trong quá khứ.';
-                }
-                if (value.toDay < todayYmd) {
-                  return 'Ngày kết thúc sự kiện không được là ngày trong quá khứ.';
-                }
-                if (value.fromDay > value.toDay) {
-                  return 'Ngày kết thúc sự kiện không được trước ngày bắt đầu.';
-                }
-                return undefined;
-              },
-            }}
-          >
-            {(field) => (
-              <field.DateRange
-                id='locality-event-date-range'
-                label='Thời gian sự kiện'
-                required
-                disablePast
-              />
-            )}
-          </form.AppField>
-          <form.AppField
-            name='registrationDateRange'
-            validators={{
-              onChangeListenTo: ['eventDateRange'],
-              onChange: ({ value }) => {
-                if (!value.fromDay || !value.toDay) {
-                  return 'Vui lòng chọn đầy đủ thời gian mở và kết thúc đăng ký.';
-                }
-                if (value.fromDay < todayYmd) {
-                  return 'Ngày bắt đầu mở đăng ký không được là ngày trong quá khứ.';
-                }
-                if (value.toDay < todayYmd) {
-                  return 'Ngày kết thúc mở đăng ký không được là ngày trong quá khứ.';
-                }
-                if (value.fromDay > value.toDay) {
-                  return 'Ngày kết thúc mở đăng ký không được trước ngày bắt đầu.';
-                }
-                if (eventDateRange.fromDay && value.fromDay < eventDateRange.fromDay) {
-                  return 'Thời gian mở đăng ký không được trước ngày bắt đầu sự kiện.';
-                }
-                if (eventDateRange.toDay && value.toDay > eventDateRange.toDay) {
-                  return 'Thời gian mở đăng ký không được vượt quá ngày kết thúc sự kiện.';
-                }
-                return undefined;
-              },
-            }}
-          >
-            {(field) => (
-              <field.DateRange
-                id='locality-registration-date-range'
-                label='Thời gian mở đăng ký'
-                required
-                disablePast
-              />
-            )}
-          </form.AppField>
-          <form.Actions submitLabel='Lưu' onCancel={() => requestOpenChange(false)} />
+            <div className='grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2'>
+              <form.AppField
+                name='provinceName'
+                validators={{
+                  onChange: ({ value }) =>
+                    !value.trim() ? 'Vui lòng chọn tỉnh / thành phố.' : undefined,
+                }}
+              >
+                {(field) => (
+                  <field.Combobox
+                    id='locality-province'
+                    label='Tỉnh / thành phố'
+                    required
+                    options={ADMINISTRATIVE_PROVINCES.map((item) => ({
+                      value: item.name_with_type,
+                      label: item.name_with_type,
+                    }))}
+                    allowClear
+                    preserveUnknownValue
+                    placeholder='Chọn tỉnh / thành phố trước'
+                    onValueChange={() => form.setFieldValue('name', '')}
+                  />
+                )}
+              </form.AppField>
+              <form.AppField
+                name='name'
+                validators={{
+                  onChange: ({ value }) =>
+                    !value.trim() ? 'Vui lòng chọn xã / phường.' : undefined,
+                }}
+              >
+                {(field) => (
+                  <field.Combobox
+                    id='locality-name'
+                    label='Xã / phường'
+                    required
+                    options={wardsInSelectedProvince.map((item) => ({
+                      value: item.name_with_type,
+                      label: item.name_with_type,
+                    }))}
+                    disabled={!provinceName}
+                    allowClear
+                    preserveUnknownValue
+                    placeholder={
+                      wardsLoading
+                        ? 'Đang tải danh sách xã / phường…'
+                        : provinceName
+                          ? 'Chọn xã / phường trong tỉnh…'
+                          : 'Chọn tỉnh / thành phố trước'
+                    }
+                    emptyText={
+                      wardsLoading
+                        ? 'Đang tải danh sách xã / phường…'
+                        : 'Không tìm thấy xã / phường.'
+                    }
+                  />
+                )}
+              </form.AppField>
+            </div>
+            <div className='grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2'>
+              <form.AppField
+                name='eventDateRange'
+                validators={{
+                  onChange: ({ value }) => {
+                    if (!value.fromDay || !value.toDay) {
+                      return 'Vui lòng chọn đầy đủ thời gian bắt đầu và kết thúc sự kiện.';
+                    }
+                    if (value.fromDay < todayYmd) {
+                      return 'Ngày bắt đầu sự kiện không được là ngày trong quá khứ.';
+                    }
+                    if (value.toDay < todayYmd) {
+                      return 'Ngày kết thúc sự kiện không được là ngày trong quá khứ.';
+                    }
+                    if (value.fromDay > value.toDay) {
+                      return 'Ngày kết thúc sự kiện không được trước ngày bắt đầu.';
+                    }
+                    return undefined;
+                  },
+                }}
+              >
+                {(field) => (
+                  <field.DateRange
+                    id='locality-event-date-range'
+                    label='Thời gian sự kiện'
+                    required
+                    disablePast
+                  />
+                )}
+              </form.AppField>
+              <form.AppField
+                name='registrationDateRange'
+                validators={{
+                  onChangeListenTo: ['eventDateRange'],
+                  onChange: ({ value }) => {
+                    if (!value.fromDay || !value.toDay) {
+                      return 'Vui lòng chọn đầy đủ thời gian mở và kết thúc đăng ký.';
+                    }
+                    if (value.fromDay < todayYmd) {
+                      return 'Ngày bắt đầu mở đăng ký không được là ngày trong quá khứ.';
+                    }
+                    if (value.toDay < todayYmd) {
+                      return 'Ngày kết thúc mở đăng ký không được là ngày trong quá khứ.';
+                    }
+                    if (value.fromDay > value.toDay) {
+                      return 'Ngày kết thúc mở đăng ký không được trước ngày bắt đầu.';
+                    }
+                    if (eventDateRange.fromDay && value.fromDay < eventDateRange.fromDay) {
+                      return 'Thời gian mở đăng ký không được trước ngày bắt đầu sự kiện.';
+                    }
+                    if (eventDateRange.toDay && value.toDay > eventDateRange.toDay) {
+                      return 'Thời gian mở đăng ký không được vượt quá ngày kết thúc sự kiện.';
+                    }
+                    return undefined;
+                  },
+                }}
+              >
+                {(field) => (
+                  <field.DateRange
+                    id='locality-registration-date-range'
+                    label='Thời gian mở đăng ký'
+                    required
+                    disablePast
+                  />
+                )}
+              </form.AppField>
+            </div>
+          </DialogBody>
         </AppForm>
       </DialogContent>
     </Dialog>
@@ -405,6 +428,7 @@ export function LocalitiesPanel({
     appliedSearch: appliedQuery,
     applySearch: applyQuery,
     page: requestedPage,
+    paginationScope,
     pageSize: currentLimit,
     setPage,
     setPageSize,
@@ -453,15 +477,17 @@ export function LocalitiesPanel({
   const localities = data?.data ?? [];
   const currentPage = data?.meta?.page ?? requestedPage;
   const loadErrorText = errorText(loadError);
+  const retry = useRetry(loadErrorText, refetch);
+  const searchAction = useSearchAction(appliedQuery, isFetching, applyQuery);
 
-  useClampPage(requestedPage, data?.meta?.totalPages, isPending, setPage);
+  const isClampingPage = useClampPage(requestedPage, data?.meta?.totalPages, isPending, setPage);
 
   const columns = useMemo<DataTableColumnDef<LocalityRecord>[]>(() => {
     const cols: DataTableColumnDef<LocalityRecord>[] = [
       {
         accessorKey: 'code',
         header: 'Mã sự kiện',
-        meta: { cellClassName: 'font-mono text-xs' },
+        meta: { cellClassName: 'text-xs' },
       },
       {
         accessorKey: 'eventName',
@@ -516,7 +542,7 @@ export function LocalitiesPanel({
         accessorKey: 'isActive',
         header: 'Trạng thái',
         cell: ({ row }) => (
-          <Badge variant={row.original.isActive ? 'default' : 'secondary'}>
+          <Badge className='text-center' variant={row.original.isActive ? 'default' : 'secondary'}>
             {row.original.isActive ? 'Đang mở đăng ký' : 'Ngừng mở đăng ký'}
           </Badge>
         ),
@@ -592,7 +618,7 @@ export function LocalitiesPanel({
         className='admin-filters'
         onSubmit={(event) => {
           event.preventDefault();
-          applyQuery({
+          searchAction.submit({
             ...appliedQuery,
             page: 1,
             provinceName: draftProvinceName,
@@ -656,7 +682,7 @@ export function LocalitiesPanel({
           </Combobox>
         </FormField>
         <div className='admin-actions admin-filter-actions items-end'>
-          <Button type='submit'>Áp dụng</Button>
+            <SearchSubmitButton pending={searchAction.pending} loading={searchAction.loading} />
           {(appliedQuery.provinceName !== undefined ||
             appliedQuery.q !== undefined ||
             appliedQuery.isActive !== undefined) && (
@@ -673,29 +699,23 @@ export function LocalitiesPanel({
         </div>
       </form>
 
-      {isFetching && !isPending && (
-        <p className='form-note' role='status'>
-          Đang cập nhật danh mục sự kiện…
-        </p>
-      )}
-
-      {loadErrorText && (
+      {retry.error && (
         <div className='space-y-2'>
-          <AlertError title='Không thể tải danh sách sự kiện' errors={[loadErrorText]} />
+          <AlertError title='Không thể tải danh sách sự kiện' errors={[retry.error]} />
           <Button
             type='button'
             variant='secondary'
-            disabled={isPending}
-            onClick={() => void refetch()}
+            loading={retry.retrying}
+            onClick={() => void retry.retry()}
           >
             Thử lại
           </Button>
         </div>
       )}
 
-      {isPending && <PageSpin />}
+      {(isPending || isClampingPage) && <PageSpin />}
 
-      {!isPending && !loadError && localities.length === 0 && (
+      {!isPending && !isClampingPage && !loadError && localities.length === 0 && (
         <Card className='admin-table-region empty-card'>
           <h3>Chưa có sự kiện phù hợp</h3>
           <p className='text-muted text-sm'>
@@ -705,7 +725,7 @@ export function LocalitiesPanel({
         </Card>
       )}
 
-      {!isPending && !loadError && localities.length > 0 && (
+      {!isPending && !isClampingPage && !loadError && localities.length > 0 && (
         <div
           className='admin-table-region'
           role='region'
@@ -718,6 +738,9 @@ export function LocalitiesPanel({
             total={data?.meta?.total ?? localities.length}
             page={currentPage}
             pageSize={currentLimit}
+            fetching={isFetching}
+            requestedPage={requestedPage}
+            paginationScope={paginationScope}
             enableSorting
             sorting={sorting}
             onSortingChange={setSorting}

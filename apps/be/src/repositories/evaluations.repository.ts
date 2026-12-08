@@ -452,6 +452,12 @@ export class EvaluationsRepository {
         codeNumber: context.product.codeNumber,
         name: context.product.name,
         formData: context.product.formData,
+        registrationSnapshot: context.product.registrationSnapshot,
+        localityCodeAtSubmit: context.product.localityCodeAtSubmit,
+        localityNameAtSubmit: context.product.localityNameAtSubmit,
+        provinceNameAtSubmit: context.product.provinceNameAtSubmit,
+        locality: context.product.locality,
+        registrant: context.product.registrant,
         category: {
           id: context.product.category.id,
           name: context.product.category.name,
@@ -799,6 +805,12 @@ export class EvaluationsRepository {
     const product = await db.product.findUnique({
       where: { id: productId },
       include: {
+        locality: {
+          select: { code: true, name: true, provinceName: true },
+        },
+        registrant: {
+          select: { phone: true },
+        },
         category: {
           include: {
             criteriaSet: {

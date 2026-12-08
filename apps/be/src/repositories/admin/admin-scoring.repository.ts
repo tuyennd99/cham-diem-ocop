@@ -723,8 +723,16 @@ export class AdminScoringRepository {
             codeNumber: true,
             name: true,
             status: true,
+            localityCodeAtSubmit: true,
+            localityNameAtSubmit: true,
+            provinceNameAtSubmit: true,
             formData: true,
+            registrationSnapshot: true,
             categoryId: true,
+            registrant: { select: { phone: true } },
+            locality: {
+              select: { code: true, name: true, provinceName: true },
+            },
             judgeAssignments: {
               select: { judgeId: true },
             },
@@ -824,6 +832,95 @@ export class AdminScoringRepository {
     });
   }
 
+  async findProductBlankCriteriaPrintData(
+    productId: string,
+    access: { canManage: boolean; canView: boolean; registrantId?: string },
+  ) {
+    const product = await this.prisma.product.findFirst({
+      where: {
+        id: productId,
+        ...(access.registrantId
+          ? { registrantId: access.registrantId }
+          : access.canManage
+            ? {}
+            : { status: { not: ProductStatus.DRAFT } }),
+      },
+      select: {
+        id: true,
+        codeNumber: true,
+        name: true,
+        status: true,
+        localityCodeAtSubmit: true,
+        localityNameAtSubmit: true,
+        provinceNameAtSubmit: true,
+        formData: true,
+        registrationSnapshot: true,
+        registrant: { select: { phone: true } },
+        locality: {
+          select: { code: true, name: true, provinceName: true },
+        },
+        category: {
+          select: {
+            id: true,
+            name: true,
+            criteriaSet: {
+              select: {
+                id: true,
+                name: true,
+                source: true,
+                version: true,
+                sourceHash: true,
+                isActive: true,
+                criteria: {
+                  orderBy: { order: 'asc' },
+                  select: {
+                    id: true,
+                    code: true,
+                    name: true,
+                    maxScore: true,
+                    order: true,
+                    sectionCode: true,
+                    sectionName: true,
+                    subCriteria: {
+                      orderBy: { order: 'asc' },
+                      select: {
+                        id: true,
+                        code: true,
+                        content: true,
+                        order: true,
+                        options: {
+                          orderBy: { order: 'asc' },
+                          select: { id: true, label: true, points: true },
+                        },
+                      },
+                    },
+                  },
+                },
+                _count: { select: { criteria: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    const setRow = product?.category.criteriaSet;
+    if (!product || !setRow) return null;
+    const criteriaSetDetail: AdminCriteriaSetDetail = {
+      id: setRow.id,
+      categoryId: product.category.id,
+      categoryName: product.category.name,
+      name: setRow.name,
+      source: setRow.source,
+      version: setRow.version,
+      sourceHash: setRow.sourceHash,
+      isActive: setRow.isActive,
+      criterionCount: setRow._count.criteria,
+      maxScore: setRow.criteria.reduce((sum, item) => sum + item.maxScore, 0),
+      criteria: setRow.criteria,
+    };
+    return buildBlankCriteriaPrintData(criteriaSetDetail, product);
+  }
+
   async findProductRegistrationPrintData(
     productId: string,
     access: { canManage: boolean; canView: boolean; registrantId?: string },
@@ -857,6 +954,8 @@ export class AdminScoringRepository {
           select: {
             id: true,
             name: true,
+            groupName: true,
+            subGroupName: true,
           },
         },
         locality: {

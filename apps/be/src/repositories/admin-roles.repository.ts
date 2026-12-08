@@ -54,12 +54,12 @@ const STAFF_ROLE_ORDER_BY: Record<
   ],
   [STAFF_ROLE_SORT_BY.IS_ACTIVE]: (dir = SORT_DIRECTION.ASC) => [
     { isActive: dir },
-    { order: SORT_DIRECTION.ASC },
+    { name: SORT_DIRECTION.ASC },
     { id: SORT_DIRECTION.ASC },
   ],
   [STAFF_ROLE_SORT_BY.USER_COUNT]: (dir = SORT_DIRECTION.ASC) => [
     { userRoles: { _count: dir } },
-    { order: SORT_DIRECTION.ASC },
+    { name: SORT_DIRECTION.ASC },
     { id: SORT_DIRECTION.ASC },
   ],
   [STAFF_ROLE_SORT_BY.CREATED_AT]: (dir = SORT_DIRECTION.DESC) => [
@@ -127,7 +127,7 @@ export class AdminRolesRepository {
       query.sortBy,
       query.sortDirection ?? SORT_DIRECTION.ASC,
       STAFF_ROLE_ORDER_BY,
-      STAFF_ROLE_ORDER_BY[STAFF_ROLE_SORT_BY.ORDER],
+      [{ name: SORT_DIRECTION.ASC }, { id: SORT_DIRECTION.ASC }],
     );
     const where: Prisma.StaffRoleWhereInput = {
       ...(query.isActive === undefined ? {} : { isActive: query.isActive }),
