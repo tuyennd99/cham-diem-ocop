@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   Package,
+  ShieldCheck,
   UserCog,
   Users,
 } from 'lucide-react';
@@ -177,6 +178,18 @@ export const WorkspaceNav = memo(function WorkspaceNav({
             >
               <Users className='size-4' aria-hidden='true' />
               <span>Người dùng</span>
+            </Link>
+          </NavItemTooltip>
+          <NavItemTooltip label='Vai trò' enabled={tooltipEnabled}>
+            <Link to='/admin/roles' title='Vai trò' onClick={onNavigate}>
+              <ShieldCheck className='size-4' aria-hidden='true' />
+              <span>Vai trò</span>
+            </Link>
+          </NavItemTooltip>
+          <NavItemTooltip label='Đơn vị' enabled={tooltipEnabled}>
+            <Link to='/admin/units' title='Đơn vị' onClick={onNavigate}>
+              <Building2 className='size-4' aria-hidden='true' />
+              <span>Đơn vị</span>
             </Link>
           </NavItemTooltip>
         </div>

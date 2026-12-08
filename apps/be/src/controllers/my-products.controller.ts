@@ -71,6 +71,14 @@ export class MyProductsController {
     return this.printData.myProductResultsPrintData(id, principal.sub);
   }
 
+  @Get(':id/criteria/print-data')
+  criteriaPrintData(
+    @Param('id') id: string,
+    @CurrentUser() principal: AccessTokenPayload,
+  ) {
+    return this.printData.myProductCriteriaPrintData(id, principal.sub);
+  }
+
   @Post()
   @ResponseMessage('Tạo hồ sơ sản phẩm thành công')
   create(

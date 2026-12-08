@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PageContainer, PageHeader, PageSection } from '@/layouts/PageLayout';
-import { Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useRetry } from '@/hooks/use-retry';
+import { DeleteIconButton, EditIconButton } from '@/components/action-icon-button';
 import AlertError from '@/components/alert-error';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import PageSpin from '@/components/page-spin';
@@ -16,9 +17,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Spinner } from '@/components/ui/spinner';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { AppForm, useAppForm } from '../../components/form';
+import { DEFAULT_PAGE_SIZE } from '../../constants/consts';
+import {
+  useClampPage,
+  usePaginatedList,
+  type SearchUpdateOptions,
+} from '../../hooks/use-paginated-list';
+import {
+  parseMyRegistrationUnitsSearch,
+  type MyRegistrationUnitsSearch,
+} from '../../lib/admin-search';
 import {
   ADMINISTRATIVE_PROVINCES,
   normalizeProvinceName,
@@ -26,6 +35,7 @@ import {
   useAdministrativeWards,
 } from '../../lib/administrative-divisions';
 import { messageOf } from '../../lib/api-error';
+import { getPageAfterItemRemoval } from '../../lib/data-table-utils';
 import {
   EMPTY_REGISTRATION_UNIT_FORM,
   registrationUnitToFormValues,
@@ -34,7 +44,10 @@ import {
   validateRegistrationUnitInput,
   type RegistrationUnitFormValues,
 } from '../../lib/registration-units';
-import { useMyRegistrationUnitMutations, useMyRegistrationUnits } from '../../queries/registrant';
+import {
+  useMyRegistrationUnitMutations,
+  useMyRegistrationUnitsPage,
+} from '../../queries/registrant';
 import type { RegistrationUnitRecord } from '../../types/registrant';
 
 const PROVINCE_OPTIONS = ADMINISTRATIVE_PROVINCES.map((province) => ({
@@ -42,8 +55,43 @@ const PROVINCE_OPTIONS = ADMINISTRATIVE_PROVINCES.map((province) => ({
   label: province.name_with_type,
 }));
 
-export function MySettingsPage() {
-  const unitsQuery = useMyRegistrationUnits();
+interface MySettingsPageProps {
+  search?: MyRegistrationUnitsSearch;
+  onSearchChange?: (
+    next: MyRegistrationUnitsSearch,
+    options?: SearchUpdateOptions,
+  ) => void | Promise<void>;
+}
+
+const DEFAULT_SETTINGS_SEARCH: MyRegistrationUnitsSearch = {
+  page: 1,
+  limit: DEFAULT_PAGE_SIZE,
+};
+
+export function MySettingsPage({
+  search: controlledSearch,
+  onSearchChange,
+}: MySettingsPageProps = {}) {
+  const {
+    page: requestedPage,
+    paginationScope,
+    pageSize,
+    setPage,
+    setPageSize,
+  } = usePaginatedList<MyRegistrationUnitsSearch>({
+    search: controlledSearch,
+    onSearchChange,
+    parseSearch: parseMyRegistrationUnitsSearch,
+    defaultSearch: DEFAULT_SETTINGS_SEARCH,
+    defaultPageSize: DEFAULT_PAGE_SIZE,
+  });
+
+  const unitsQuery = useMyRegistrationUnitsPage({ page: requestedPage, limit: pageSize });
+  const {
+    error: unitsError,
+    retrying,
+    retry,
+  } = useRetry(unitsQuery.error ? messageOf(unitsQuery.error) : '', unitsQuery.refetch);
   const unitMutations = useMyRegistrationUnitMutations();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<RegistrationUnitRecord | null>(null);
@@ -70,9 +118,19 @@ export function MySettingsPage() {
     if (!deletingUnit || deletingId) return;
     setActionError('');
     setDeletingId(deletingUnit.id);
+    const nextPageAfterDelete = getPageAfterItemRemoval(
+      currentPage,
+      units.length,
+      unitsMeta?.totalPages,
+    );
     try {
-      await unitMutations.remove(deletingUnit.id);
+      await unitMutations.remove(deletingUnit.id, {
+        skipActiveRefetch: nextPageAfterDelete !== null,
+      });
       setDeletingUnit(null);
+      if (nextPageAfterDelete !== null) {
+        setPage(nextPageAfterDelete, { replace: true });
+      }
     } catch (err) {
       setActionError(messageOf(err));
     } finally {
@@ -144,43 +202,22 @@ export function MySettingsPage() {
           const isDeleting = deletingId === unit.id;
           return (
             <div className='admin-table-actions admin-table-actions--icons'>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type='button'
-                    variant='secondary'
-                    size='icon-sm'
-                    disabled={Boolean(deletingId)}
-                    aria-label={`Sửa đơn vị ${unit.entityName}`}
-                    onClick={() => openEdit(unit)}
-                  >
-                    <Pencil className='size-4' aria-hidden='true' />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Sửa</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type='button'
-                    variant='destructive'
-                    size='icon-sm'
-                    disabled={Boolean(deletingId)}
-                    aria-label={`Xóa đơn vị ${unit.entityName}`}
-                    onClick={() => {
-                      setActionError('');
-                      setDeletingUnit(unit);
-                    }}
-                  >
-                    {isDeleting ? (
-                      <Spinner className='size-4' />
-                    ) : (
-                      <Trash2 className='size-4' aria-hidden='true' />
-                    )}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Xóa</TooltipContent>
-              </Tooltip>
+              <EditIconButton
+                tooltip='Sửa'
+                label={`Sửa đơn vị ${unit.entityName}`}
+                disabled={Boolean(deletingId)}
+                onClick={() => openEdit(unit)}
+              />
+              <DeleteIconButton
+                tooltip='Xóa'
+                label={`Xóa đơn vị ${unit.entityName}`}
+                disabled={Boolean(deletingId)}
+                loading={isDeleting}
+                onClick={() => {
+                  setActionError('');
+                  setDeletingUnit(unit);
+                }}
+              />
             </div>
           );
         },
@@ -189,7 +226,12 @@ export function MySettingsPage() {
     [deletingId],
   );
 
-  const units = unitsQuery.data ?? [];
+  const units = unitsQuery.data?.data ?? [];
+  const unitsMeta = unitsQuery.data?.meta;
+  const totalCount = unitsMeta?.total ?? units.length;
+  const currentPage = unitsMeta?.page ?? requestedPage;
+
+  useClampPage(requestedPage, unitsMeta?.totalPages, unitsQuery.isPending, setPage);
 
   return (
     <PageContainer>
@@ -208,18 +250,16 @@ export function MySettingsPage() {
         <AlertError title='Không thể thực hiện thao tác' errors={[actionError]} />
       )}
 
-      {unitsQuery.error && (
+      {unitsError && (
         <div className='space-y-3'>
-          <AlertError
-            title='Không thể tải danh sách đơn vị đăng ký'
-            errors={[messageOf(unitsQuery.error)]}
-          />
+          <AlertError title='Không thể tải danh sách đơn vị đăng ký' errors={[unitsError]} />
           <div>
             <Button
               type='button'
               variant='outline'
               size='sm'
-              onClick={() => void unitsQuery.refetch()}
+              loading={retrying}
+              onClick={() => void retry()}
             >
               Thử tải lại
             </Button>
@@ -227,9 +267,9 @@ export function MySettingsPage() {
         </div>
       )}
 
-      {unitsQuery.isLoading && <PageSpin />}
+      {unitsQuery.isLoading && !retrying && <PageSpin />}
 
-      {!unitsQuery.isLoading && !unitsQuery.error && (
+      {!unitsQuery.isLoading && !unitsError && (
         <PageSection aria-label='Danh sách đơn vị đăng ký' className='space-y-4'>
           <div>
             <h2 className='text-base font-semibold'>Danh sách đơn vị đăng ký</h2>
@@ -238,7 +278,7 @@ export function MySettingsPage() {
               không làm thay đổi các hồ sơ sản phẩm đã tạo.
             </p>
           </div>
-          {units.length === 0 ? (
+          {units.length === 0 && totalCount === 0 ? (
             <Card>
               <CardHeader>
                 <CardTitle>Chưa có đơn vị đăng ký nào</CardTitle>
@@ -254,7 +294,19 @@ export function MySettingsPage() {
               </CardContent>
             </Card>
           ) : (
-            <DataTable columns={columns} data={units} getRowId={(unit) => unit.id} />
+            <DataTable
+              columns={columns}
+              data={units}
+              total={totalCount}
+              page={currentPage}
+              pageSize={pageSize}
+              fetching={unitsQuery.isFetching}
+              requestedPage={requestedPage}
+              paginationScope={paginationScope}
+              getRowId={(unit) => unit.id}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+            />
           )}
         </PageSection>
       )}
@@ -423,7 +475,7 @@ function RegistrationUnitFormDialog({
 
         {modalError && <AlertError title='Không thể lưu đơn vị đăng ký' errors={[modalError]} />}
 
-        <AppForm form={form} className='grid gap-4'>
+        <AppForm form={form} className='form-stack grid gap-4'>
           <form.AppField
             name='entityName'
             validators={{

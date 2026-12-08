@@ -1,10 +1,18 @@
 import type { AdminProductQuery } from '@ocop/shared';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { adminProductsApi, myProductsApi } from '../api';
+import type { ProductHistoryItem } from '../api/admin-products';
 import { PRODUCT_WORKSPACE_MODE } from '../constants/consts';
 import { queryKeys } from '../constants/query-key';
 import { messageOf } from '../lib/api-error';
+import { useSession } from '../lib/auth';
 import type { ProductDraftCommands } from '../lib/save-product-draft';
 import type { AdminProductDetail } from '../types/admin';
 import type { ApiResult } from '../types/api';
@@ -37,6 +45,27 @@ export function useAdminProductDetail(
     queryKey: queryKeys.adminProducts.detail(mode, canManage, id),
     queryFn: () => adminProductsApi.detail(id),
     enabled: Boolean(id) && enabled,
+  });
+}
+
+export function useProductHistory<T extends ProductHistoryItem>(
+  id: string,
+  kind: 'status' | 'result',
+) {
+  const session = useSession();
+  return useInfiniteQuery({
+    queryKey: [
+      ...queryKeys.adminProducts.all,
+      'history',
+      session?.user.id,
+      session?.user.staffPermissions,
+      id,
+      kind,
+    ],
+    queryFn: async ({ pageParam }) => (await adminProductsApi.history<T>(id, kind, pageParam)).data,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: Boolean(id && session),
   });
 }
 

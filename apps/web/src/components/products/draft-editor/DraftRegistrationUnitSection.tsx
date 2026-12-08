@@ -11,6 +11,7 @@ import {
   hasEnteredUnitDataToConfirm,
 } from '@/lib/registration-units';
 import type { ProductDraftFieldErrorKey } from '@/lib/save-product-draft';
+import { useRetry } from '@/hooks/use-retry';
 import AlertError from '@/components/alert-error';
 import { FormField } from '@/components/form-field';
 import { ProvinceCombobox } from '@/components/province-combobox';
@@ -280,7 +281,7 @@ export interface DraftRegistrationUnitSectionProps {
   registrationUnitsLoading: boolean;
   registrationUnitsFetching: boolean;
   registrationUnitsError: unknown;
-  onRefetchRegistrationUnits: () => void;
+  onRefetchRegistrationUnits: () => Promise<unknown>;
   selectedUnitId: string;
   saveUnitToSettings: boolean;
   unitSaveNotice: string;
@@ -319,6 +320,10 @@ export function DraftRegistrationUnitSection({
   staticWardsInProvince,
   wardsLoading,
 }: DraftRegistrationUnitSectionProps) {
+  const unitRetry = useRetry(
+    registrationUnitsError ? messageOf(registrationUnitsError) : '',
+    onRefetchRegistrationUnits,
+  );
   const localityIdsByName = new Map(
     localityOptions.map((loc) => [loc.name.trim().toLowerCase(), loc]),
   );
@@ -332,12 +337,11 @@ export function DraftRegistrationUnitSection({
     <section className='draft-form-section' aria-labelledby='draft-section-unit'>
       <div className='draft-step-header'>
         <div>
-          <h2 id='draft-section-unit'>Đơn vị đăng ký</h2>
+          <h2 id='draft-section-unit'>1. Đơn vị đăng ký</h2>
           <p className='draft-step-subtitle'>
             Khai báo địa bàn hành chính, đơn vị sản xuất và thông tin liên hệ.
           </p>
         </div>
-        <span className='draft-step-counter'>Phần 1 / 3</span>
       </div>
 
       <div
@@ -347,160 +351,6 @@ export function DraftRegistrationUnitSection({
             : 'draft-unit-section-grid draft-unit-section-grid--admin'
         }
       >
-        {mode === PRODUCT_WORKSPACE_MODE.OWNER && (
-          <div className='draft-lookup-box draft-unit-col draft-unit-col--saved'>
-            <div className='draft-lookup-header'>
-              <div className='draft-lookup-title'>
-                <Building2 className='size-4' aria-hidden='true' />
-                <span>Đơn vị đăng ký trong Cấu hình chung</span>
-              </div>
-              <Link to='/my/settings' className='text-link text-xs'>
-                Quản lý đơn vị đã lưu →
-              </Link>
-            </div>
-
-            <div className='grid gap-3'>
-              <div data-slot='form-field' className='flex min-w-0 flex-col gap-1.5'>
-                <div className='flex flex-wrap items-center justify-between gap-2'>
-                  <Label htmlFor='editor-registration-unit-select'>
-                    Chọn đơn vị đã lưu hoặc nhập trực tiếp
-                  </Label>
-                  {!selectedUnitId && (
-                    <div className='flex items-center gap-2'>
-                      <Checkbox
-                        id='editor-save-unit-to-settings'
-                        checked={saveUnitToSettings}
-                        disabled={busy}
-                        onCheckedChange={(checked) => {
-                          onSaveUnitToSettingsChange(checked === true);
-                          onClearUnitSaveNotice();
-                        }}
-                      />
-                      <Label
-                        htmlFor='editor-save-unit-to-settings'
-                        className='cursor-pointer text-sm font-medium'
-                      >
-                        Lưu đơn vị
-                      </Label>
-                    </div>
-                  )}
-                </div>
-                <Combobox
-                  value={selectedUnitId || ALL}
-                  disabled={busy || registrationUnitsLoading}
-                  onValueChange={(value) => {
-                    if (value === ALL || !value) {
-                      onSelectedUnitIdChange('');
-                      onSaveUnitToSettingsChange(false);
-                      onClearUnitSaveNotice();
-                      return;
-                    }
-                    const unit = registrationUnits.find((item) => item.id === value);
-                    if (!unit) return;
-                    if (
-                      hasEnteredUnitDataToConfirm(currentValues, unit, defaultPhone) &&
-                      !window.confirm(
-                        'Thay thế thông tin đơn vị đã nhập bằng thông tin của đơn vị đã chọn?',
-                      )
-                    ) {
-                      return;
-                    }
-                    const nextValues = applyRegistrationUnitToEditorValues(currentValues, unit);
-                    onSelectedUnitIdChange(unit.id);
-                    onSaveUnitToSettingsChange(false);
-                    onClearUnitSaveNotice();
-                    onProvinceChange(nextValues.provinceName);
-                    form.setFieldValue('entityName', nextValues.entityName);
-                    form.setFieldValue('representativeName', nextValues.representativeName);
-                    form.setFieldValue('representativeTitle', nextValues.representativeTitle);
-                    form.setFieldValue('phone', nextValues.phone);
-                    form.setFieldValue('contactAddress', nextValues.contactAddress);
-                    form.setFieldValue('provinceName', nextValues.provinceName);
-                    form.setFieldValue('localityName', nextValues.localityName);
-                    form.setFieldValue('localityCode', nextValues.localityCode);
-                    form.setFieldValue('localityId', nextValues.localityId);
-                  }}
-                >
-                  <ComboboxAnchor>
-                    <ComboboxInput
-                      id='editor-registration-unit-select'
-                      placeholder={
-                        registrationUnitsLoading
-                          ? 'Đang tải danh sách đơn vị đã lưu…'
-                          : 'Nhập thông tin đơn vị trực tiếp (nhập tay)'
-                      }
-                    />
-                    <ComboboxTrigger />
-                  </ComboboxAnchor>
-                  <ComboboxContent>
-                    <ComboboxEmpty>Không tìm thấy đơn vị đăng ký phù hợp.</ComboboxEmpty>
-                    <ComboboxItem value={ALL}>
-                      Nhập thông tin đơn vị trực tiếp (nhập tay)
-                    </ComboboxItem>
-                    {registrationUnits.map((unit) => (
-                      <ComboboxItem key={unit.id} value={unit.id}>
-                        {unit.entityName} · {unit.localityName}, {unit.provinceName}
-                      </ComboboxItem>
-                    ))}
-                  </ComboboxContent>
-                </Combobox>
-              </div>
-
-              {Boolean(registrationUnitsError) && (
-                <div className='flex items-start gap-2'>
-                  <div className='min-w-0 flex-1'>
-                    <AlertError
-                      title='Không thể tải danh sách đơn vị đã lưu'
-                      errors={[messageOf(registrationUnitsError)]}
-                    />
-                  </div>
-                  <Button
-                    type='button'
-                    variant='secondary'
-                    size='icon-sm'
-                    title='Thử tải lại danh sách đơn vị'
-                    aria-label='Thử tải lại danh sách đơn vị'
-                    disabled={registrationUnitsFetching}
-                    onClick={onRefetchRegistrationUnits}
-                  >
-                    <RefreshCw
-                      className={registrationUnitsFetching ? 'size-4 animate-spin' : 'size-4'}
-                      aria-hidden='true'
-                    />
-                  </Button>
-                </div>
-              )}
-
-              {!registrationUnitsLoading &&
-                !registrationUnitsError &&
-                registrationUnits.length === 0 && (
-                  <p className='draft-lookup-hint' role='status'>
-                    Chưa có đơn vị nào trong Cấu hình chung. Bạn có thể nhập trực tiếp thông tin đơn
-                    vị bên dưới hoặc thêm trước tại{' '}
-                    <Link to='/my/settings' className='text-link'>
-                      Cấu hình chung
-                    </Link>
-                    .
-                  </p>
-                )}
-
-              {unitSaveNotice && (
-                <div className='space-y-2'>
-                  <AlertError
-                    title='Hồ sơ nháp đã được lưu nhưng chưa lưu được đơn vị'
-                    errors={[unitSaveNotice]}
-                  />
-                  <p className='text-xs'>
-                    <Link to='/my/settings' className='text-link'>
-                      Mở Cấu hình chung để kiểm tra danh sách đơn vị →
-                    </Link>
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
         <form.Field name='localityId'>
           {(field: any) => (
             <div className='draft-lookup-box draft-unit-col draft-unit-col--locality'>
@@ -509,7 +359,157 @@ export function DraftRegistrationUnitSection({
                   <MapPin className='size-4' aria-hidden='true' />
                   <span>Địa bàn hành chính &amp; năm đăng ký</span>
                 </div>
+                {mode === PRODUCT_WORKSPACE_MODE.OWNER && (
+                  <Link to='/my/settings' className='text-link text-xs'>
+                    Quản lý đơn vị đã lưu →
+                  </Link>
+                )}
               </div>
+
+              {mode === PRODUCT_WORKSPACE_MODE.OWNER && (
+                <div className='mb-3'>
+                  <div className='grid gap-3'>
+                    <div data-slot='form-field' className='flex min-w-0 flex-col gap-1.5'>
+                      <div className='flex flex-wrap items-center justify-between gap-2'>
+                        <Label htmlFor='editor-registration-unit-select'>
+                          Chọn đơn vị đã lưu hoặc nhập trực tiếp
+                        </Label>
+                        {!selectedUnitId && (
+                          <div className='flex items-center gap-2'>
+                            <Checkbox
+                              id='editor-save-unit-to-settings'
+                              checked={saveUnitToSettings}
+                              disabled={busy}
+                              onCheckedChange={(checked) => {
+                                onSaveUnitToSettingsChange(checked === true);
+                                onClearUnitSaveNotice();
+                              }}
+                            />
+                            <Label
+                              htmlFor='editor-save-unit-to-settings'
+                              className='cursor-pointer text-sm font-medium'
+                            >
+                              Lưu đơn vị
+                            </Label>
+                          </div>
+                        )}
+                      </div>
+                      <Combobox
+                        value={selectedUnitId || ALL}
+                        disabled={busy || registrationUnitsLoading}
+                        onValueChange={(value) => {
+                          if (value === ALL || !value) {
+                            onSelectedUnitIdChange('');
+                            onSaveUnitToSettingsChange(false);
+                            onClearUnitSaveNotice();
+                            return;
+                          }
+                          const unit = registrationUnits.find((item) => item.id === value);
+                          if (!unit) return;
+                          if (
+                            hasEnteredUnitDataToConfirm(currentValues, unit, defaultPhone) &&
+                            !window.confirm(
+                              'Thay thế thông tin đơn vị đã nhập bằng thông tin của đơn vị đã chọn?',
+                            )
+                          ) {
+                            return;
+                          }
+                          const nextValues = applyRegistrationUnitToEditorValues(
+                            currentValues,
+                            unit,
+                          );
+                          onSelectedUnitIdChange(unit.id);
+                          onSaveUnitToSettingsChange(false);
+                          onClearUnitSaveNotice();
+                          onProvinceChange(nextValues.provinceName);
+                          form.setFieldValue('entityName', nextValues.entityName);
+                          form.setFieldValue('representativeName', nextValues.representativeName);
+                          form.setFieldValue('representativeTitle', nextValues.representativeTitle);
+                          form.setFieldValue('phone', nextValues.phone);
+                          form.setFieldValue('contactAddress', nextValues.contactAddress);
+                          form.setFieldValue('provinceName', nextValues.provinceName);
+                          form.setFieldValue('localityName', nextValues.localityName);
+                          form.setFieldValue('localityCode', nextValues.localityCode);
+                          form.setFieldValue('localityId', nextValues.localityId);
+                        }}
+                      >
+                        <ComboboxAnchor>
+                          <ComboboxInput
+                            id='editor-registration-unit-select'
+                            placeholder={
+                              registrationUnitsLoading
+                                ? 'Đang tải danh sách đơn vị đã lưu…'
+                                : 'Nhập thông tin đơn vị trực tiếp (nhập tay)'
+                            }
+                          />
+                          <ComboboxTrigger />
+                        </ComboboxAnchor>
+                        <ComboboxContent>
+                          <ComboboxEmpty>Không tìm thấy đơn vị đăng ký phù hợp.</ComboboxEmpty>
+                          <ComboboxItem value={ALL}>
+                            Nhập thông tin đơn vị trực tiếp (nhập tay)
+                          </ComboboxItem>
+                          {registrationUnits.map((unit) => (
+                            <ComboboxItem key={unit.id} value={unit.id}>
+                              {unit.entityName} · {unit.localityName}, {unit.provinceName}
+                            </ComboboxItem>
+                          ))}
+                        </ComboboxContent>
+                      </Combobox>
+                    </div>
+
+                    {Boolean(unitRetry.error) && (
+                      <div className='flex items-start gap-2'>
+                        <div className='min-w-0 flex-1'>
+                          <AlertError
+                            title='Không thể tải danh sách đơn vị đã lưu'
+                            errors={[unitRetry.error]}
+                          />
+                        </div>
+                        <Button
+                          type='button'
+                          variant='secondary'
+                          size='icon-sm'
+                          title='Thử tải lại danh sách đơn vị'
+                          aria-label='Thử tải lại danh sách đơn vị'
+                          disabled={registrationUnitsFetching}
+                          loading={unitRetry.retrying}
+                          onClick={() => void unitRetry.retry()}
+                        >
+                          <RefreshCw className='size-4' aria-hidden='true' />
+                        </Button>
+                      </div>
+                    )}
+
+                    {!registrationUnitsLoading &&
+                      !registrationUnitsError &&
+                      registrationUnits.length === 0 && (
+                        <p className='draft-lookup-hint' role='status'>
+                          Chưa có đơn vị nào trong Cấu hình chung. Bạn có thể nhập trực tiếp thông
+                          tin đơn vị bên dưới hoặc thêm trước tại{' '}
+                          <Link to='/my/settings' className='text-link'>
+                            Cấu hình chung
+                          </Link>
+                          .
+                        </p>
+                      )}
+
+                    {unitSaveNotice && (
+                      <div className='space-y-2'>
+                        <AlertError
+                          title='Hồ sơ nháp đã được lưu nhưng chưa lưu được đơn vị'
+                          errors={[unitSaveNotice]}
+                        />
+                        <p className='text-xs'>
+                          <Link to='/my/settings' className='text-link'>
+                            Mở Cấu hình chung để kiểm tra danh sách đơn vị →
+                          </Link>
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div className='draft-lookup-grid draft-lookup-grid--locality'>
                 <form.Field name='provinceName'>

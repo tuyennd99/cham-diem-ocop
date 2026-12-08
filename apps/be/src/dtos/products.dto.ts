@@ -29,11 +29,14 @@ import {
   type ProductDateBasis,
   type ProductRegistrationType,
   type ProductSortBy,
+  type RegistrationUnitQuery,
   type SortDirection,
 } from '@ocop/shared';
 
 import {
+  MAX_PAGINATION_LIMIT,
   normalizedEmail,
+  PaginationQueryDto,
   parseQueryBoolean,
   trimRequired,
   trimSearch,
@@ -422,4 +425,21 @@ export class RegistrationUnitWriteDto {
   @IsString()
   @MaxLength(30)
   phone?: string | null;
+}
+
+export class MyRegistrationUnitsQueryDto
+  extends PaginationQueryDto
+  implements RegistrationUnitQuery
+{
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: MAX_PAGINATION_LIMIT,
+    default: MAX_PAGINATION_LIMIT,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_PAGINATION_LIMIT)
+  override limit = MAX_PAGINATION_LIMIT;
 }

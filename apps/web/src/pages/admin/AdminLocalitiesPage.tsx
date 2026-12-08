@@ -1,5 +1,6 @@
 import type { LocalityQuery } from '@ocop/shared';
 import { DEFAULT_PAGE_SIZE, STAFF_PERMISSION } from '../../constants/consts';
+import type { SearchUpdateOptions } from '../../hooks/use-paginated-list';
 import { parseAdminLocalitiesSearch } from '../../lib/admin-search';
 import { useSession } from '../../lib/auth';
 import { hasStaffPermission } from '../../lib/session-contract';
@@ -8,7 +9,7 @@ import { LocalitiesPanel } from './LocalitiesPanel';
 
 interface AdminLocalitiesPageProps {
   search?: LocalityQuery;
-  onSearchChange?: (next: LocalityQuery) => void;
+  onSearchChange?: (next: LocalityQuery, options?: SearchUpdateOptions) => void | Promise<void>;
 }
 
 export function AdminLocalitiesPage({
@@ -24,9 +25,9 @@ export function AdminLocalitiesPage({
     limit: DEFAULT_PAGE_SIZE,
   };
 
-  function handleQueryChange(nextQuery: LocalityQuery) {
+  function handleQueryChange(nextQuery: LocalityQuery, options?: SearchUpdateOptions) {
     const normalized = parseAdminLocalitiesSearch(nextQuery as Record<string, unknown>);
-    onSearchChange?.(normalized);
+    return onSearchChange?.(normalized, options);
   }
 
   return (

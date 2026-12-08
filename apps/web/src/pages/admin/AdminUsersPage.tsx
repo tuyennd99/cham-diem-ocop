@@ -8,8 +8,13 @@ import {
   type StaffPermission,
   type StaffRoleQuery,
 } from '@ocop/shared';
-import { Filter, RotateCcw } from 'lucide-react';
+import { useNavigate } from '@tanstack/react-router';
+import { Filter, KeyRound, RotateCcw } from 'lucide-react';
 import { STAFF_PERMISSION_LABELS } from '@/constants/permissions';
+import { useRetry } from '@/hooks/use-retry';
+import { useSearchAction } from '@/hooks/use-search-action';
+import { SearchSubmitButton } from '@/components/search-submit-button';
+import { ActionIconButton, EditIconButton } from '@/components/action-icon-button';
 import AlertError from '@/components/alert-error';
 import { FormField } from '@/components/form-field';
 import PageSpin from '@/components/page-spin';
@@ -27,9 +32,12 @@ import {
 } from '@/components/ui/combobox';
 import { DataTable, type DataTableColumnDef } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ADMIN_USERS_TAB, ALL, DEFAULT_PAGE_SIZE, USER_KIND } from '../../constants/consts';
-import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
+import {
+  useClampPage,
+  usePaginatedList,
+  type SearchUpdateOptions,
+} from '../../hooks/use-paginated-list';
 import {
   parseAdminUsersSearch,
   toAdminRolesApiQuery,
@@ -47,20 +55,27 @@ import {
 } from '../../queries/admin-users';
 import { OrganizationUnitsPanel } from './OrganizationUnitsPanel';
 import { StaffRolesPanel } from './StaffRolesPanel';
-import { UserEditorDialog } from './UserEditorDialog';
+import { UserEditorDialog, UserPasswordResetDialog } from './UserEditorDialog';
 
 const permissions: readonly StaffPermission[] = enumValues(STAFF_PERMISSION);
 
 interface AdminUsersPageProps {
   search?: AdminUsersSearch;
-  onSearchChange?: (next: AdminUsersSearch) => void;
+  onSearchChange?: (next: AdminUsersSearch, options?: SearchUpdateOptions) => void | Promise<void>;
+  page?: AdminUsersTab;
 }
 
-export function AdminUsersPage({ search: controlledSearch, onSearchChange }: AdminUsersPageProps) {
+export function AdminUsersPage({
+  search: controlledSearch,
+  onSearchChange,
+  page = ADMIN_USERS_TAB.USERS,
+}: AdminUsersPageProps) {
+  const navigate = useNavigate();
   const {
     appliedSearch,
     applySearch,
     page: requestedPage,
+    paginationScope,
     pageSize,
     setPage,
     setPageSize,
@@ -75,7 +90,7 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
       limit: DEFAULT_PAGE_SIZE,
     },
   });
-  const selectedTab: AdminUsersTab = appliedSearch.tab ?? ADMIN_USERS_TAB.USERS;
+  const selectedTab = page;
 
   const [draftFilters, setDraftFilters] = useState<AdminUsersSearch>(appliedSearch);
   const [showAdvanced, setShowAdvanced] = useState(
@@ -88,6 +103,7 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
   );
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<AdminUserRecord | null>(null);
+  const [passwordResetUser, setPasswordResetUser] = useState<AdminUserRecord | null>(null);
 
   useEffect(() => {
     setDraftFilters(appliedSearch);
@@ -108,9 +124,11 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
   const units = unitsQuery.data?.data ?? [];
   const roles = rolesQuery.data?.data ?? [];
   const userError = errorText(usersQuery.error);
+  const userRetry = useRetry(userError, usersQuery.refetch);
+  const searchAction = useSearchAction(appliedSearch, usersQuery.isFetching, applySearch, parseAdminUsersSearch);
   const unitError = errorText(unitsQuery.error);
 
-  useClampPage(
+  const isClampingUsersPage = useClampPage(
     requestedPage,
     isUsersTab ? usersMeta?.totalPages : undefined,
     usersQuery.isPending,
@@ -196,7 +214,7 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
         accessorKey: 'isActive',
         header: 'Trạng thái',
         cell: ({ row }) => (
-          <Badge variant={row.original.isActive ? 'default' : 'secondary'}>
+          <Badge className='text-center' variant={row.original.isActive ? 'default' : 'secondary'}>
             {row.original.isActive ? 'Đang hoạt động' : 'Đã khóa'}
           </Badge>
         ),
@@ -207,60 +225,58 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
         enableSorting: false,
         meta: { align: 'center' },
         cell: ({ row }) => (
-          <Button
-            type='button'
-            variant='secondary'
-            size='sm'
-            onClick={() => {
-              setCreateOpen(false);
-              setSelectedUser(row.original);
-            }}
-          >
-            Sửa
-          </Button>
+          <div className='admin-table-actions justify-center'>
+            <EditIconButton
+              label={`Sửa người dùng: ${row.original.fullName}`}
+              tooltip='Sửa người dùng'
+              onClick={() => {
+                setCreateOpen(false);
+                setSelectedUser(row.original);
+              }}
+            />
+            <ActionIconButton
+              icon={<KeyRound className='size-4' aria-hidden='true' />}
+              label={`Đặt lại mật khẩu: ${row.original.fullName}`}
+              tooltip='Đặt lại mật khẩu'
+              onClick={() => setPasswordResetUser(row.original)}
+            />
+          </div>
         ),
       },
     ],
     [],
   );
 
-  function changeTab(value: string) {
-    const nextTab: AdminUsersTab =
-      value === ADMIN_USERS_TAB.UNITS
-        ? ADMIN_USERS_TAB.UNITS
-        : value === ADMIN_USERS_TAB.ROLES
-          ? ADMIN_USERS_TAB.ROLES
-          : ADMIN_USERS_TAB.USERS;
-    applySearch({
-      page: 1,
-      limit: appliedSearch.limit ?? DEFAULT_PAGE_SIZE,
-      tab: nextTab,
-    });
+  function handleUnitsQueryChange(
+    nextUnitsQuery: OrganizationUnitQuery,
+    options?: SearchUpdateOptions,
+  ) {
+    return applySearch(
+      {
+        page: nextUnitsQuery.page ?? 1,
+        limit: nextUnitsQuery.limit ?? DEFAULT_PAGE_SIZE,
+        q: nextUnitsQuery.q,
+        isActive: nextUnitsQuery.isActive,
+        managingAgencyId: nextUnitsQuery.managingAgencyId,
+        sortBy: nextUnitsQuery.sortBy,
+        sortDirection: nextUnitsQuery.sortDirection,
+      },
+      options,
+    );
   }
 
-  function handleUnitsQueryChange(nextUnitsQuery: OrganizationUnitQuery) {
-    applySearch({
-      tab: ADMIN_USERS_TAB.UNITS,
-      page: nextUnitsQuery.page ?? 1,
-      limit: nextUnitsQuery.limit ?? DEFAULT_PAGE_SIZE,
-      q: nextUnitsQuery.q,
-      isActive: nextUnitsQuery.isActive,
-      managingAgencyId: nextUnitsQuery.managingAgencyId,
-      sortBy: nextUnitsQuery.sortBy,
-      sortDirection: nextUnitsQuery.sortDirection,
-    });
-  }
-
-  function handleRolesQueryChange(nextRolesQuery: StaffRoleQuery) {
-    applySearch({
-      tab: ADMIN_USERS_TAB.ROLES,
-      page: nextRolesQuery.page ?? 1,
-      limit: nextRolesQuery.limit ?? DEFAULT_PAGE_SIZE,
-      q: nextRolesQuery.q,
-      isActive: nextRolesQuery.isActive,
-      sortBy: nextRolesQuery.sortBy,
-      sortDirection: nextRolesQuery.sortDirection,
-    });
+  function handleRolesQueryChange(nextRolesQuery: StaffRoleQuery, options?: SearchUpdateOptions) {
+    return applySearch(
+      {
+        page: nextRolesQuery.page ?? 1,
+        limit: nextRolesQuery.limit ?? DEFAULT_PAGE_SIZE,
+        q: nextRolesQuery.q,
+        isActive: nextRolesQuery.isActive,
+        sortBy: nextRolesQuery.sortBy,
+        sortDirection: nextRolesQuery.sortDirection,
+      },
+      options,
+    );
   }
 
   const activeFiltersCount = [
@@ -279,15 +295,15 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
 
   return (
     <section className='admin-page'>
-      <div className='admin-page-heading'>
-        <div>
-          <h1>Người dùng, vai trò &amp; đơn vị</h1>
-          <p className='route-intro'>
-            Quản lý tài khoản nội bộ, tài khoản người đăng ký, vai trò phân quyền và đơn vị công
-            tác.
-          </p>
-        </div>
-        {selectedTab === ADMIN_USERS_TAB.USERS && (
+      {!isUsersTab && (
+        <h1 className='sr-only'>{selectedTab === ADMIN_USERS_TAB.ROLES ? 'Vai trò' : 'Đơn vị'}</h1>
+      )}
+      {isUsersTab && (
+        <div className='admin-page-heading'>
+          <div>
+            <h1>Người dùng</h1>
+            <p className='route-intro'>Quản lý tài khoản nội bộ và tài khoản người đăng ký.</p>
+          </div>
           <div className='admin-actions'>
             <Button
               type='button'
@@ -299,290 +315,272 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
               Tạo tài khoản nội bộ
             </Button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      <Tabs value={selectedTab} onValueChange={changeTab}>
-        <TabsList aria-label='Phân hệ quản lý người dùng, vai trò và đơn vị'>
-          <TabsTrigger value={ADMIN_USERS_TAB.USERS}>Người dùng</TabsTrigger>
-          <TabsTrigger value={ADMIN_USERS_TAB.ROLES}>Vai trò</TabsTrigger>
-          <TabsTrigger value={ADMIN_USERS_TAB.UNITS}>Đơn vị</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value={ADMIN_USERS_TAB.USERS}>
-          <div className='admin-page'>
-            <form
-              className='admin-form filter-card admin-filter-panel'
-              onSubmit={(event) => {
-                event.preventDefault();
-                applySearch({
-                  ...draftFilters,
-                  tab: 'users',
-                  page: 1,
-                });
-              }}
-            >
-              <div className='admin-filters'>
-                <FormField
-                  label='Tìm họ tên, email hoặc số điện thoại'
-                  htmlFor='admin-users-q'
-                  className='admin-filter-field'
-                  data-filter-width='search'
-                >
-                  <Input
-                    id='admin-users-q'
-                    value={draftFilters.q ?? ''}
-                    placeholder='Nhập tên, email hoặc điện thoại…'
-                    onChange={(event) =>
-                      setDraftFilters((old) => ({
-                        ...old,
-                        q: event.target.value || undefined,
-                      }))
-                    }
-                  />
-                </FormField>
-
-                <FormField
-                  label='Loại tài khoản'
-                  htmlFor='admin-users-kind'
-                  className='admin-filter-field'
-                  data-filter-width='status'
-                >
-                  <Combobox
-                    value={draftFilters.kind ?? ALL}
-                    onValueChange={(value) =>
-                      setDraftFilters((old) => ({
-                        ...old,
-                        kind:
-                          value === ALL
-                            ? undefined
-                            : (value as typeof USER_KIND.STAFF | typeof USER_KIND.REGISTRANT),
-                      }))
-                    }
-                  >
-                    <ComboboxAnchor>
-                      <ComboboxInput id='admin-users-kind' placeholder='Tất cả loại tài khoản' />
-                      <ComboboxTrigger aria-label='Mở danh sách loại tài khoản' />
-                    </ComboboxAnchor>
-                    <ComboboxContent>
-                      <ComboboxEmpty>Không tìm thấy loại tài khoản.</ComboboxEmpty>
-                      <ComboboxItem value={ALL}>Tất cả loại tài khoản</ComboboxItem>
-                      <ComboboxItem value={USER_KIND.STAFF}>
-                        Nội bộ (cán bộ / giám khảo)
-                      </ComboboxItem>
-                      <ComboboxItem value={USER_KIND.REGISTRANT}>Người đăng ký</ComboboxItem>
-                    </ComboboxContent>
-                  </Combobox>
-                </FormField>
-
-                <FormField
-                  label='Trạng thái hoạt động'
-                  htmlFor='admin-users-status'
-                  className='admin-filter-field'
-                  data-filter-width='status'
-                >
-                  <Combobox
-                    value={
-                      draftFilters.isActive === undefined ? ALL : String(draftFilters.isActive)
-                    }
-                    onValueChange={(value) =>
-                      setDraftFilters((old) => ({
-                        ...old,
-                        isActive: value === ALL ? undefined : value === 'true',
-                      }))
-                    }
-                  >
-                    <ComboboxAnchor>
-                      <ComboboxInput id='admin-users-status' placeholder='Tất cả trạng thái' />
-                      <ComboboxTrigger aria-label='Mở danh sách trạng thái hoạt động' />
-                    </ComboboxAnchor>
-                    <ComboboxContent>
-                      <ComboboxEmpty>Không tìm thấy trạng thái.</ComboboxEmpty>
-                      <ComboboxItem value={ALL}>Tất cả trạng thái</ComboboxItem>
-                      <ComboboxItem value='true'>Đang hoạt động</ComboboxItem>
-                      <ComboboxItem value='false'>Đã khóa</ComboboxItem>
-                    </ComboboxContent>
-                  </Combobox>
-                </FormField>
-
-                <div className='admin-actions admin-filter-actions'>
-                  <Button type='submit'>Áp dụng</Button>
-                  <Button
-                    type='button'
-                    variant='secondary'
-                    aria-expanded={showAdvanced}
-                    aria-controls='admin-users-advanced'
-                    onClick={() => setShowAdvanced((open) => !open)}
-                  >
-                    <Filter className='size-4' aria-hidden='true' />
-                    <span>Bộ lọc khác</span>
-                    {activeFiltersCount > 0 && (
-                      <span className='admin-filter-count'>{activeFiltersCount}</span>
-                    )}
-                  </Button>
-                  {activeFiltersCount > 0 && (
-                    <Button
-                      type='button'
-                      variant='secondary'
-                      onClick={() =>
-                        applySearch({
-                          tab: 'users',
-                          page: 1,
-                          limit: appliedSearch.limit ?? DEFAULT_PAGE_SIZE,
-                        })
-                      }
-                    >
-                      <RotateCcw className='size-4' aria-hidden='true' />
-                      <span>Xóa bộ lọc</span>
-                    </Button>
-                  )}
-                  <Button
-                    type='button'
-                    variant='secondary'
-                    loading={usersQuery.isFetching}
-                    disabled={usersQuery.isFetching}
-                    onClick={() => void usersQuery.refetch()}
-                  >
-                    Tải lại
-                  </Button>
-                </div>
-              </div>
-
-              <div
-                id='admin-users-advanced'
-                hidden={!showAdvanced}
-                className='advanced-filter-grid'
+      {isUsersTab && (
+        <div className='admin-page'>
+          <form
+            className='admin-form filter-card admin-filter-panel'
+            onSubmit={(event) => {
+              event.preventDefault();
+              searchAction.submit({
+                ...draftFilters,
+                page: 1,
+              });
+            }}
+          >
+            <div className='admin-filters'>
+              <FormField
+                label='Tìm họ tên, email hoặc số điện thoại'
+                htmlFor='admin-users-q'
+                className='admin-filter-field'
+                data-filter-width='search'
               >
-                <FormField label='Vai trò nội bộ' htmlFor='admin-users-role'>
-                  <Combobox
-                    value={draftFilters.roleId ?? ALL}
-                    onValueChange={(value) =>
-                      setDraftFilters((old) => ({
-                        ...old,
-                        roleId: value === ALL ? undefined : value,
-                      }))
-                    }
-                  >
-                    <ComboboxAnchor>
-                      <ComboboxInput id='admin-users-role' placeholder='Tất cả vai trò' />
-                      <ComboboxTrigger aria-label='Mở danh sách vai trò nội bộ' />
-                    </ComboboxAnchor>
-                    <ComboboxContent>
-                      <ComboboxEmpty>Không tìm thấy vai trò phù hợp.</ComboboxEmpty>
-                      <ComboboxItem value={ALL}>Tất cả vai trò</ComboboxItem>
-                      {roles.map((role) => (
-                        <ComboboxItem key={role.id} value={role.id}>
-                          {role.name} ({role.code})
-                        </ComboboxItem>
-                      ))}
-                    </ComboboxContent>
-                  </Combobox>
-                </FormField>
+                <Input
+                  id='admin-users-q'
+                  value={draftFilters.q ?? ''}
+                  placeholder='Nhập tên, email hoặc điện thoại…'
+                  onChange={(event) =>
+                    setDraftFilters((old) => ({
+                      ...old,
+                      q: event.target.value || undefined,
+                    }))
+                  }
+                />
+              </FormField>
 
-                <FormField label='Quyền nội bộ' htmlFor='admin-users-permission'>
-                  <Combobox
-                    value={draftFilters.permission ?? ALL}
-                    onValueChange={(value) =>
-                      setDraftFilters((old) => ({
-                        ...old,
-                        permission: value === ALL ? undefined : (value as StaffPermission),
-                      }))
-                    }
-                  >
-                    <ComboboxAnchor>
-                      <ComboboxInput id='admin-users-permission' placeholder='Tất cả quyền' />
-                      <ComboboxTrigger aria-label='Mở danh sách quyền nội bộ' />
-                    </ComboboxAnchor>
-                    <ComboboxContent>
-                      <ComboboxEmpty>Không tìm thấy quyền phù hợp.</ComboboxEmpty>
-                      <ComboboxItem value={ALL}>Tất cả quyền</ComboboxItem>
-                      {permissions.map((permission) => (
-                        <ComboboxItem key={permission} value={permission}>
-                          {STAFF_PERMISSION_LABELS[permission]} ({permission})
-                        </ComboboxItem>
-                      ))}
-                    </ComboboxContent>
-                  </Combobox>
-                </FormField>
+              <FormField
+                label='Loại tài khoản'
+                htmlFor='admin-users-kind'
+                className='admin-filter-field'
+                data-filter-width='status'
+              >
+                <Combobox
+                  value={draftFilters.kind ?? ALL}
+                  onValueChange={(value) =>
+                    setDraftFilters((old) => ({
+                      ...old,
+                      kind:
+                        value === ALL
+                          ? undefined
+                          : (value as typeof USER_KIND.STAFF | typeof USER_KIND.REGISTRANT),
+                    }))
+                  }
+                >
+                  <ComboboxAnchor>
+                    <ComboboxInput id='admin-users-kind' placeholder='Tất cả loại tài khoản' />
+                    <ComboboxTrigger aria-label='Mở danh sách loại tài khoản' />
+                  </ComboboxAnchor>
+                  <ComboboxContent>
+                    <ComboboxEmpty>Không tìm thấy loại tài khoản.</ComboboxEmpty>
+                    <ComboboxItem value={ALL}>Tất cả loại tài khoản</ComboboxItem>
+                    <ComboboxItem value={USER_KIND.STAFF}>Nội bộ (cán bộ / giám khảo)</ComboboxItem>
+                    <ComboboxItem value={USER_KIND.REGISTRANT}>Người đăng ký</ComboboxItem>
+                  </ComboboxContent>
+                </Combobox>
+              </FormField>
 
-                <FormField label='Đơn vị công tác' htmlFor='admin-users-unit'>
-                  <Combobox
-                    value={draftFilters.organizationUnitId ?? ALL}
-                    onValueChange={(value) =>
-                      setDraftFilters((old) => ({
-                        ...old,
-                        organizationUnitId: value === ALL ? undefined : value,
-                      }))
-                    }
-                  >
-                    <ComboboxAnchor>
-                      <ComboboxInput id='admin-users-unit' placeholder='Tất cả đơn vị' />
-                      <ComboboxTrigger aria-label='Mở danh sách đơn vị công tác' />
-                    </ComboboxAnchor>
-                    <ComboboxContent>
-                      <ComboboxEmpty>Không tìm thấy đơn vị phù hợp.</ComboboxEmpty>
-                      <ComboboxItem value={ALL}>Tất cả đơn vị</ComboboxItem>
-                      {missingSelectedUnit && draftFilters.organizationUnitId && (
-                        <ComboboxItem value={draftFilters.organizationUnitId}>
-                          Mã đơn vị: {draftFilters.organizationUnitId}
-                        </ComboboxItem>
-                      )}
-                      {units.map((unit) => (
-                        <ComboboxItem key={unit.id} value={unit.id}>
-                          {unit.name}
-                          {unit.isActive ? '' : ' (ngừng nhận tài khoản mới)'}
-                        </ComboboxItem>
-                      ))}
-                    </ComboboxContent>
-                  </Combobox>
-                </FormField>
+              <FormField
+                label='Trạng thái hoạt động'
+                htmlFor='admin-users-status'
+                className='admin-filter-field'
+                data-filter-width='status'
+              >
+                <Combobox
+                  value={draftFilters.isActive === undefined ? ALL : String(draftFilters.isActive)}
+                  onValueChange={(value) =>
+                    setDraftFilters((old) => ({
+                      ...old,
+                      isActive: value === ALL ? undefined : value === 'true',
+                    }))
+                  }
+                >
+                  <ComboboxAnchor>
+                    <ComboboxInput id='admin-users-status' placeholder='Tất cả trạng thái' />
+                    <ComboboxTrigger aria-label='Mở danh sách trạng thái hoạt động' />
+                  </ComboboxAnchor>
+                  <ComboboxContent>
+                    <ComboboxEmpty>Không tìm thấy trạng thái.</ComboboxEmpty>
+                    <ComboboxItem value={ALL}>Tất cả trạng thái</ComboboxItem>
+                    <ComboboxItem value='true'>Đang hoạt động</ComboboxItem>
+                    <ComboboxItem value='false'>Đã khóa</ComboboxItem>
+                  </ComboboxContent>
+                </Combobox>
+              </FormField>
 
-                <FormField label='Trạng thái xác thực' htmlFor='admin-users-verified'>
-                  <Combobox
-                    value={
-                      draftFilters.verified === undefined ? ALL : String(draftFilters.verified)
-                    }
-                    onValueChange={(value) =>
-                      setDraftFilters((old) => ({
-                        ...old,
-                        verified: value === ALL ? undefined : value === 'true',
-                      }))
-                    }
-                  >
-                    <ComboboxAnchor>
-                      <ComboboxInput id='admin-users-verified' placeholder='Tất cả' />
-                      <ComboboxTrigger aria-label='Mở danh sách trạng thái xác thực' />
-                    </ComboboxAnchor>
-                    <ComboboxContent>
-                      <ComboboxEmpty>Không tìm thấy trạng thái xác thực.</ComboboxEmpty>
-                      <ComboboxItem value={ALL}>Tất cả</ComboboxItem>
-                      <ComboboxItem value='true'>Đã xác thực</ComboboxItem>
-                      <ComboboxItem value='false'>Chưa xác thực</ComboboxItem>
-                    </ComboboxContent>
-                  </Combobox>
-                </FormField>
-              </div>
-            </form>
-
-            {unitError && (
-              <AlertError title='Chưa tải được danh sách đơn vị' errors={[unitError]} />
-            )}
-            {userError && (
-              <div className='space-y-2'>
-                <AlertError title='Không thể tải danh sách người dùng' errors={[userError]} />
+              <div className='admin-actions admin-filter-actions'>
+            <SearchSubmitButton pending={searchAction.pending} loading={searchAction.loading} />
                 <Button
                   type='button'
                   variant='secondary'
+                  aria-expanded={showAdvanced}
+                  aria-controls='admin-users-advanced'
+                  onClick={() => setShowAdvanced((open) => !open)}
+                >
+                  <Filter className='size-4' aria-hidden='true' />
+                  <span>Bộ lọc khác</span>
+                  {activeFiltersCount > 0 && (
+                    <span className='admin-filter-count'>{activeFiltersCount}</span>
+                  )}
+                </Button>
+                {activeFiltersCount > 0 && (
+                  <Button
+                    type='button'
+                    variant='secondary'
+                    onClick={() =>
+                      applySearch({
+                        page: 1,
+                        limit: appliedSearch.limit ?? DEFAULT_PAGE_SIZE,
+                      })
+                    }
+                  >
+                    <RotateCcw className='size-4' aria-hidden='true' />
+                    <span>Xóa bộ lọc</span>
+                  </Button>
+                )}
+                <Button
+                  type='button'
+                  variant='secondary'
+                  loading={usersQuery.isFetching}
                   disabled={usersQuery.isFetching}
                   onClick={() => void usersQuery.refetch()}
                 >
-                  Thử lại
+                  Tải lại
                 </Button>
               </div>
-            )}
+            </div>
 
-            {usersQuery.isPending && <PageSpin />}
-            {!usersQuery.isPending && !usersQuery.error && users.length === 0 && (
+            <div id='admin-users-advanced' hidden={!showAdvanced} className='advanced-filter-grid'>
+              <FormField label='Vai trò nội bộ' htmlFor='admin-users-role'>
+                <Combobox
+                  value={draftFilters.roleId ?? ALL}
+                  onValueChange={(value) =>
+                    setDraftFilters((old) => ({
+                      ...old,
+                      roleId: value === ALL ? undefined : value,
+                    }))
+                  }
+                >
+                  <ComboboxAnchor>
+                    <ComboboxInput id='admin-users-role' placeholder='Tất cả vai trò' />
+                    <ComboboxTrigger aria-label='Mở danh sách vai trò nội bộ' />
+                  </ComboboxAnchor>
+                  <ComboboxContent>
+                    <ComboboxEmpty>Không tìm thấy vai trò phù hợp.</ComboboxEmpty>
+                    <ComboboxItem value={ALL}>Tất cả vai trò</ComboboxItem>
+                    {roles.map((role) => (
+                      <ComboboxItem key={role.id} value={role.id}>
+                        {role.name} ({role.code})
+                      </ComboboxItem>
+                    ))}
+                  </ComboboxContent>
+                </Combobox>
+              </FormField>
+
+              <FormField label='Quyền nội bộ' htmlFor='admin-users-permission'>
+                <Combobox
+                  value={draftFilters.permission ?? ALL}
+                  onValueChange={(value) =>
+                    setDraftFilters((old) => ({
+                      ...old,
+                      permission: value === ALL ? undefined : (value as StaffPermission),
+                    }))
+                  }
+                >
+                  <ComboboxAnchor>
+                    <ComboboxInput id='admin-users-permission' placeholder='Tất cả quyền' />
+                    <ComboboxTrigger aria-label='Mở danh sách quyền nội bộ' />
+                  </ComboboxAnchor>
+                  <ComboboxContent>
+                    <ComboboxEmpty>Không tìm thấy quyền phù hợp.</ComboboxEmpty>
+                    <ComboboxItem value={ALL}>Tất cả quyền</ComboboxItem>
+                    {permissions.map((permission) => (
+                      <ComboboxItem key={permission} value={permission}>
+                        {STAFF_PERMISSION_LABELS[permission]} ({permission})
+                      </ComboboxItem>
+                    ))}
+                  </ComboboxContent>
+                </Combobox>
+              </FormField>
+
+              <FormField label='Đơn vị công tác' htmlFor='admin-users-unit'>
+                <Combobox
+                  value={draftFilters.organizationUnitId ?? ALL}
+                  onValueChange={(value) =>
+                    setDraftFilters((old) => ({
+                      ...old,
+                      organizationUnitId: value === ALL ? undefined : value,
+                    }))
+                  }
+                >
+                  <ComboboxAnchor>
+                    <ComboboxInput id='admin-users-unit' placeholder='Tất cả đơn vị' />
+                    <ComboboxTrigger aria-label='Mở danh sách đơn vị công tác' />
+                  </ComboboxAnchor>
+                  <ComboboxContent>
+                    <ComboboxEmpty>Không tìm thấy đơn vị phù hợp.</ComboboxEmpty>
+                    <ComboboxItem value={ALL}>Tất cả đơn vị</ComboboxItem>
+                    {missingSelectedUnit && draftFilters.organizationUnitId && (
+                      <ComboboxItem value={draftFilters.organizationUnitId}>
+                        Mã đơn vị: {draftFilters.organizationUnitId}
+                      </ComboboxItem>
+                    )}
+                    {units.map((unit) => (
+                      <ComboboxItem key={unit.id} value={unit.id}>
+                        {unit.name}
+                        {unit.isActive ? '' : ' (ngừng nhận tài khoản mới)'}
+                      </ComboboxItem>
+                    ))}
+                  </ComboboxContent>
+                </Combobox>
+              </FormField>
+
+              <FormField label='Trạng thái xác thực' htmlFor='admin-users-verified'>
+                <Combobox
+                  value={draftFilters.verified === undefined ? ALL : String(draftFilters.verified)}
+                  onValueChange={(value) =>
+                    setDraftFilters((old) => ({
+                      ...old,
+                      verified: value === ALL ? undefined : value === 'true',
+                    }))
+                  }
+                >
+                  <ComboboxAnchor>
+                    <ComboboxInput id='admin-users-verified' placeholder='Tất cả' />
+                    <ComboboxTrigger aria-label='Mở danh sách trạng thái xác thực' />
+                  </ComboboxAnchor>
+                  <ComboboxContent>
+                    <ComboboxEmpty>Không tìm thấy trạng thái xác thực.</ComboboxEmpty>
+                    <ComboboxItem value={ALL}>Tất cả</ComboboxItem>
+                    <ComboboxItem value='true'>Đã xác thực</ComboboxItem>
+                    <ComboboxItem value='false'>Chưa xác thực</ComboboxItem>
+                  </ComboboxContent>
+                </Combobox>
+              </FormField>
+            </div>
+          </form>
+
+          {unitError && <AlertError title='Chưa tải được danh sách đơn vị' errors={[unitError]} />}
+          {userRetry.error && (
+            <div className='space-y-2'>
+              <AlertError title='Không thể tải danh sách người dùng' errors={[userRetry.error]} />
+              <Button
+                type='button'
+                variant='secondary'
+                loading={userRetry.retrying}
+                onClick={() => void userRetry.retry()}
+              >
+                Thử lại
+              </Button>
+            </div>
+          )}
+
+          {(usersQuery.isPending || isClampingUsersPage) && <PageSpin />}
+          {!usersQuery.isPending &&
+            !isClampingUsersPage &&
+            !usersQuery.error &&
+            users.length === 0 && (
               <Card className='admin-table-region empty-card'>
                 <h2>Chưa có người dùng phù hợp</h2>
                 <p className='text-muted text-sm'>
@@ -591,7 +589,10 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
               </Card>
             )}
 
-            {!usersQuery.isPending && !usersQuery.error && users.length > 0 && (
+          {!usersQuery.isPending &&
+            !isClampingUsersPage &&
+            !usersQuery.error &&
+            users.length > 0 && (
               <div
                 className='admin-table-region'
                 role='region'
@@ -604,6 +605,9 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
                   total={usersMeta?.total ?? users.length}
                   page={usersMeta?.page ?? requestedPage}
                   pageSize={pageSize}
+                  fetching={usersQuery.isFetching}
+                  requestedPage={requestedPage}
+                  paginationScope={paginationScope}
                   enableSorting
                   sorting={sorting}
                   onSortingChange={setSorting}
@@ -613,50 +617,61 @@ export function AdminUsersPage({ search: controlledSearch, onSearchChange }: Adm
                 />
               </div>
             )}
-          </div>
-        </TabsContent>
+        </div>
+      )}
 
-        <TabsContent value={ADMIN_USERS_TAB.ROLES}>
-          <StaffRolesPanel
-            enabled={selectedTab === ADMIN_USERS_TAB.ROLES}
-            query={rolesApiQuery}
-            onQueryChange={handleRolesQueryChange}
-            onCreate={mutations.createRole}
-            onUpdate={mutations.updateRole}
-            onDelete={mutations.deleteRole}
+      {selectedTab === ADMIN_USERS_TAB.ROLES && (
+        <StaffRolesPanel
+          enabled={selectedTab === ADMIN_USERS_TAB.ROLES}
+          query={rolesApiQuery}
+          onQueryChange={handleRolesQueryChange}
+          onCreate={mutations.createRole}
+          onUpdate={mutations.updateRole}
+          onDelete={mutations.deleteRole}
+        />
+      )}
+
+      {selectedTab === ADMIN_USERS_TAB.UNITS && (
+        <OrganizationUnitsPanel
+          enabled={selectedTab === ADMIN_USERS_TAB.UNITS}
+          query={unitsApiQuery}
+          onQueryChange={handleUnitsQueryChange}
+          onCreate={mutations.createUnit}
+          onUpdate={mutations.updateUnit}
+        />
+      )}
+
+      {isUsersTab && (
+        <>
+          <UserEditorDialog
+            key={selectedUser?.id ?? (createOpen ? 'new-user' : 'closed-user')}
+            open={createOpen || selectedUser !== null}
+            user={selectedUser}
+            units={units}
+            roles={roles}
+            onOpenChange={(open) => {
+              if (open) return;
+              setCreateOpen(false);
+              setSelectedUser(null);
+            }}
+            onManageUnits={() => void navigate({ to: '/admin/units' })}
+            onManageRoles={() => void navigate({ to: '/admin/roles' })}
+            onCreate={mutations.createUser}
+            onUpdateProfile={mutations.updateProfile}
+            onUpdateAccess={mutations.updateAccess}
+            onUpdateStatus={mutations.updateStatus}
           />
-        </TabsContent>
-
-        <TabsContent value={ADMIN_USERS_TAB.UNITS}>
-          <OrganizationUnitsPanel
-            enabled={selectedTab === ADMIN_USERS_TAB.UNITS}
-            query={unitsApiQuery}
-            onQueryChange={handleUnitsQueryChange}
-            onCreate={mutations.createUnit}
-            onUpdate={mutations.updateUnit}
+          <UserPasswordResetDialog
+            key={passwordResetUser?.id ?? 'closed-password-reset'}
+            open={passwordResetUser !== null}
+            user={passwordResetUser}
+            onOpenChange={(open) => {
+              if (!open) setPasswordResetUser(null);
+            }}
+            onResetPassword={mutations.resetUserPassword}
           />
-        </TabsContent>
-      </Tabs>
-
-      <UserEditorDialog
-        key={selectedUser?.id ?? (createOpen ? 'new-user' : 'closed-user')}
-        open={createOpen || selectedUser !== null}
-        user={selectedUser}
-        units={units}
-        roles={roles}
-        onOpenChange={(open) => {
-          if (open) return;
-          setCreateOpen(false);
-          setSelectedUser(null);
-        }}
-        onManageUnits={() => changeTab(ADMIN_USERS_TAB.UNITS)}
-        onManageRoles={() => changeTab(ADMIN_USERS_TAB.ROLES)}
-        onCreate={mutations.createUser}
-        onUpdateProfile={mutations.updateProfile}
-        onUpdateAccess={mutations.updateAccess}
-        onUpdateStatus={mutations.updateStatus}
-        onResetPassword={mutations.resetUserPassword}
-      />
+        </>
+      )}
     </section>
   );
 }

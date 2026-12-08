@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from '@tanstack/react-form';
 import { Link } from '@tanstack/react-router';
 import { ImageOff } from 'lucide-react';
+import { useRetry } from '@/hooks/use-retry';
 import { CategoryCombobox } from '@/components/category-combobox';
 import { ImagePreviewDialog, type ImagePreviewItem } from '@/components/image-preview-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -20,7 +21,11 @@ import { Label } from '@/components/ui/label';
 import { publicAttachmentUrl } from '../../constants/api';
 import { DEFAULT_PAGE_SIZE, LIST_PAGE_SIZES } from '../../constants/consts';
 import { PUBLIC_PRODUCT_STATUS_LABEL } from '../../constants/product-status';
-import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
+import {
+  useClampPage,
+  usePaginatedList,
+  type SearchUpdateOptions,
+} from '../../hooks/use-paginated-list';
 import { formatDate } from '../../lib/admin-date';
 import {
   normalizePublicProductsSearch,
@@ -36,7 +41,10 @@ import type { PublicProduct } from '../../types/public';
 
 interface PublicCatalogPageProps {
   search?: PublicProductsSearch;
-  onSearchChange?: (next: PublicProductsSearch) => void;
+  onSearchChange?: (
+    next: PublicProductsSearch,
+    options?: SearchUpdateOptions,
+  ) => void | Promise<void>;
 }
 
 const DEFAULT_SEARCH: PublicProductsSearch = {
@@ -89,12 +97,17 @@ export function PublicCatalogPage({
     },
     onSubmit: async ({ value }) => {
       const nextQ = value.query.trim();
-      applySearch({
+      const nextSearch = {
         page: 1,
         limit: pageSize,
         q: nextQ || undefined,
         categoryId: value.categoryId || undefined,
-      });
+      };
+      if (onSearchChange) {
+        await onSearchChange(normalizePublicProductsSearch(nextSearch, DEFAULT_PAGE_SIZE));
+      } else {
+        applySearch(nextSearch);
+      }
     },
   });
 
@@ -113,7 +126,13 @@ export function PublicCatalogPage({
   });
   const categories = categoryRequest.data ?? [];
   const rows = (productRequest.data?.data ?? []).filter(isSeoEligibleProduct);
-  const productError = errorText(productRequest.error);
+  const {
+    error: productError,
+    retrying,
+    retry,
+  } = useRetry(errorText(productRequest.error), () =>
+    Promise.all([categoryRequest.refetch(), productRequest.refetch()]),
+  );
   const categoryError = errorText(categoryRequest.error);
   const hasAppliedFilters = Boolean(appliedSearch.q || appliedSearch.categoryId);
   const meta = productRequest.data?.meta ?? {
@@ -187,9 +206,13 @@ export function PublicCatalogPage({
               </div>
             )}
           </searchForm.Field>
-          <Button type='submit' disabled={loading}>
-            Tìm kiếm
-          </Button>
+          <searchForm.Subscribe selector={(state) => state.isSubmitting}>
+            {(isSubmitting) => (
+              <Button type='submit' disabled={loading} loading={isSubmitting}>
+                Tìm kiếm
+              </Button>
+            )}
+          </searchForm.Subscribe>
         </form>
         {/* <p className='lookup-hint'>Kết quả chỉ cập nhật sau khi bạn nhấn “Tìm kiếm”.</p> */}
         {categoryError && (
@@ -200,7 +223,7 @@ export function PublicCatalogPage({
         <p className='sr-only' role='status'>
           {loading ? 'Đang tải hồ sơ…' : productError ? '' : `${meta.total} hồ sơ`}
         </p>
-        {!loading && productError && (
+        {(!loading || retrying) && productError && (
           <div className='state-panel state-panel-error' role='alert'>
             <div className='state-panel-copy'>
               <p className='state-eyebrow'>TẠM THỜI GIÁN ĐOẠN KẾT NỐI</p>
@@ -208,19 +231,13 @@ export function PublicCatalogPage({
               <p>Hệ thống tra cứu đang tạm thời không phản hồi. Vui lòng thử tải lại.</p>
             </div>
             <div className='state-actions'>
-              <Button
-                type='button'
-                onClick={() => {
-                  void categoryRequest.refetch();
-                  void productRequest.refetch();
-                }}
-              >
+              <Button type='button' loading={retrying} onClick={() => void retry()}>
                 Thử lại
               </Button>
             </div>
           </div>
         )}
-        {loading && (
+        {loading && !retrying && (
           <div className='record-list-skeleton' aria-hidden='true'>
             {Array.from({ length: 4 }, (_, index) => (
               <div className='record-row skeleton-record' key={index}>
@@ -349,7 +366,7 @@ export function PublicCatalogPage({
                 readOnly
                 className='w-32'
               >
-                <ComboboxAnchor className='h-9 min-h-9 w-32'>
+                <ComboboxAnchor className='w-32'>
                   <ComboboxInput aria-label='Số hồ sơ mỗi trang' />
                   <ComboboxTrigger />
                 </ComboboxAnchor>

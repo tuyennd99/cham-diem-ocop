@@ -12,12 +12,12 @@ export default function AlertError({
 }) {
   return (
     <Alert variant='destructive' className={className}>
-      <AlertCircleIcon />
-      <AlertTitle>{title || 'Something went wrong.'}</AlertTitle>
+      <AlertCircleIcon aria-hidden='true' />
+      <AlertTitle>{title || 'Đã xảy ra lỗi.'}</AlertTitle>
       <AlertDescription>
         <ul className='list-inside list-disc text-sm'>
-          {Array.from(new Set(errors)).map((error, index) => (
-            <li key={index}>{error}</li>
+          {Array.from(new Set(errors)).map((error) => (
+            <li key={error}>{error}</li>
           ))}
         </ul>
       </AlertDescription>

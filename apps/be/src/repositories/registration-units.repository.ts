@@ -1,6 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import {
+  computePaginationSkip,
+  MAX_PAGINATION_LIMIT,
+} from '../dtos/common.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { REGISTRATION_UNIT_SELECT } from '../prisma/selects';
+
+export interface RegistrationUnitListQuery {
+  page?: number;
+  limit?: number;
+}
 
 export interface RegistrationUnitInput {
   entityName: string;
@@ -17,12 +26,22 @@ export interface RegistrationUnitInput {
 export class RegistrationUnitsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(registrantId: string) {
-    return this.prisma.registrationUnit.findMany({
-      where: { registrantId },
-      orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
-      select: REGISTRATION_UNIT_SELECT,
-    });
+  async list(registrantId: string, query: RegistrationUnitListQuery = {}) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? MAX_PAGINATION_LIMIT;
+    const skip = computePaginationSkip(page, limit);
+    const where = { registrantId };
+    const [data, total] = await Promise.all([
+      this.prisma.registrationUnit.findMany({
+        where,
+        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+        skip,
+        take: limit,
+        select: REGISTRATION_UNIT_SELECT,
+      }),
+      this.prisma.registrationUnit.count({ where }),
+    ]);
+    return { data, total };
   }
 
   async create(registrantId: string, input: RegistrationUnitInput) {

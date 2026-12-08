@@ -1,9 +1,13 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import {
   STAFF_PERMISSION,
   USER_KIND,
   type StaffPermission,
 } from '@ocop/shared';
+import { AdminProductsController } from '../controllers/admin-products.controller';
+import { MyProductsController } from '../controllers/my-products.controller';
+import { RoleGuard } from '../guards/role.guard';
 import type { AdminScoringRepository } from '../repositories/admin/admin-scoring.repository';
 import type { AuthenticatedPrincipal } from '../types/auth';
 import { PrintDataService } from './print-data.service';
@@ -42,6 +46,7 @@ describe('PrintDataService', () => {
     const scoring = {
       findProductRegistrationPrintData: jest.fn(),
       findProductResultsPrintData: jest.fn(),
+      findProductBlankCriteriaPrintData: jest.fn(),
       findCriteriaSetPrintData: jest.fn(),
       findEvaluationPrintData: jest.fn(),
     };
@@ -200,5 +205,119 @@ describe('PrintDataService', () => {
     await expect(
       service.productResultsPrintData('missing', manager),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('scopes product blank criteria print data strictly to owner or staff viewer/manager and never exposes evaluation data', async () => {
+    const { service, scoring } = createHarness();
+    const manager = makePrincipal(USER_KIND.STAFF, [
+      STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+    ]);
+    const viewer = makePrincipal(USER_KIND.STAFF, [
+      STAFF_PERMISSION.ADMIN_VIEW,
+    ]);
+    const scorerOnly = makePrincipal(USER_KIND.STAFF, [
+      STAFF_PERMISSION.PRODUCT_SCORE,
+    ]);
+    const registrant = makePrincipal(USER_KIND.REGISTRANT, [], 'owner-1');
+
+    const blankPayload = {
+      kind: 'BLANK_CRITERIA',
+      criteriaSet: { id: 'cs-1', categoryId: 'fresh-produce' },
+      product: { id: 'prod-1', name: 'Cam sành', categoryId: 'fresh-produce' },
+    };
+    scoring.findProductBlankCriteriaPrintData.mockResolvedValueOnce(
+      blankPayload,
+    );
+
+    const mine = await service.myProductCriteriaPrintData('prod-1', 'owner-1');
+    expect(mine).toEqual(blankPayload);
+    expect(mine).not.toHaveProperty('judge');
+    expect(mine).not.toHaveProperty('total');
+    expect(scoring.findProductBlankCriteriaPrintData).toHaveBeenCalledWith(
+      'prod-1',
+      { canManage: false, canView: false, registrantId: 'owner-1' },
+    );
+
+    scoring.findProductBlankCriteriaPrintData.mockResolvedValueOnce(null);
+    await expect(
+      service.myProductCriteriaPrintData('other-owner-prod', 'owner-1'),
+    ).rejects.toThrow(NotFoundException);
+
+    scoring.findProductBlankCriteriaPrintData.mockResolvedValueOnce(
+      blankPayload,
+    );
+    await expect(
+      service.productCriteriaPrintData('prod-1', viewer),
+    ).resolves.toEqual(blankPayload);
+    expect(scoring.findProductBlankCriteriaPrintData).toHaveBeenLastCalledWith(
+      'prod-1',
+      { canManage: false, canView: true },
+    );
+
+    scoring.findProductBlankCriteriaPrintData.mockResolvedValueOnce(
+      blankPayload,
+    );
+    await expect(
+      service.productCriteriaPrintData('prod-1', manager),
+    ).resolves.toEqual(blankPayload);
+    expect(scoring.findProductBlankCriteriaPrintData).toHaveBeenLastCalledWith(
+      'prod-1',
+      { canManage: true, canView: false },
+    );
+
+    await expect(
+      service.productCriteriaPrintData('prod-1', scorerOnly),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.productCriteriaPrintData('prod-1', registrant),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('configures controller guards so REGISTRANT accesses /my/products/:id/criteria/print-data and STAFF VIEW/MANAGER accesses /admin/products/:id/criteria/print-data', () => {
+    const guard = new RoleGuard(new Reflector());
+    const myCtx = (user: AuthenticatedPrincipal) =>
+      ({
+        getHandler: () =>
+          Reflect.get(
+            MyProductsController.prototype,
+            'criteriaPrintData',
+          ) as object,
+        getClass: () => MyProductsController,
+        switchToHttp: () => ({ getRequest: () => ({ user }) }),
+      }) as never;
+    const adminCtx = (user: AuthenticatedPrincipal) =>
+      ({
+        getHandler: () =>
+          Reflect.get(
+            AdminProductsController.prototype,
+            'criteriaPrintData',
+          ) as object,
+        getClass: () => AdminProductsController,
+        switchToHttp: () => ({ getRequest: () => ({ user }) }),
+      }) as never;
+
+    const owner = makePrincipal(USER_KIND.REGISTRANT, [], 'owner-1');
+    const chairOnly = makePrincipal(USER_KIND.STAFF, [
+      STAFF_PERMISSION.ADMIN_VIEW,
+    ]);
+    const managerOnly = makePrincipal(USER_KIND.STAFF, [
+      STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+    ]);
+    const judgeOnly = makePrincipal(USER_KIND.STAFF, [
+      STAFF_PERMISSION.PRODUCT_SCORE,
+    ]);
+
+    expect(guard.canActivate(myCtx(owner))).toBe(true);
+    expect(() => guard.canActivate(myCtx(chairOnly))).toThrow(
+      ForbiddenException,
+    );
+    expect(guard.canActivate(adminCtx(chairOnly))).toBe(true);
+    expect(guard.canActivate(adminCtx(managerOnly))).toBe(true);
+    expect(() => guard.canActivate(adminCtx(judgeOnly))).toThrow(
+      ForbiddenException,
+    );
+    expect(() => guard.canActivate(adminCtx(owner))).toThrow(
+      ForbiddenException,
+    );
   });
 });

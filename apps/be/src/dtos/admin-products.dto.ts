@@ -164,6 +164,23 @@ export class AdminProductQueryDto {
   sortDirection?: SortDirection;
 }
 
+export class ProductHistoryQueryDto {
+  @ApiPropertyOptional({ minimum: 1, maximum: 20, default: 5 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  limit = 5;
+
+  @ApiPropertyOptional({ maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  cursor?: string;
+}
+
 export class AdminProductCreateDto extends ProductWriteDto {
   @ApiProperty({ maxLength: 100 })
   @Transform(trimText)

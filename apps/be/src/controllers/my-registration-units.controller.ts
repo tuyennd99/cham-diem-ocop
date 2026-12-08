@@ -8,26 +8,34 @@ import {
   Param,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import { USER_KIND } from '@ocop/shared';
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { ResponseMessage } from '../decorators/response-message.decorator';
 import { UserKinds } from '../decorators/user-kind.decorator';
-import { RegistrationUnitWriteDto } from '../dtos/products.dto';
+import {
+  MyRegistrationUnitsQueryDto,
+  RegistrationUnitWriteDto,
+} from '../dtos/products.dto';
 import { RegistrationUnitsService } from '../services/registration-units.service';
 import type { AccessTokenPayload } from '../types/auth';
 
 @ApiTags('My registration units')
 @ApiBearerAuth()
+@ApiExtraModels(MyRegistrationUnitsQueryDto)
 @UserKinds(USER_KIND.REGISTRANT)
 @Controller('my/registration-units')
 export class MyRegistrationUnitsController {
   constructor(private readonly service: RegistrationUnitsService) {}
 
   @Get()
-  list(@CurrentUser() user: AccessTokenPayload) {
-    return this.service.list(user.sub);
+  list(
+    @CurrentUser() user: AccessTokenPayload,
+    @Query() query?: MyRegistrationUnitsQueryDto,
+  ) {
+    return this.service.list(user.sub, query);
   }
 
   @Post()

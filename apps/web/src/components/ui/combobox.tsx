@@ -60,6 +60,19 @@ function extractComboboxItems(
   return map;
 }
 
+interface ComboboxOptionItem {
+  value: string;
+  label: string;
+}
+
+type ComboboxComponent = {
+  <Multiple extends boolean = false>(
+    props: ComboboxPrimitive.ComboboxRootProps<Multiple> & {
+      options?: readonly ComboboxOptionItem[];
+    },
+  ): React.ReactElement | null;
+};
+
 const Combobox = (({
   className,
   value,
@@ -76,9 +89,12 @@ const Combobox = (({
   disabled,
   readOnly,
   manualFiltering,
+  options,
   children,
   ...props
-}: React.ComponentProps<typeof ComboboxPrimitive.Root>) => {
+}: React.ComponentProps<typeof ComboboxPrimitive.Root> & {
+  options?: readonly ComboboxOptionItem[];
+}) => {
   const isMultiple = Boolean(multiple);
   const isDisabled = Boolean(disabled);
   const isReadOnly = Boolean(readOnly);
@@ -93,7 +109,16 @@ const Combobox = (({
   const currentValue = value !== undefined ? value : internalValue;
   const activeSearchQuery = inputValueProp !== undefined ? inputValueProp : searchQuery;
 
-  const itemsMap = React.useMemo(() => extractComboboxItems(children), [children]);
+  const itemsMap = React.useMemo(() => {
+    if (options) {
+      const map = new Map<string, string>();
+      for (const option of options) {
+        map.set(option.value, option.label || option.value);
+      }
+      return map;
+    }
+    return extractComboboxItems(children);
+  }, [options, children]);
 
   const selectedLabel = React.useMemo(() => {
     if (isMultiple || typeof currentValue !== 'string' || !currentValue) return '';
@@ -243,7 +268,7 @@ const Combobox = (({
       </ComboboxPrimitive.Root>
     </ComboboxUiContext.Provider>
   );
-}) as ComboboxPrimitive.ComboboxRootComponentProps;
+}) as ComboboxComponent;
 
 function ComboboxLabel({
   className,
@@ -339,18 +364,20 @@ function ComboboxInput({
 function ComboboxTrigger({
   className,
   children,
+  'aria-label': ariaLabel = 'Mở danh sách lựa chọn',
   ...props
 }: React.ComponentProps<typeof ComboboxPrimitive.Trigger>) {
   return (
     <ComboboxPrimitive.Trigger
       data-slot='combobox-trigger'
+      aria-label={ariaLabel}
       className={cn(
         'border-input text-muted-foreground hover:text-foreground/80 flex shrink-0 items-center justify-center rounded-r-md bg-transparent transition-colors focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
       {...props}
     >
-      {children || <ChevronDown className='size-4 opacity-60' />}
+      {children || <ChevronDown className='size-4' aria-hidden='true' />}
     </ComboboxPrimitive.Trigger>
   );
 }
@@ -389,6 +416,7 @@ function ComboboxBadgeItem({
   children,
   ...props
 }: React.ComponentProps<typeof ComboboxPrimitive.BadgeItem>) {
+  const itemLabel = getNodeText(children).trim();
   return (
     <ComboboxPrimitive.BadgeItem
       data-slot='combobox-badge-item'
@@ -401,9 +429,10 @@ function ComboboxBadgeItem({
       <span className='text-secondary-foreground truncate text-[13px]'>{children}</span>
       <ComboboxPrimitive.BadgeItemDelete
         data-slot='combobox-badge-item-delete'
+        aria-label={itemLabel ? `Xóa ${itemLabel}` : 'Xóa lựa chọn'}
         className='ring-offset-background focus-visible:ring-ring data-highlighted:bg-destructive shrink-0 rounded p-0.5 opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:outline-hidden'
       >
-        <X className='size-3' />
+        <X className='size-3' aria-hidden='true' />
       </ComboboxPrimitive.BadgeItemDelete>
     </ComboboxPrimitive.BadgeItem>
   );
@@ -541,7 +570,7 @@ function ComboboxItem({
           outset ? 'right-2' : 'left-2',
         )}
       >
-        <Check className='size-4' />
+        <Check className='size-4' aria-hidden='true' />
       </ComboboxPrimitive.ItemIndicator>
       <ComboboxPrimitive.ItemText className='min-w-0 flex-1 truncate'>
         {children}

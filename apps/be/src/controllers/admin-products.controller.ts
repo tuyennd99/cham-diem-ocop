@@ -18,7 +18,10 @@ import { Throttle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
 import { CurrentUser } from '../decorators/current-user.decorator';
-import { Permissions } from '../decorators/permissions.decorator';
+import {
+  Permissions,
+  PermissionsAny,
+} from '../decorators/permissions.decorator';
 import { ResponseMessage } from '../decorators/response-message.decorator';
 import {
   AddProductJudgeAssignmentDto,
@@ -27,6 +30,7 @@ import {
   AdminProductUpdateDto,
   ApproveProductDto,
   ProductMutationReasonDto,
+  ProductHistoryQueryDto,
   PublishProductResultsDto,
   RemoveProductJudgeAssignmentDto,
   ReopenEvaluationDto,
@@ -95,6 +99,24 @@ export class AdminProductsController {
     );
   }
 
+  @Get(':id/history/:kind')
+  @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
+  history(
+    @Param('id') id: string,
+    @Param('kind') kind: string,
+    @Query() query: ProductHistoryQueryDto,
+    @CurrentUser() principal: AuthenticatedPrincipal,
+  ) {
+    return this.adminProducts.productHistory(
+      id,
+      kind,
+      query,
+      principal.staffPermissions.includes(
+        STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+      ),
+    );
+  }
+
   @Get(':id/registration-print-data')
   @Permissions(STAFF_PERMISSION.ADMIN_VIEW)
   registrationPrintData(
@@ -111,6 +133,19 @@ export class AdminProductsController {
     @CurrentUser() principal: AuthenticatedPrincipal,
   ) {
     return this.printData.productResultsPrintData(id, principal);
+  }
+
+  @Get(':id/criteria/print-data')
+  @Permissions()
+  @PermissionsAny(
+    STAFF_PERMISSION.ADMIN_VIEW,
+    STAFF_PERMISSION.PRODUCT_WRITE_ON_BEHALF,
+  )
+  criteriaPrintData(
+    @Param('id') id: string,
+    @CurrentUser() principal: AuthenticatedPrincipal,
+  ) {
+    return this.printData.productCriteriaPrintData(id, principal);
   }
 
   @Get(':id/attachments')

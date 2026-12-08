@@ -94,17 +94,17 @@ const ORGANIZATION_UNIT_ORDER_BY: Record<
   ],
   [ORGANIZATION_UNIT_SORT_BY.MANAGING_AGENCY]: (dir = SORT_DIRECTION.ASC) => [
     { managingAgency: { name: dir } },
-    { order: SORT_DIRECTION.ASC },
+    { name: SORT_DIRECTION.ASC },
     { id: SORT_DIRECTION.ASC },
   ],
   [ORGANIZATION_UNIT_SORT_BY.DESCRIPTION]: (dir = SORT_DIRECTION.ASC) => [
     { description: { sort: dir, nulls: 'last' } },
-    { order: SORT_DIRECTION.ASC },
+    { name: SORT_DIRECTION.ASC },
     { id: SORT_DIRECTION.ASC },
   ],
   [ORGANIZATION_UNIT_SORT_BY.IS_ACTIVE]: (dir = SORT_DIRECTION.ASC) => [
     { isActive: dir },
-    { order: SORT_DIRECTION.ASC },
+    { name: SORT_DIRECTION.ASC },
     { id: SORT_DIRECTION.ASC },
   ],
   [ORGANIZATION_UNIT_SORT_BY.ORDER]: (dir = SORT_DIRECTION.ASC) => [
@@ -114,7 +114,7 @@ const ORGANIZATION_UNIT_ORDER_BY: Record<
 };
 
 const DEFAULT_ORGANIZATION_UNIT_ORDER_BY: Prisma.OrganizationUnitOrderByWithRelationInput[] =
-  [{ order: SORT_DIRECTION.ASC }, { id: SORT_DIRECTION.ASC }];
+  [{ name: SORT_DIRECTION.ASC }, { id: SORT_DIRECTION.ASC }];
 
 const adminUserSelect = {
   id: true,

@@ -68,6 +68,20 @@ export function useRegistrationPrintData(
   });
 }
 
+export function useProductCriteriaPrintData(
+  mode: typeof PRODUCT_WORKSPACE_MODE.ADMIN | typeof PRODUCT_WORKSPACE_MODE.OWNER,
+  productId: string,
+) {
+  return useQuery({
+    queryKey: queryKeys.scoringPrint.productCriteriaPrintData(mode, productId),
+    queryFn: () =>
+      mode === PRODUCT_WORKSPACE_MODE.ADMIN
+        ? scoringPrintApi.adminCriteriaPrintData(productId)
+        : scoringPrintApi.myCriteriaPrintData(productId),
+    enabled: Boolean(productId),
+  });
+}
+
 export function useResultsPrintData(
   mode: typeof PRODUCT_WORKSPACE_MODE.ADMIN | typeof PRODUCT_WORKSPACE_MODE.OWNER,
   productId: string,

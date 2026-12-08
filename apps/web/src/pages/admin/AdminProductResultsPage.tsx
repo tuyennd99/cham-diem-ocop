@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { useRetry } from '@/hooks/use-retry';
 import AlertError from '@/components/alert-error';
 import PageSpin from '@/components/page-spin';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import {
   ADMIN_PRODUCT_DETAIL_TAB,
   EVALUATION_STATUS,
@@ -68,6 +70,7 @@ export function AdminProductResultsPage({
   const [reopenBusy, setReopenBusy] = useState(false);
   const [reopenError, setReopenError] = useState('');
   const error = errorText(loadError);
+  const retry = useRetry(error, refetch);
 
   const evaluationPrintSearch = {
     ...printSearch,
@@ -89,11 +92,17 @@ export function AdminProductResultsPage({
     }
   }
 
-  if (error) {
+  if (retry.error) {
     return (
       <section className='admin-table-region space-y-2 p-4'>
-        <AlertError title='Không thể tải kết quả chấm' errors={[error]} />
-        <Button type='button' variant='secondary' size='sm' onClick={() => void refetch()}>
+        <AlertError title='Không thể tải kết quả chấm' errors={[retry.error]} />
+        <Button
+          type='button'
+          variant='secondary'
+          size='sm'
+          loading={retry.retrying}
+          onClick={() => void retry.retry()}
+        >
           Thử lại
         </Button>
       </section>
@@ -215,16 +224,16 @@ export function AdminProductResultsPage({
         </div>
       )}
 
-      <Dialog
+      <Sheet
         open={detailEvaluation !== null}
         onOpenChange={(open) => {
           if (!open) setDetailEvaluation(null);
         }}
       >
-        <DialogContent className='admin-dialog' data-admin-ui='true' style={{ maxWidth: '720px' }}>
-          <DialogHeader>
-            <DialogTitle>Chi tiết phiếu chấm: {detailEvaluation?.judge.fullName ?? ''}</DialogTitle>
-            <DialogDescription>
+        <SheetContent side='right' className='admin-dialog sm:max-w-3xl' data-admin-ui='true'>
+          <SheetHeader>
+            <SheetTitle>Chi tiết phiếu chấm: {detailEvaluation?.judge.fullName ?? ''}</SheetTitle>
+            <SheetDescription>
               {detailEvaluation
                 ? `${detailEvaluation.judge.email} · Tổng điểm: ${
                     detailEvaluation.total !== null
@@ -232,29 +241,31 @@ export function AdminProductResultsPage({
                       : 'Chưa có'
                   }`
                 : ''}
-            </DialogDescription>
-          </DialogHeader>
-          {detailEvaluation && (
-            <div className='record-list max-h-[60vh] overflow-y-auto pr-1'>
-              {detailEvaluation.scores.map((score, index) => (
-                <div className='record-row' key={`${score.subCriterion.code}-${index}`}>
-                  <div className='record-main'>
-                    <strong>
-                      {score.subCriterion.criterion.code} · {score.subCriterion.criterion.name}
+            </SheetDescription>
+          </SheetHeader>
+          <SheetBody>
+            {detailEvaluation && (
+              <div className='record-list'>
+                {detailEvaluation.scores.map((score, index) => (
+                  <div className='record-row' key={`${score.subCriterion.code}-${index}`}>
+                    <div className='record-main'>
+                      <strong>
+                        {score.subCriterion.criterion.code} · {score.subCriterion.criterion.name}
+                      </strong>
+                      <p>
+                        {score.subCriterion.code} · {score.option.label}
+                      </p>
+                      {score.note && <p>{score.note}</p>}
+                    </div>
+                    <strong style={{ fontVariantNumeric: 'tabular-nums' }}>
+                      {score.option.points} điểm
                     </strong>
-                    <p>
-                      {score.subCriterion.code} · {score.option.label}
-                    </p>
-                    {score.note && <p>{score.note}</p>}
                   </div>
-                  <strong style={{ fontVariantNumeric: 'tabular-nums' }}>
-                    {score.option.points} điểm
-                  </strong>
-                </div>
-              ))}
-            </div>
-          )}
-          <DialogFooter>
+                ))}
+              </div>
+            )}
+          </SheetBody>
+          <SheetFooter>
             {detailEvaluation?.id && (
               <Button asChild variant='secondary'>
                 <Link
@@ -269,9 +280,9 @@ export function AdminProductResultsPage({
             <Button type='button' variant='outline' onClick={() => setDetailEvaluation(null)}>
               Đóng
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
       <AssignmentActionDialog
         open={reopenTarget !== null}

@@ -26,8 +26,8 @@ function ProductGroupsRoute() {
   return (
     <AdminProductGroupsPage
       search={search}
-      onSearchChange={(next) => {
-        void navigate({ search: next });
+      onSearchChange={(next, options) => {
+        return navigate({ search: next, replace: options?.replace });
       }}
     />
   );

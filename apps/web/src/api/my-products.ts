@@ -1,4 +1,4 @@
-import type { MyProductQuery, MyProductsPaginatedMeta } from '@ocop/shared';
+import type { MyProductQuery, MyProductsPaginatedMeta, RegistrationUnitQuery } from '@ocop/shared';
 import { API } from '../constants/api';
 import { validateProductFile } from '../lib/attachments';
 import type { ProductAttachmentRecord } from '../types/product';
@@ -42,7 +42,8 @@ export const myProductsApi = {
 };
 
 export const myRegistrationUnitsApi = {
-  list: () => requestJson<RegistrationUnitRecord[]>({ url: API.my.registrationUnits }),
+  list: (query: RegistrationUnitQuery = {}) =>
+    requestJson<RegistrationUnitRecord[]>({ url: API.my.registrationUnits, params: query }),
   create: (data: RegistrationUnitWriteInput) =>
     requestJson<RegistrationUnitRecord>({
       url: API.my.registrationUnits,

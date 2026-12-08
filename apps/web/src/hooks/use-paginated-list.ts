@@ -10,11 +10,15 @@ export interface ListSearchState {
   sortDirection?: 'asc' | 'desc';
 }
 
+export interface SearchUpdateOptions {
+  replace?: boolean;
+}
+
 export interface UsePaginatedListOptions<TSearch extends Record<string, any>> {
   /** Controlled search object (e.g. from TanStack Router `Route.useSearch()`). */
   search?: TSearch;
-  /** Callback to update controlled search (e.g. `navigate({ search: next })`). */
-  onSearchChange?: (next: TSearch) => void;
+  /** Callback to update controlled search (e.g. `navigate({ search: next, replace: options?.replace })`). */
+  onSearchChange?: (next: TSearch, options?: SearchUpdateOptions) => void | Promise<void>;
   /** Parser / normalizer to validate incoming search state. */
   parseSearch?: (raw: Record<string, unknown>) => TSearch;
   /** Default search values when uncontrolled. */
@@ -40,10 +44,10 @@ export function usePaginatedList<TSearch extends Record<string, any>>({
   const appliedSearch = controlledSearch ?? fallbackSearch;
 
   const applySearch = useCallback(
-    (next: TSearch) => {
+    (next: TSearch, options?: SearchUpdateOptions) => {
       const normalized = parseSearch ? parseSearch(next as Record<string, unknown>) : next;
       if (onSearchChange) {
-        onSearchChange(normalized);
+        return onSearchChange(normalized, options);
       } else {
         setFallbackSearch(normalized);
       }
@@ -52,36 +56,50 @@ export function usePaginatedList<TSearch extends Record<string, any>>({
   );
 
   const patchSearch = useCallback(
-    (patch: Partial<TSearch>, resetPage = true) => {
-      applySearch({
-        ...appliedSearch,
-        ...(resetPage ? { page: 1 } : {}),
-        ...patch,
-      });
+    (patch: Partial<TSearch>, resetPage = true, options?: SearchUpdateOptions) => {
+      applySearch(
+        {
+          ...appliedSearch,
+          ...(resetPage ? { page: 1 } : {}),
+          ...patch,
+        },
+        options,
+      );
     },
     [appliedSearch, applySearch],
   );
 
   const page = typeof appliedSearch.page === 'number' ? appliedSearch.page : 1;
   const pageSize = typeof appliedSearch.limit === 'number' ? appliedSearch.limit : defaultPageSize;
+  const paginationScope = JSON.stringify(
+    Object.entries(appliedSearch)
+      .filter(([key]) => key !== 'page')
+      .sort(([left], [right]) => left.localeCompare(right)),
+  );
 
   const setPage = useCallback(
-    (nextPage: number) => {
-      applySearch({
-        ...appliedSearch,
-        page: Math.max(1, nextPage),
-      });
+    (nextPage: number, options?: SearchUpdateOptions) => {
+      return applySearch(
+        {
+          ...appliedSearch,
+          page: Math.max(1, nextPage),
+        },
+        options,
+      );
     },
     [appliedSearch, applySearch],
   );
 
   const setPageSize = useCallback(
-    (nextLimit: number) => {
-      applySearch({
-        ...appliedSearch,
-        page: 1,
-        limit: nextLimit,
-      });
+    (nextLimit: number, options?: SearchUpdateOptions) => {
+      applySearch(
+        {
+          ...appliedSearch,
+          page: 1,
+          limit: nextLimit,
+        },
+        options,
+      );
     },
     [appliedSearch, applySearch],
   );
@@ -124,6 +142,7 @@ export function usePaginatedList<TSearch extends Record<string, any>>({
     patchSearch,
     page,
     pageSize,
+    paginationScope,
     setPage,
     setPageSize,
     sorting,
@@ -135,15 +154,17 @@ export function useClampPage(
   page: number,
   totalPages: number | undefined,
   isLoading: boolean,
-  onPageChange: (nextPage: number) => void,
-): void {
+  onPageChange: (nextPage: number, options?: SearchUpdateOptions) => void,
+): boolean {
+  const maxPage = totalPages === undefined ? undefined : Math.max(1, totalPages);
+  const isClamping = !isLoading && maxPage !== undefined && page > maxPage;
+
   useEffect(() => {
-    if (isLoading || totalPages === undefined) return;
-    const maxPage = Math.max(1, totalPages);
-    if (page > maxPage) {
-      onPageChange(maxPage);
-    }
-  }, [isLoading, onPageChange, page, totalPages]);
+    if (!isClamping || maxPage === undefined) return;
+    onPageChange(maxPage, { replace: true });
+  }, [isClamping, maxPage, onPageChange]);
+
+  return isClamping;
 }
 
 /**

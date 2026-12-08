@@ -29,8 +29,7 @@ describe('admin CRUD form contracts (#108)', () => {
   });
 
   it('builds StaffRole create/update payloads and enforces ADMIN system permissions', () => {
-    const createDefaults = staffRoleDefaultValues(null, 4);
-    assert.equal(createDefaults.order, 4);
+    const createDefaults = staffRoleDefaultValues(null);
     assert.equal(createDefaults.isActive, true);
     assert.deepEqual(createDefaults.permissions, []);
 
@@ -39,7 +38,6 @@ describe('admin CRUD form contracts (#108)', () => {
         code: ' chair_deputy ',
         name: ' Phó chủ trì ',
         description: '  ',
-        order: 4,
         isActive: true,
         permissions: [STAFF_PERMISSION.ADMIN_VIEW, STAFF_PERMISSION.PRODUCT_REVIEW],
         reason: ' Thêm vai trò mới ',
@@ -52,6 +50,7 @@ describe('admin CRUD form contracts (#108)', () => {
       assert.equal(created.payload.name, 'Phó chủ trì');
       assert.equal(created.payload.description, null);
       assert.equal(created.payload.reason, 'Thêm vai trò mới');
+      assert.equal('order' in created.payload, false);
     }
 
     const systemAdmin: StaffRoleRecord = {
@@ -67,7 +66,7 @@ describe('admin CRUD form contracts (#108)', () => {
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z',
     };
-    const editDefaults = staffRoleDefaultValues(systemAdmin, 1);
+    const editDefaults = staffRoleDefaultValues(systemAdmin);
     const updated = buildStaffRolePayload(
       {
         ...editDefaults,
@@ -79,6 +78,7 @@ describe('admin CRUD form contracts (#108)', () => {
     assert.equal(updated.ok, true);
     if (updated.ok && updated.kind === 'update') {
       assert.equal('isActive' in updated.payload, false);
+      assert.equal('order' in updated.payload, false);
     }
 
     const invalidPerms = buildStaffRolePayload(
@@ -102,9 +102,8 @@ describe('admin CRUD form contracts (#108)', () => {
       updatedAt: '2026-01-01T00:00:00Z',
     };
 
-    const defaults = organizationUnitDefaultValues(unit, 1);
+    const defaults = organizationUnitDefaultValues(unit);
     assert.equal(defaults.managingAgencyId, 'agency-1');
-    assert.equal(defaults.order, 2);
 
     const updated = buildOrganizationUnitPayload(
       { ...defaults, managingAgencyId: '', description: '  ', reason: 'Gỡ cơ quan chủ trì' },
@@ -114,13 +113,19 @@ describe('admin CRUD form contracts (#108)', () => {
     if (updated.ok && updated.kind === 'update') {
       assert.equal(updated.payload.managingAgencyId, null);
       assert.equal(updated.payload.description, null);
+      assert.equal('order' in updated.payload, false);
     }
 
     const missingCode = buildOrganizationUnitPayload(
-      { ...organizationUnitDefaultValues(null, 1), name: 'Đơn vị mới', reason: 'Tạo' },
+      { ...organizationUnitDefaultValues(null), name: 'Đơn vị mới', reason: 'Tạo' },
       null,
     );
     assert.equal(missingCode.ok, false);
+    const created = buildOrganizationUnitPayload(
+      { ...organizationUnitDefaultValues(null), code: 'NEW', name: 'Đơn vị mới', reason: 'Tạo' },
+      null,
+    );
+    assert.equal(created.ok && created.kind === 'create' && created.payload.order, 0);
   });
 
   it('builds Category create/update payloads with deduplicated managingAgencyIds', () => {

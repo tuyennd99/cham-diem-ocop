@@ -11,10 +11,12 @@ import type {
   MyProductQuery,
   OrganizationUnitQuery,
   PublicLocalityQuery,
+  RegistrationUnitQuery,
 } from '@ocop/shared';
 import type { PublicProductParams } from '../types/public';
 
 export const queryKeys = {
+  printFonts: ['print', 'fonts'] as const,
   me: ['auth', 'me'] as const,
   categories: ['categories'] as const,
   publicProducts: {
@@ -25,6 +27,8 @@ export const queryKeys = {
   myRegistrationUnits: {
     all: ['my-registration-units'] as const,
     list: ['my-registration-units', 'list'] as const,
+    paginated: (query: RegistrationUnitQuery = {}) =>
+      ['my-registration-units', 'paginated', query] as const,
   },
   myProducts: {
     all: ['my-products'] as const,
@@ -112,6 +116,8 @@ export const queryKeys = {
       ['judge', 'evaluation-print-data', productId] as const,
     registrationPrintData: (mode: 'admin' | 'owner', productId: string) =>
       ['print-data', 'registration', mode, productId] as const,
+    productCriteriaPrintData: (mode: 'admin' | 'owner', productId: string) =>
+      ['print-data', 'criteria', mode, productId] as const,
     resultsPrintData: (mode: 'admin' | 'owner', productId: string) =>
       ['print-data', 'results', mode, productId] as const,
   },

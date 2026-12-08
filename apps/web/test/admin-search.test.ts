@@ -1,24 +1,28 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import {
+  normalizePublicProductsSearch,
   parseAdminAssignmentSearch,
   parseAdminCatalogSearch,
   parseAdminDashboardSearch,
+  parseAdminProductPrintSearch,
   parseAdminProductSearch,
   parseAdminReportsSearch,
   parseAdminScoringSearch,
   parseAdminUsersSearch,
   parseJudgeQueueSearch,
+  parseMyRegistrationUnitsSearch,
   parsePublicProductsSearch,
-  normalizePublicProductsSearch,
   toAdminCategoryApiQuery,
   toAdminCriteriaSetsApiQuery,
   toAdminEvaluationsApiQuery,
   toAdminLocalityApiQuery,
   toAdminProductApiQuery,
+  toAdminRolesApiQuery,
   toAdminUnitsApiQuery,
   toAdminUsersApiQuery,
   toJudgeQueueApiQuery,
+  toMyProductApiQuery,
 } from '../src/lib/admin-search';
 
 it('retains report filters, page and explicit boolean without carrying unknown keys', () => {
@@ -59,8 +63,19 @@ it('preserves detail tab in URL search and strips tab before API query', () => {
   assert.equal(apiQuery.status, 'SCORING');
 });
 
+it('keeps scoring-forms returnMode in print search and strips it from API queries', () => {
+  const parsed = parseAdminProductPrintSearch({ returnMode: 'scoring-forms' });
+  assert.equal(parsed.returnMode, 'scoring-forms');
+  assert.equal(Object.hasOwn(toAdminProductApiQuery(parsed), 'returnMode'), false);
+  assert.equal(Object.hasOwn(toMyProductApiQuery(parsed), 'returnMode'), false);
+});
+
 it('keeps inactive locality filters and selected catalog tab', () => {
-  const query = parseAdminCatalogSearch({ tab: 'localities', isActive: 'false', provinceName: 'Hà Nội' });
+  const query = parseAdminCatalogSearch({
+    tab: 'localities',
+    isActive: 'false',
+    provinceName: 'Hà Nội',
+  });
   assert.equal(query.tab, 'localities');
   assert.equal(query.isActive, false);
   assert.equal(query.provinceName, 'Hà Nội');
@@ -159,12 +174,15 @@ it('accepts flat categories and drops legacy hierarchy across all search flows',
 
 it('parses and normalizes public catalog search for clean page 1 URLs and sequential pagination', () => {
   assert.deepEqual(parsePublicProductsSearch({}), {});
-  assert.deepEqual(parsePublicProductsSearch({ page: '2', limit: '20', q: ' Trà ', categoryId: 'cat-1' }), {
-    page: 2,
-    limit: 20,
-    q: 'Trà',
-    categoryId: 'cat-1',
-  });
+  assert.deepEqual(
+    parsePublicProductsSearch({ page: '2', limit: '20', q: ' Trà ', categoryId: 'cat-1' }),
+    {
+      page: 2,
+      limit: 20,
+      q: 'Trà',
+      categoryId: 'cat-1',
+    },
+  );
   assert.deepEqual(normalizePublicProductsSearch({ page: 1, limit: 10 }), {});
   assert.deepEqual(normalizePublicProductsSearch({ page: 2, limit: 10 }), { page: 2 });
   assert.deepEqual(normalizePublicProductsSearch({ page: 1, limit: 10, q: 'Trà' }), { q: 'Trà' });
@@ -175,11 +193,14 @@ it('parses and normalizes public catalog search for clean page 1 URLs and sequen
   });
 });
 
-it('parses and forwards backend sortBy and sortDirection for admin lists and omits pagination from fixed category queries', () => {
+it('parses and forwards backend sortBy, sortDirection, and pagination for admin and settings lists', () => {
   const defaultCatalog = parseAdminCatalogSearch({});
-  assert.deepEqual(toAdminCategoryApiQuery(defaultCatalog), {});
+  assert.deepEqual(toAdminCategoryApiQuery(defaultCatalog), { page: 1, limit: 10 });
+  assert.deepEqual(toAdminLocalityApiQuery(defaultCatalog), { page: 1, limit: 10 });
 
   const sortedCatalog = parseAdminCatalogSearch({
+    page: '2',
+    limit: '20',
     q: 'Chè',
     isActive: 'true',
     managingAgencyId: 'agency-1',
@@ -187,11 +208,23 @@ it('parses and forwards backend sortBy and sortDirection for admin lists and omi
     sortDirection: 'desc',
   });
   assert.deepEqual(toAdminCategoryApiQuery(sortedCatalog), {
+    page: 2,
+    limit: 20,
     q: 'Chè',
     isActive: true,
     managingAgencyId: 'agency-1',
     sortBy: 'referenceCount',
     sortDirection: 'desc',
+  });
+
+  assert.deepEqual(parseMyRegistrationUnitsSearch({}), { page: 1, limit: 10 });
+  assert.deepEqual(parseMyRegistrationUnitsSearch({ page: '3', limit: '50', unknown: 'ignored' }), {
+    page: 3,
+    limit: 50,
+  });
+  assert.deepEqual(parseMyRegistrationUnitsSearch({ page: '0', limit: '999' }), {
+    page: 1,
+    limit: 10,
   });
 
   const sortedLocality = parseAdminCatalogSearch({
@@ -227,6 +260,12 @@ it('parses and forwards backend sortBy and sortDirection for admin lists and omi
   assert.equal(toAdminUnitsApiQuery(sortedUnits).managingAgencyId, 'agency-1');
   assert.equal(toAdminUnitsApiQuery(sortedUnits).sortBy, 'managingAgency');
   assert.equal(toAdminUnitsApiQuery(sortedUnits).sortDirection, 'desc');
+
+  const legacyOrder = parseAdminUsersSearch({ sortBy: 'order', sortDirection: 'desc' });
+  assert.equal(toAdminUnitsApiQuery(legacyOrder).sortBy, undefined);
+  assert.equal(toAdminUnitsApiQuery(legacyOrder).sortDirection, undefined);
+  assert.equal(toAdminRolesApiQuery(legacyOrder).sortBy, undefined);
+  assert.equal(toAdminRolesApiQuery(legacyOrder).sortDirection, undefined);
 
   const sortedSets = parseAdminScoringSearch({
     tab: 'sets',

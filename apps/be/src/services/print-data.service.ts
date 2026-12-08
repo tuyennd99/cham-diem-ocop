@@ -34,6 +34,15 @@ export class PrintDataService {
     return data;
   }
 
+  async myProductCriteriaPrintData(productId: string, registrantId: string) {
+    const data = await this.scoring.findProductBlankCriteriaPrintData(
+      productId,
+      { canManage: false, canView: false, registrantId },
+    );
+    if (!data) throw new NotFoundException('Product not found');
+    return data;
+  }
+
   async getCriteriaSetPrintData(id: string, principal: AuthenticatedPrincipal) {
     const access = resolveStaffScoringAccess(principal);
     const data = await this.scoring.findCriteriaSetPrintData(id, {
@@ -76,6 +85,19 @@ export class PrintDataService {
   ) {
     const access = this.resolveStaffProductPrintAccess(principal);
     const data = await this.scoring.findProductResultsPrintData(
+      productId,
+      access,
+    );
+    if (!data) throw new NotFoundException('Product not found');
+    return data;
+  }
+
+  async productCriteriaPrintData(
+    productId: string,
+    principal: AuthenticatedPrincipal,
+  ) {
+    const access = this.resolveStaffProductPrintAccess(principal);
+    const data = await this.scoring.findProductBlankCriteriaPrintData(
       productId,
       access,
     );

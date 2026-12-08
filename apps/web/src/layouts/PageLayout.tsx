@@ -39,7 +39,7 @@ export const PageHeader = memo(function PageHeader({
 }: PageHeaderProps) {
   return (
     <div className={cn('admin-page-heading', className)} {...props}>
-      <div>
+      <div className='min-w-0 flex-1'>
         {backLink && <div className='mb-1.5'>{backLink}</div>}
         {eyebrow && <p className='eyebrow'>{eyebrow}</p>}
         {badge ? (

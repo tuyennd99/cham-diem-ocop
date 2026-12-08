@@ -24,6 +24,7 @@ export const API = {
   },
   categories: '/categories',
   localities: '/localities',
+  printFont: (style: string) => `/print/fonts/${seg(style)}`,
   products: {
     list: '/products',
     detail: (id: string) => `/products/${seg(id)}`,
@@ -37,6 +38,7 @@ export const API = {
     product: (id: string) => `/my/products/${seg(id)}`,
     submit: (id: string) => `/my/products/${seg(id)}/submit`,
     registrationPrintData: (id: string) => `/my/products/${seg(id)}/registration-print-data`,
+    criteriaPrintData: (id: string) => `/my/products/${seg(id)}/criteria/print-data`,
     resultsPrintData: (id: string) => `/my/products/${seg(id)}/results/print-data`,
     attachments: (id: string) => `/my/products/${seg(id)}/attachments`,
     attachment: (id: string, attachmentId: string) =>
@@ -79,6 +81,8 @@ export const API = {
     assignments: '/admin/assignments',
     products: '/admin/products',
     product: (id: string) => `/admin/products/${seg(id)}`,
+    productHistory: (id: string, kind: 'status' | 'result') =>
+      `/admin/products/${seg(id)}/history/${kind}`,
     productSubmit: (id: string) => `/admin/products/${seg(id)}/submit`,
     productApprove: (id: string) => `/admin/products/${seg(id)}/approve`,
     productReturn: (id: string) => `/admin/products/${seg(id)}/return`,
@@ -93,6 +97,7 @@ export const API = {
       `/admin/products/${seg(id)}/evaluations/${seg(evaluationId)}/reopen`,
     productRegistrationPrintData: (id: string) =>
       `/admin/products/${seg(id)}/registration-print-data`,
+    productCriteriaPrintData: (id: string) => `/admin/products/${seg(id)}/criteria/print-data`,
     productResultsPrintData: (id: string) => `/admin/products/${seg(id)}/results/print-data`,
     productAttachments: (id: string) => `/admin/products/${seg(id)}/attachments`,
     productAttachment: (id: string, attachmentId: string) =>

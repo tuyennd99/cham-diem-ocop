@@ -4,12 +4,13 @@ import { Link } from '@tanstack/react-router';
 import { Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { WorkspaceNav } from './WorkspaceNav';
 
 export interface WorkspaceTopbarProps {
@@ -48,24 +49,30 @@ export const WorkspaceTopbar = memo(function WorkspaceTopbar({
           <Menu className='size-4' aria-hidden='true' />
           <span>Điều hướng</span>
         </Button>
-        <Dialog open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-          <DialogContent className='admin-dialog admin-mobile-nav-dialog' data-admin-ui='true'>
-            <DialogHeader>
-              <DialogTitle>Điều hướng</DialogTitle>
-              <DialogDescription>
+        <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+          <SheetContent
+            side='left'
+            className='admin-dialog admin-mobile-nav-dialog w-72'
+            data-admin-ui='true'
+          >
+            <SheetHeader>
+              <SheetTitle>Điều hướng</SheetTitle>
+              <SheetDescription>
                 Chọn phân hệ làm việc trong hệ thống đánh giá OCOP.
-              </DialogDescription>
-            </DialogHeader>
-            <nav aria-label='Điều hướng di động'>
-              <WorkspaceNav
-                access={access}
-                tooltipEnabled={false}
-                onNavigate={closeMobileMenu}
-                onLogout={handleMobileLogout}
-              />
-            </nav>
-          </DialogContent>
-        </Dialog>
+              </SheetDescription>
+            </SheetHeader>
+            <SheetBody>
+              <nav aria-label='Điều hướng di động'>
+                <WorkspaceNav
+                  access={access}
+                  tooltipEnabled={false}
+                  onNavigate={closeMobileMenu}
+                  onLogout={handleMobileLogout}
+                />
+              </nav>
+            </SheetBody>
+          </SheetContent>
+        </Sheet>
         <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5'>
           <span className='text-fg hidden text-sm font-semibold md:inline'>
             Hệ thống chấm điểm sản phẩm OCOP tỉnh Cao Bằng

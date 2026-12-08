@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { PageSection } from '@/layouts/PageLayout';
 import {
   AttachmentLink,
@@ -44,6 +44,21 @@ export function ProductFilesTab({
   busy,
   onRequestRemoveAttachment,
 }: ProductFilesTabProps) {
+  const [openingFiles, setOpeningFiles] = useState<Set<string>>(() => new Set());
+
+  async function openFile(file: ProductAttachment) {
+    setOpeningFiles((current) => new Set(current).add(file.id));
+    try {
+      await openProductAttachmentByMode(attachmentMode, productId, file.id, file.fileName);
+    } finally {
+      setOpeningFiles((current) => {
+        const next = new Set(current);
+        next.delete(file.id);
+        return next;
+      });
+    }
+  }
+
   return (
     <>
       <PageSection className='attachment-dossier-section'>
@@ -231,14 +246,8 @@ export function ProductFilesTab({
                             type='button'
                             variant='secondary'
                             size='sm'
-                            onClick={() =>
-                              void openProductAttachmentByMode(
-                                attachmentMode,
-                                productId,
-                                file.id,
-                                file.fileName,
-                              )
-                            }
+                            loading={openingFiles.has(file.id)}
+                            onClick={() => void openFile(file)}
                           >
                             <ExternalLink className='size-3.5' aria-hidden='true' />
                             <span>Mở tài liệu</span>

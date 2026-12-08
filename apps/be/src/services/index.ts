@@ -9,6 +9,7 @@ import { AuthService } from './auth.service';
 import { EvaluationsService } from './evaluations.service';
 import { HealthService } from './health.service';
 import { PrintDataService } from './print-data.service';
+import { PrintFontsService } from './print-fonts.service';
 import { ProductsService } from './products.service';
 import { RegistrationUnitsService } from './registration-units.service';
 
@@ -28,6 +29,7 @@ export const appServices = [
   EvaluationsService,
   HealthService,
   PrintDataService,
+  PrintFontsService,
   ProductsService,
   RegistrationUnitsService,
 ];

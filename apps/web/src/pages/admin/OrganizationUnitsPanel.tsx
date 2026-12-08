@@ -7,6 +7,10 @@ import type {
 } from '@ocop/shared';
 import { useSelector } from '@tanstack/react-form';
 import { useBlocker } from '@tanstack/react-router';
+import { useRetry } from '@/hooks/use-retry';
+import { useSearchAction } from '@/hooks/use-search-action';
+import { SearchSubmitButton } from '@/components/search-submit-button';
+import { EditIconButton } from '@/components/action-icon-button';
 import AlertError from '@/components/alert-error';
 import { AppForm, useAppForm } from '@/components/form';
 import { FormField } from '@/components/form-field';
@@ -26,18 +30,23 @@ import {
 import { DataTable, type DataTableColumnDef } from '@/components/ui/data-table';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { ALL, DEFAULT_PAGE_SIZE } from '../../constants/consts';
-import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
+import {
+  useClampPage,
+  usePaginatedList,
+  type SearchUpdateOptions,
+} from '../../hooks/use-paginated-list';
 import {
   buildOrganizationUnitPayload,
   organizationUnitDefaultValues,
-  validateNonNegativeInteger,
   validateRequiredText,
 } from '../../lib/admin-crud-forms';
 import { errorText, messageOf } from '../../lib/api-error';
@@ -47,7 +56,10 @@ import { useOrganizationUnits } from '../../queries/admin-users';
 export interface OrganizationUnitsPanelProps {
   enabled?: boolean;
   query?: OrganizationUnitQuery;
-  onQueryChange?: (next: OrganizationUnitQuery) => void;
+  onQueryChange?: (
+    next: OrganizationUnitQuery,
+    options?: SearchUpdateOptions,
+  ) => void | Promise<void>;
   onCreate: (input: CreateOrganizationUnitInput) => Promise<unknown>;
   onUpdate: (id: string, input: UpdateOrganizationUnitInput) => Promise<unknown>;
 }
@@ -55,7 +67,6 @@ export interface OrganizationUnitsPanelProps {
 interface UnitFormDialogProps {
   open: boolean;
   unit: OrganizationUnitRecord | null;
-  defaultOrder: number;
   onOpenChange: (open: boolean) => void;
   onCreate: OrganizationUnitsPanelProps['onCreate'];
   onUpdate: OrganizationUnitsPanelProps['onUpdate'];
@@ -65,17 +76,13 @@ interface UnitFormDialogProps {
 function UnitFormDialog({
   open,
   unit,
-  defaultOrder,
   onOpenChange,
   onCreate,
   onUpdate,
   onSaved,
 }: UnitFormDialogProps) {
   const isEdit = unit !== null;
-  const defaultValues = useMemo(
-    () => organizationUnitDefaultValues(unit, defaultOrder),
-    [unit, defaultOrder],
-  );
+  const defaultValues = useMemo(() => organizationUnitDefaultValues(unit), [unit]);
   const [error, setError] = useState('');
 
   const agenciesQuery = useManagingAgencies(open);
@@ -141,7 +148,7 @@ function UnitFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={requestOpenChange}>
-      <DialogContent className='admin-dialog' data-admin-ui='true'>
+      <DialogContent layout='sticky' className='admin-dialog max-w-2xl' data-admin-ui='true'>
         <DialogHeader>
           <DialogTitle>
             {isEdit ? `Cập nhật đơn vị: ${unit.name}` : 'Tạo đơn vị quản lý'}
@@ -154,98 +161,93 @@ function UnitFormDialog({
         </DialogHeader>
         <AppForm
           form={form}
-          className='admin-form account-form'
+          className='flex min-h-0 flex-1 flex-col overflow-hidden'
           error={error}
           errorTitle='Không thể lưu đơn vị'
+          footer={
+            <DialogFooter>
+              <form.Actions
+                submitLabel={isEdit ? 'Lưu đơn vị' : 'Tạo đơn vị'}
+                busyLabel='Đang lưu…'
+                cancelLabel='Đóng'
+                onCancel={() => requestOpenChange(false)}
+              />
+            </DialogFooter>
+          }
         >
-          {!isEdit && (
+          <DialogBody className='admin-form account-form'>
+            {!isEdit && (
+              <form.AppField
+                name='code'
+                validators={{
+                  onChange: ({ value }) => validateRequiredText(value, 'Vui lòng nhập mã đơn vị.'),
+                }}
+              >
+                {(field) => (
+                  <field.Input
+                    id='unit-code'
+                    label='Mã đơn vị (bất biến)'
+                    maxLength={50}
+                    required
+                  />
+                )}
+              </form.AppField>
+            )}
             <form.AppField
-              name='code'
+              name='name'
               validators={{
-                onChange: ({ value }) => validateRequiredText(value, 'Vui lòng nhập mã đơn vị.'),
+                onChange: ({ value }) => validateRequiredText(value, 'Vui lòng nhập tên đơn vị.'),
               }}
             >
               {(field) => (
-                <field.Input id='unit-code' label='Mã đơn vị (bất biến)' maxLength={50} required />
+                <field.Input id='unit-name' label='Tên đơn vị' maxLength={255} required />
               )}
             </form.AppField>
-          )}
 
-          <form.AppField
-            name='name'
-            validators={{
-              onChange: ({ value }) => validateRequiredText(value, 'Vui lòng nhập tên đơn vị.'),
-            }}
-          >
-            {(field) => <field.Input id='unit-name' label='Tên đơn vị' maxLength={255} required />}
-          </form.AppField>
+            <form.AppField name='managingAgencyId'>
+              {(field) => (
+                <field.Combobox
+                  id='unit-managing-agency'
+                  label='Cơ quan chủ trì (dành cho đơn vị giám khảo)'
+                  options={agencyOptions}
+                  allowClear
+                  clearLabel='Không gắn cơ quan quản lý chuyên ngành'
+                  placeholder='Không gắn cơ quan quản lý chuyên ngành'
+                  emptyText='Không tìm thấy cơ quan quản lý.'
+                />
+              )}
+            </form.AppField>
 
-          <form.AppField name='managingAgencyId'>
-            {(field) => (
-              <field.Combobox
-                id='unit-managing-agency'
-                label='Cơ quan chủ trì (dành cho đơn vị giám khảo)'
-                options={agencyOptions}
-                allowClear
-                clearLabel='Không gắn cơ quan quản lý chuyên ngành'
-                placeholder='Không gắn cơ quan quản lý chuyên ngành'
-                emptyText='Không tìm thấy cơ quan quản lý.'
-              />
-            )}
-          </form.AppField>
+            <form.AppField name='description'>
+              {(field) => (
+                <field.Textarea id='unit-description' label='Mô tả' optional='tùy chọn' rows={2} />
+              )}
+            </form.AppField>
 
-          <form.AppField name='description'>
-            {(field) => <field.Input id='unit-description' label='Mô tả' optional='tùy chọn' />}
-          </form.AppField>
+            <form.AppField name='isActive'>
+              {(field) => <field.Checkbox id='organization-units-1' label='Nhận tài khoản mới' />}
+            </form.AppField>
 
-          <form.AppField
-            name='order'
-            validators={{
-              onChange: ({ value }) => validateNonNegativeInteger(value),
-            }}
-          >
-            {(field) => (
-              <field.Input
-                id='unit-order'
-                type='number'
-                label='Thứ tự hiển thị'
-                min={0}
-                step={1}
-                required
-              />
-            )}
-          </form.AppField>
-
-          <form.AppField name='isActive'>
-            {(field) => <field.Checkbox id='organization-units-1' label='Nhận tài khoản mới' />}
-          </form.AppField>
-
-          <form.AppField
-            name='reason'
-            validators={{
-              onChange: ({ value }) =>
-                validateRequiredText(
-                  value,
-                  isEdit ? 'Vui lòng nhập lý do thay đổi.' : 'Vui lòng nhập lý do tạo đơn vị.',
-                ),
-            }}
-          >
-            {(field) => (
-              <field.Input
-                id='unit-reason'
-                label={isEdit ? 'Lý do thay đổi' : 'Lý do tạo đơn vị'}
-                maxLength={255}
-                required
-              />
-            )}
-          </form.AppField>
-
-          <form.Actions
-            submitLabel={isEdit ? 'Lưu đơn vị' : 'Tạo đơn vị'}
-            busyLabel='Đang lưu…'
-            cancelLabel='Đóng'
-            onCancel={() => requestOpenChange(false)}
-          />
+            <form.AppField
+              name='reason'
+              validators={{
+                onChange: ({ value }) =>
+                  validateRequiredText(
+                    value,
+                    isEdit ? 'Vui lòng nhập lý do thay đổi.' : 'Vui lòng nhập lý do tạo đơn vị.',
+                  ),
+              }}
+            >
+              {(field) => (
+                <field.Input
+                  id='unit-reason'
+                  label={isEdit ? 'Lý do thay đổi' : 'Lý do tạo đơn vị'}
+                  maxLength={255}
+                  required
+                />
+              )}
+            </form.AppField>
+          </DialogBody>
         </AppForm>
       </DialogContent>
     </Dialog>
@@ -263,6 +265,7 @@ export function OrganizationUnitsPanel({
     appliedSearch: appliedQuery,
     applySearch: applyQuery,
     page: requestedPage,
+    paginationScope,
     pageSize: currentLimit,
     setPage,
     setPageSize,
@@ -275,7 +278,7 @@ export function OrganizationUnitsPanel({
       page: 1,
       limit: DEFAULT_PAGE_SIZE,
     },
-    defaultSortBy: 'order',
+    defaultSortBy: 'name',
     defaultSortDirection: 'asc',
   });
 
@@ -319,15 +322,17 @@ export function OrganizationUnitsPanel({
   const units = data?.data ?? [];
   const currentPage = data?.meta?.page ?? requestedPage;
   const loadErrorText = errorText(loadError);
+  const retry = useRetry(loadErrorText, refetch);
+  const searchAction = useSearchAction(appliedQuery, isFetching, applyQuery);
 
-  useClampPage(requestedPage, data?.meta?.totalPages, isPending, setPage);
+  const isClampingPage = useClampPage(requestedPage, data?.meta?.totalPages, isPending, setPage);
 
   const columns = useMemo<DataTableColumnDef<OrganizationUnitRecord>[]>(
     () => [
       {
         accessorKey: 'code',
         header: 'Mã đơn vị',
-        meta: { cellClassName: 'font-mono text-xs' },
+        meta: { cellClassName: 'text-xs' },
       },
       {
         accessorKey: 'name',
@@ -355,18 +360,10 @@ export function OrganizationUnitsPanel({
         cell: ({ row }) => row.original.description ?? 'Không có mô tả.',
       },
       {
-        accessorKey: 'order',
-        header: 'Thứ tự',
-        meta: {
-          align: 'right',
-          cellStyle: { fontVariantNumeric: 'tabular-nums' },
-        },
-      },
-      {
         accessorKey: 'isActive',
         header: 'Trạng thái',
         cell: ({ row }) => (
-          <Badge variant={row.original.isActive ? 'default' : 'secondary'}>
+          <Badge className='text-center' variant={row.original.isActive ? 'default' : 'secondary'}>
             {row.original.isActive ? 'Đang hoạt động' : 'Ngừng nhận tài khoản mới'}
           </Badge>
         ),
@@ -377,17 +374,14 @@ export function OrganizationUnitsPanel({
         enableSorting: false,
         meta: { align: 'center' },
         cell: ({ row }) => (
-          <Button
-            type='button'
-            variant='secondary'
-            size='sm'
+          <EditIconButton
+            label={`Sửa đơn vị: ${row.original.name}`}
+            tooltip='Sửa đơn vị'
             onClick={() => {
               setCreateOpen(false);
               setEditingUnit(row.original);
             }}
-          >
-            Sửa
-          </Button>
+          />
         ),
       },
     ],
@@ -435,7 +429,7 @@ export function OrganizationUnitsPanel({
         className='admin-filters'
         onSubmit={(event) => {
           event.preventDefault();
-          applyQuery({
+          searchAction.submit({
             ...appliedQuery,
             page: 1,
             q: draftQ.trim() || undefined,
@@ -507,7 +501,7 @@ export function OrganizationUnitsPanel({
           </Combobox>
         </FormField>
         <div className='admin-actions admin-filter-actions items-end'>
-          <Button type='submit'>Áp dụng</Button>
+            <SearchSubmitButton pending={searchAction.pending} loading={searchAction.loading} />
           {(appliedQuery.q !== undefined ||
             appliedQuery.isActive !== undefined ||
             appliedQuery.managingAgencyId !== undefined) && (
@@ -524,29 +518,23 @@ export function OrganizationUnitsPanel({
         </div>
       </form>
 
-      {isFetching && !isPending && (
-        <p className='form-note' role='status'>
-          Đang cập nhật danh sách đơn vị…
-        </p>
-      )}
-
-      {loadErrorText && (
+      {retry.error && (
         <div className='space-y-2'>
-          <AlertError title='Không thể tải danh sách đơn vị' errors={[loadErrorText]} />
+          <AlertError title='Không thể tải danh sách đơn vị' errors={[retry.error]} />
           <Button
             type='button'
             variant='secondary'
-            disabled={isPending}
-            onClick={() => void refetch()}
+            loading={retry.retrying}
+            onClick={() => void retry.retry()}
           >
             Thử lại
           </Button>
         </div>
       )}
 
-      {isPending && <PageSpin />}
+      {(isPending || isClampingPage) && <PageSpin />}
 
-      {!isPending && !loadError && units.length === 0 && (
+      {!isPending && !isClampingPage && !loadError && units.length === 0 && (
         <Card className='admin-table-region empty-card'>
           <h3>Chưa có đơn vị phù hợp</h3>
           <p className='text-muted text-sm'>
@@ -555,7 +543,7 @@ export function OrganizationUnitsPanel({
         </Card>
       )}
 
-      {!isPending && !loadError && units.length > 0 && (
+      {!isPending && !isClampingPage && !loadError && units.length > 0 && (
         <div
           className='admin-table-region'
           role='region'
@@ -568,6 +556,9 @@ export function OrganizationUnitsPanel({
             total={data?.meta?.total ?? units.length}
             page={currentPage}
             pageSize={currentLimit}
+            fetching={isFetching}
+            requestedPage={requestedPage}
+            paginationScope={paginationScope}
             enableSorting
             sorting={sorting}
             onSortingChange={setSorting}
@@ -582,7 +573,6 @@ export function OrganizationUnitsPanel({
         key={editingUnit?.id ?? (createOpen ? 'create-unit' : 'closed-unit')}
         open={createOpen || editingUnit !== null}
         unit={editingUnit}
-        defaultOrder={units.length + 1}
         onOpenChange={(open) => {
           if (open) return;
           setCreateOpen(false);

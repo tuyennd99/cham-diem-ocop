@@ -253,4 +253,81 @@ describe('Registration units (#24, #25, #26)', () => {
       });
     });
   });
+
+  it('supports optional page/limit pagination, validates bounds, and scopes totals per registrant (#136)', async () => {
+    await withTestApp(async ({ app, prisma, baseUrl }) => {
+      const f = await adminFixture(app, prisma, baseUrl);
+
+      for (let i = 1; i <= 3; i += 1) {
+        const res = await f.call('owner', unitsPath, 'POST', {
+          entityName: `HTX Chủ Thể A #${i}`,
+          representativeName: `Nguyễn Văn ${i}`,
+          representativeTitle: 'Giám đốc',
+          contactAddress: `Thôn ${i}, xã Tân Cương`,
+          provinceName: 'Tỉnh Thái Nguyên',
+          localityName: 'Xã Tân Cương',
+        });
+        expect(res.status).toBe(201);
+      }
+
+      const otherRes = await f.call('otherOwner', unitsPath, 'POST', {
+        entityName: 'HTX Chủ Thể B #1',
+        representativeName: 'Trần Thị B',
+        representativeTitle: 'Giám đốc',
+        contactAddress: 'Số 1, xã Tân Cương',
+        provinceName: 'Tỉnh Thái Nguyên',
+        localityName: 'Xã Tân Cương',
+      });
+      expect(otherRes.status).toBe(201);
+
+      // Backward compatibility: omitting query params returns default limit=100 + meta
+      const defaultList = await f.call('owner', unitsPath);
+      expect(defaultList.status).toBe(200);
+      expect(defaultList.body.data).toHaveLength(3);
+      expect(defaultList.body.meta).toEqual({
+        page: 1,
+        limit: 100,
+        total: 3,
+        totalPages: 1,
+      });
+
+      // Paginated queries slice rows and report accurate total/totalPages
+      const page1 = await f.call('owner', `${unitsPath}?page=1&limit=2`);
+      expect(page1.status).toBe(200);
+      expect(page1.body.data).toHaveLength(2);
+      expect(page1.body.meta).toEqual({
+        page: 1,
+        limit: 2,
+        total: 3,
+        totalPages: 2,
+      });
+
+      const page2 = await f.call('owner', `${unitsPath}?page=2&limit=2`);
+      expect(page2.status).toBe(200);
+      expect(page2.body.data).toHaveLength(1);
+      expect(page2.body.meta).toEqual({
+        page: 2,
+        limit: 2,
+        total: 3,
+        totalPages: 2,
+      });
+
+      // Cross-account isolation on meta.total
+      const otherList = await f.call('otherOwner', `${unitsPath}?page=1&limit=10`);
+      expect(otherList.status).toBe(200);
+      expect(otherList.body.data).toHaveLength(1);
+      expect(otherList.body.meta).toEqual({
+        page: 1,
+        limit: 10,
+        total: 1,
+        totalPages: 1,
+      });
+
+      // Validation bounds
+      for (const badQuery of ['page=0', 'limit=0', 'limit=101', 'page=abc']) {
+        const badRes = await f.call('owner', `${unitsPath}?${badQuery}`);
+        expect(badRes.status).toBe(400);
+      }
+    });
+  });
 });

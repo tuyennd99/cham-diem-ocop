@@ -1107,6 +1107,8 @@ export class ProductsRepository {
               select: {
                 id: true,
                 name: true,
+                groupName: true,
+                subGroupName: true,
               },
             },
             registrant: {

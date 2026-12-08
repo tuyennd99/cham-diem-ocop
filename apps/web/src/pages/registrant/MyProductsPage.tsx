@@ -2,7 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { AdminProductQuery, ProductStatus } from '@ocop/shared';
 import { Link } from '@tanstack/react-router';
-import { Eye, Filter, Inbox, Pencil, Plus, RotateCcw, Send, Tag, Trash2 } from 'lucide-react';
+import { Filter, Inbox, Plus, RotateCcw, Send, Tag } from 'lucide-react';
+import { useRetry } from '@/hooks/use-retry';
+import { useSearchAction } from '@/hooks/use-search-action';
+import { SearchSubmitButton } from '@/components/search-submit-button';
+import {
+  ActionIconButton,
+  DeleteIconButton,
+  EditIconButton,
+  ViewDetailIconButton,
+} from '@/components/action-icon-button';
 import AlertError from '@/components/alert-error';
 import { CategoryCombobox } from '@/components/category-combobox';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -30,7 +39,6 @@ import {
 } from '@/components/ui/combobox';
 import { DataTable, type DataTableColumnDef } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   ADMIN_MODAL_ACTION,
   ALL,
@@ -44,7 +52,11 @@ import {
   SORT_DIRECTION,
 } from '../../constants/consts';
 import { REGISTRANT_PRODUCT_STATUS_LABEL } from '../../constants/product-status';
-import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
+import {
+  useClampPage,
+  usePaginatedList,
+  type SearchUpdateOptions,
+} from '../../hooks/use-paginated-list';
 import { PageContainer, PageHeader } from '../../layouts';
 import {
   formatDate,
@@ -58,6 +70,7 @@ import {
   type AdminProductSearch,
 } from '../../lib/admin-search';
 import { errorText, messageOf } from '../../lib/api-error';
+import { getPageAfterItemRemoval } from '../../lib/data-table-utils';
 import {
   displayProductCode,
   formatExactScore,
@@ -71,7 +84,10 @@ import { PrivateAttachmentThumbnail } from './AttachmentLink';
 
 interface MyProductsPageProps {
   search?: AdminProductSearch;
-  onSearchChange?: (next: AdminProductSearch) => void;
+  onSearchChange?: (
+    next: AdminProductSearch,
+    options?: SearchUpdateOptions,
+  ) => void | Promise<void>;
 }
 
 export function MyProductsPage({
@@ -83,6 +99,7 @@ export function MyProductsPage({
     appliedSearch,
     applySearch,
     page: requestedPage,
+    paginationScope,
     pageSize,
     setPage: changePage,
     setPageSize,
@@ -128,7 +145,8 @@ export function MyProductsPage({
   const loading = ownerListQuery.isPending;
   const isFetching = ownerListQuery.isFetching;
   const refetch = ownerListQuery.refetch;
-  const error = errorText(loadError);
+  const { error, retrying, retry } = useRetry(errorText(loadError), refetch);
+  const searchAction = useSearchAction(appliedSearch, isFetching, applySearch, parseAdminProductSearch);
 
   const categories = publicCategoriesQuery.data ?? [];
   const ownerStatusCounts = ownerListQuery.data?.meta?.statusCounts ?? {
@@ -143,9 +161,10 @@ export function MyProductsPage({
 
   const data = ownerListQuery.data?.data ?? [];
   const totalCount = ownerListQuery.data?.meta?.total ?? data.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const currentPage = ownerListQuery.data?.meta?.page ?? requestedPage;
 
-  useClampPage(requestedPage, Math.max(1, Math.ceil(totalCount / pageSize)), loading, changePage);
+  const isClampingPage = useClampPage(requestedPage, totalPages, loading, changePage);
 
   async function executeOwnerConfirm() {
     if (!confirmState || busy) return;
@@ -154,7 +173,15 @@ export function MyProductsPage({
     setActionError('');
     try {
       if (confirmMode === ADMIN_MODAL_ACTION.DELETE) {
-        await ownerMutations.remove(product.id);
+        const nextPageAfterDelete = getPageAfterItemRemoval(currentPage, data.length, totalPages);
+        await ownerMutations.remove(product.id, {
+          skipActiveRefetch: nextPageAfterDelete !== null,
+        });
+        setConfirmState(null);
+        if (nextPageAfterDelete !== null) {
+          changePage(nextPageAfterDelete, { replace: true });
+        }
+        return;
       } else {
         const issues = getSavedProductSubmitIssues(product);
         if (issues.length > 0) {
@@ -316,96 +343,61 @@ export function MyProductsPage({
           const ownerProduct = row.original;
           return (
             <div className='admin-table-actions admin-table-actions--icons min-w-24'>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button asChild variant='secondary' size='icon-sm'>
-                    <Link
-                      to='/my/products/$id'
-                      params={{ id: ownerProduct.id }}
-                      aria-label={`Mở hồ sơ ${ownerProduct.name}`}
-                    >
-                      <Eye className='size-4' aria-hidden='true' />
-                    </Link>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Mở hồ sơ</TooltipContent>
-              </Tooltip>
+              <ViewDetailIconButton tooltip='Mở hồ sơ' label={`Mở hồ sơ ${ownerProduct.name}`}>
+                <Link to='/my/products/$id' params={{ id: ownerProduct.id }} />
+              </ViewDetailIconButton>
               {(ownerProduct.status === PRODUCT_STATUS.DRAFT ||
                 ownerProduct.status === PRODUCT_STATUS.RETURNED) && (
                 <>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button asChild variant='secondary' size='icon-sm'>
-                        <Link
-                          to='/my/products/$id/edit'
-                          params={{ id: ownerProduct.id }}
-                          aria-label={
-                            ownerProduct.status === PRODUCT_STATUS.RETURNED
-                              ? `Chỉnh sửa hồ sơ bị trả lại ${ownerProduct.name}`
-                              : `Sửa bản nháp ${ownerProduct.name}`
-                          }
-                        >
-                          <Pencil className='size-4' aria-hidden='true' />
-                        </Link>
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      {ownerProduct.status === PRODUCT_STATUS.RETURNED
+                  <EditIconButton
+                    tooltip={
+                      ownerProduct.status === PRODUCT_STATUS.RETURNED
                         ? 'Chỉnh sửa hồ sơ'
-                        : 'Sửa bản nháp'}
-                    </TooltipContent>
-                  </Tooltip>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type='button'
-                        variant='primary'
-                        size='icon-sm'
-                        disabled={busy}
-                        aria-label={
-                          ownerProduct.status === PRODUCT_STATUS.RETURNED
-                            ? `Nộp lại hồ sơ ${ownerProduct.name}`
-                            : `Nộp hồ sơ ${ownerProduct.name}`
-                        }
-                        onClick={() =>
-                          setConfirmState({
-                            mode: ADMIN_MODAL_ACTION.SUBMIT,
-                            product: ownerProduct,
-                          })
-                        }
-                      >
-                        <Send className='size-4' aria-hidden='true' />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      {ownerProduct.status === PRODUCT_STATUS.RETURNED
+                        : 'Sửa bản nháp'
+                    }
+                    label={
+                      ownerProduct.status === PRODUCT_STATUS.RETURNED
+                        ? `Chỉnh sửa hồ sơ bị trả lại ${ownerProduct.name}`
+                        : `Sửa bản nháp ${ownerProduct.name}`
+                    }
+                  >
+                    <Link to='/my/products/$id/edit' params={{ id: ownerProduct.id }} />
+                  </EditIconButton>
+                  <ActionIconButton
+                    icon={<Send className='size-4' aria-hidden='true' />}
+                    variant='primary'
+                    tooltip={
+                      ownerProduct.status === PRODUCT_STATUS.RETURNED
                         ? 'Nộp lại hồ sơ'
-                        : 'Nộp hồ sơ'}
-                    </TooltipContent>
-                  </Tooltip>
+                        : 'Nộp hồ sơ'
+                    }
+                    label={
+                      ownerProduct.status === PRODUCT_STATUS.RETURNED
+                        ? `Nộp lại hồ sơ ${ownerProduct.name}`
+                        : `Nộp hồ sơ ${ownerProduct.name}`
+                    }
+                    disabled={busy}
+                    onClick={() =>
+                      setConfirmState({
+                        mode: ADMIN_MODAL_ACTION.SUBMIT,
+                        product: ownerProduct,
+                      })
+                    }
+                  />
                 </>
               )}
               {ownerProduct.status === PRODUCT_STATUS.DRAFT && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type='button'
-                      variant='destructive'
-                      size='icon-sm'
-                      disabled={busy}
-                      aria-label={`Xóa bản nháp ${ownerProduct.name}`}
-                      onClick={() =>
-                        setConfirmState({
-                          mode: ADMIN_MODAL_ACTION.DELETE,
-                          product: ownerProduct,
-                        })
-                      }
-                    >
-                      <Trash2 className='size-4' aria-hidden='true' />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Xóa bản nháp</TooltipContent>
-                </Tooltip>
+                <DeleteIconButton
+                  tooltip='Xóa bản nháp'
+                  label={`Xóa bản nháp ${ownerProduct.name}`}
+                  disabled={busy}
+                  onClick={() =>
+                    setConfirmState({
+                      mode: ADMIN_MODAL_ACTION.DELETE,
+                      product: ownerProduct,
+                    })
+                  }
+                />
               )}
             </div>
           );
@@ -459,7 +451,7 @@ export function MyProductsPage({
         return;
       }
 
-      applySearch({
+      searchAction.submit({
         ...draftFilters,
         page: 1,
         from: nextFrom,
@@ -668,7 +660,7 @@ export function MyProductsPage({
           </FormField>
 
           <div className='admin-actions admin-filter-actions'>
-            <Button type='submit'>Áp dụng</Button>
+            <SearchSubmitButton pending={searchAction.pending} loading={searchAction.loading} />
             <Button
               type='button'
               variant='secondary'
@@ -887,12 +879,6 @@ export function MyProductsPage({
         )}
       </form>
 
-      {isFetching && !loading && (
-        <p className='form-note' role='status' aria-live='polite'>
-          Đang cập nhật danh sách theo điều kiện mới…
-        </p>
-      )}
-
       {error && (
         <div className='space-y-2'>
           <AlertError title='Không thể tải hồ sơ' errors={[error]} />
@@ -901,7 +887,8 @@ export function MyProductsPage({
             variant='secondary'
             size='sm'
             disabled={loading || busy}
-            onClick={() => void refetch()}
+            loading={retrying}
+            onClick={() => void retry()}
           >
             <RotateCcw className='size-4' aria-hidden='true' />
             <span>Thử lại</span>
@@ -909,9 +896,9 @@ export function MyProductsPage({
         </div>
       )}
 
-      {loading && <PageSpin />}
+      {(loading || isClampingPage) && !retrying && <PageSpin />}
 
-      {!loading && !error && (
+      {!loading && !isClampingPage && !error && (
         <>
           {data.length > 0 ? (
             <div
@@ -930,6 +917,9 @@ export function MyProductsPage({
                 total={totalCount}
                 page={currentPage}
                 pageSize={pageSize}
+                fetching={isFetching}
+                requestedPage={requestedPage}
+                paginationScope={paginationScope}
                 enableSorting
                 sorting={sorting}
                 onSortingChange={setSorting}

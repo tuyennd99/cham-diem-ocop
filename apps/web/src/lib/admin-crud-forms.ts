@@ -16,7 +16,6 @@ export interface StaffRoleFormValues {
   code: string;
   name: string;
   description: string;
-  order: number | undefined;
   isActive: boolean;
   permissions: StaffPermission[];
   reason: string;
@@ -26,7 +25,6 @@ export interface OrganizationUnitFormValues {
   code: string;
   name: string;
   description: string;
-  order: number | undefined;
   isActive: boolean;
   managingAgencyId: string;
   reason: string;
@@ -57,15 +55,11 @@ export function validateNonNegativeInteger(
   return undefined;
 }
 
-export function staffRoleDefaultValues(
-  role: StaffRoleRecord | null,
-  defaultOrder: number,
-): StaffRoleFormValues {
+export function staffRoleDefaultValues(role: StaffRoleRecord | null): StaffRoleFormValues {
   return {
     code: role?.code ?? '',
     name: role?.name ?? '',
     description: role?.description ?? '',
-    order: role?.order ?? defaultOrder,
     isActive: role?.isActive ?? true,
     permissions: role?.permissions ? [...role.permissions] : [],
     reason: '',
@@ -79,8 +73,6 @@ export function buildStaffRolePayload(
   | { ok: false; message: string }
   | { ok: true; kind: 'create'; payload: CreateStaffRoleInput }
   | { ok: true; kind: 'update'; id: string; payload: UpdateStaffRoleInput } {
-  const orderError = validateNonNegativeInteger(values.order);
-  if (orderError) return { ok: false, message: orderError };
   const name = values.name.trim();
   if (!name) return { ok: false, message: 'Vui lòng nhập tên vai trò.' };
   const reason = values.reason.trim();
@@ -102,7 +94,6 @@ export function buildStaffRolePayload(
     return { ok: false, message: plan.message };
   }
 
-  const order = values.order as number;
   if (role) {
     return {
       ok: true,
@@ -111,7 +102,6 @@ export function buildStaffRolePayload(
       payload: {
         name,
         description: values.description.trim() || null,
-        order,
         ...(role.isSystem ? {} : { isActive: values.isActive }),
         permissions: plan.permissions,
         reason,
@@ -126,7 +116,6 @@ export function buildStaffRolePayload(
       code,
       name,
       description: values.description.trim() || null,
-      order,
       isActive: values.isActive,
       permissions: plan.permissions,
       reason,
@@ -136,13 +125,11 @@ export function buildStaffRolePayload(
 
 export function organizationUnitDefaultValues(
   unit: OrganizationUnitRecord | null,
-  defaultOrder: number,
 ): OrganizationUnitFormValues {
   return {
     code: unit?.code ?? '',
     name: unit?.name ?? '',
     description: unit?.description ?? '',
-    order: unit?.order ?? defaultOrder,
     isActive: unit?.isActive ?? true,
     managingAgencyId: unit?.managingAgencyId ?? '',
     reason: '',
@@ -156,8 +143,6 @@ export function buildOrganizationUnitPayload(
   | { ok: false; message: string }
   | { ok: true; kind: 'create'; payload: CreateOrganizationUnitInput }
   | { ok: true; kind: 'update'; id: string; payload: UpdateOrganizationUnitInput } {
-  const orderError = validateNonNegativeInteger(values.order);
-  if (orderError) return { ok: false, message: orderError };
   const name = values.name.trim();
   if (!name) return { ok: false, message: 'Vui lòng nhập tên đơn vị.' };
   const reason = values.reason.trim();
@@ -167,11 +152,9 @@ export function buildOrganizationUnitPayload(
       message: unit ? 'Vui lòng nhập lý do thay đổi.' : 'Vui lòng nhập lý do tạo đơn vị.',
     };
   }
-  const order = values.order as number;
   const common = {
     name,
     description: values.description.trim() || null,
-    order,
     isActive: values.isActive,
     managingAgencyId: values.managingAgencyId || null,
     reason,
@@ -188,6 +171,7 @@ export function buildOrganizationUnitPayload(
     kind: 'create',
     payload: {
       code,
+      order: 0,
       ...common,
     },
   };

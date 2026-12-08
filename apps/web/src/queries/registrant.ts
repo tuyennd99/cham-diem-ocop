@@ -1,4 +1,4 @@
-import type { MyProductQuery } from '@ocop/shared';
+import type { MyProductQuery, RegistrationUnitQuery } from '@ocop/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { myProductsApi, myRegistrationUnitsApi } from '../api';
@@ -31,6 +31,15 @@ export function useMyRegistrationUnits(enabled = true) {
   });
 }
 
+export function useMyRegistrationUnitsPage(query: RegistrationUnitQuery = {}, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.myRegistrationUnits.paginated(query),
+    queryFn: () => myRegistrationUnitsApi.list(query),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
 export function useMyProductMutations() {
   const queryClient = useQueryClient();
 
@@ -50,10 +59,14 @@ export function useMyProductMutations() {
   });
 
   const remove = useMutation({
-    mutationFn: (productId: string) => myProductsApi.remove(productId),
-    onSuccess: (_res, productId) => {
+    mutationFn: ({ productId }: { productId: string; skipActiveRefetch?: boolean }) =>
+      myProductsApi.remove(productId),
+    onSuccess: (_res, { productId, skipActiveRefetch }) => {
       queryClient.removeQueries({ queryKey: queryKeys.myProducts.detail(productId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myProducts.listAll });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.myProducts.listAll,
+        refetchType: skipActiveRefetch ? 'none' : 'active',
+      });
       toast.success('Đã xóa bản nháp sản phẩm.');
     },
     onError: (err) => toast.error(messageOf(err)),
@@ -83,7 +96,8 @@ export function useMyProductMutations() {
 
   return {
     submit: (productId: string) => submit.mutateAsync(productId),
-    remove: (productId: string) => remove.mutateAsync(productId),
+    remove: (productId: string, options?: { skipActiveRefetch?: boolean }) =>
+      remove.mutateAsync({ productId, skipActiveRefetch: options?.skipActiveRefetch }),
     removeAttachment: (input: { productId: string; attachmentId: string }) =>
       removeAttachment.mutateAsync(input),
   };
@@ -110,9 +124,13 @@ export function useMyRegistrationUnitMutations() {
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) => myRegistrationUnitsApi.remove(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myRegistrationUnits.all });
+    mutationFn: ({ id }: { id: string; skipActiveRefetch?: boolean }) =>
+      myRegistrationUnitsApi.remove(id),
+    onSuccess: (_res, { skipActiveRefetch }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.myRegistrationUnits.all,
+        refetchType: skipActiveRefetch ? 'none' : 'active',
+      });
       toast.success('Đã xóa đơn vị đăng ký.');
     },
     retry: false,
@@ -122,7 +140,8 @@ export function useMyRegistrationUnitMutations() {
     create: (payload: RegistrationUnitWriteInput) => create.mutateAsync(payload),
     update: (input: { id: string; payload: RegistrationUnitWriteInput }) =>
       update.mutateAsync(input),
-    remove: (id: string) => remove.mutateAsync(id),
+    remove: (id: string, options?: { skipActiveRefetch?: boolean }) =>
+      remove.mutateAsync({ id, skipActiveRefetch: options?.skipActiveRefetch }),
     invalidate: () =>
       queryClient.invalidateQueries({ queryKey: queryKeys.myRegistrationUnits.all }),
   };

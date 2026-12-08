@@ -19,21 +19,32 @@ import {
   type SortingState,
   type TableFeatures,
 } from '@tanstack/react-table';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, ChevronUp } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsUpDown,
+  ChevronUp,
+  Loader2,
+} from 'lucide-react';
 import { DEFAULT_PAGE_SIZE, LIST_PAGE_SIZES } from '@/constants/consts';
-import { getPageCount, type DataTableParams } from '@/lib/data-table-utils';
+import { buildPaginationItems, getPageCount, type DataTableParams } from '@/lib/data-table-utils';
 import { cn } from '@/lib/utils';
 import { DebouncedInput } from '@/components/debounced-input';
-import { Button } from '@/components/ui/button';
 import {
-  Combobox,
-  ComboboxAnchor,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxTrigger,
-} from '@/components/ui/combobox';
+  Pagination,
+  PaginationButton,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+} from '@/components/ui/pagination';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -86,11 +97,16 @@ interface DataTableProps<T extends RowData> {
   /** Total rows across all pages. Required in server mode; ignored client-side. */
   total?: number;
   loading?: boolean;
+  /** True while refetching a new page/filter with previous rows still visible. */
+  fetching?: boolean;
   /** Controlled 1-based page index for URL-synced server pagination. */
   page?: number;
+  /** Requested page and filter scope, separate from placeholder data's page. */
+  requestedPage?: number;
+  paginationScope?: string;
   /** Controlled page size for URL-synced server pagination. */
   pageSize?: number;
-  onPageChange?: (page: number) => void;
+  onPageChange?: (page: number) => void | Promise<void>;
   onPageSizeChange?: (pageSize: number) => void;
   /** Controlled sorting state for URL/server-synced sorting. */
   sorting?: SortingState;
@@ -121,7 +137,10 @@ export function DataTable<T extends RowData>({
   data,
   total = 0,
   loading = false,
+  fetching = false,
   page: controlledPage,
+  requestedPage,
+  paginationScope,
   pageSize: controlledPageSize,
   onPageChange,
   onPageSizeChange,
@@ -149,6 +168,12 @@ export function DataTable<T extends RowData>({
     pageIndex: (controlledPage ?? 1) - 1,
     pageSize: controlledPageSize ?? defaultPageSize,
   });
+  const [pageAction, setPageAction] = useState<{
+    control: 'previous' | 'next' | number;
+    page: number;
+    scope: string;
+    navigationComplete: boolean;
+  } | null>(null);
 
   const pagination = {
     pageIndex:
@@ -161,10 +186,13 @@ export function DataTable<T extends RowData>({
       const next = typeof updater === 'function' ? updater(pagination) : updater;
       setInternalPagination(next);
       if (next.pageSize !== pagination.pageSize) {
+        // onPageSizeChange resets to page 1 atomically in URL-controlled parents;
+        // firing onPageChange(1) immediately after would clobber the new limit with a stale closure.
         onPageSizeChange?.(next.pageSize);
+        return;
       }
       if (next.pageIndex !== pagination.pageIndex) {
-        onPageChange?.(next.pageIndex + 1);
+        return onPageChange?.(next.pageIndex + 1);
       }
     },
     [pagination, onPageChange, onPageSizeChange],
@@ -224,6 +252,41 @@ export function DataTable<T extends RowData>({
   const fixed = leafColumns.some((column) => column.columnDef.meta?.width);
   const pageCount = Math.max(1, table.getPageCount());
   const currentPage = table.state.pagination.pageIndex + 1;
+  const paginationItems =
+    paginated && pageCount > 1 ? buildPaginationItems(currentPage, pageCount) : [];
+  const controlsDisabled = loading || fetching || Boolean(pageAction);
+  const pageActionLoading = Boolean(
+    pageAction?.navigationComplete &&
+    requestedPage === pageAction.page &&
+    paginationScope === pageAction.scope &&
+    fetching,
+  );
+  useEffect(() => {
+    if (!pageAction?.navigationComplete) return;
+    if (requestedPage !== pageAction.page || paginationScope !== pageAction.scope || !fetching) {
+      setPageAction(null);
+    }
+  }, [pageAction, requestedPage, paginationScope, fetching]);
+
+  function changePage(page: number, control: 'previous' | 'next' | number) {
+    if (controlsDisabled || page === currentPage) return;
+    const navigation = handlePaginationChange({ ...pagination, pageIndex: page - 1 });
+    if (!manual || requestedPage === undefined || paginationScope === undefined || !navigation) {
+      return;
+    }
+    const action = { control, page, scope: paginationScope, navigationComplete: false };
+    setPageAction(action);
+    void Promise.resolve(navigation).then(
+      () =>
+        setPageAction((current) =>
+          current === action ? { ...action, navigationComplete: true } : current,
+        ),
+      () => setPageAction((current) => (current === action ? null : current)),
+    );
+  }
+  const effectiveTotal = manual ? total : data.length;
+  const startRow = effectiveTotal > 0 ? (currentPage - 1) * pagination.pageSize + 1 : 0;
+  const endRow = effectiveTotal > 0 ? Math.min(effectiveTotal, startRow + rows.length - 1) : 0;
 
   return (
     <div className={cn(searchable && 'space-y-3', className)}>
@@ -239,182 +302,243 @@ export function DataTable<T extends RowData>({
 
       {/* TableCell/TableHead mặc định p-2 nên ô đầu (thường là checkbox) chỉ
        * cách viền 8px, nhìn như dính viền. Nới ô đầu và ô cuối của mọi hàng. */}
-      <Table
-        className={cn(
-          'admin-data-table [&_tr>*:first-child]:pl-4 [&_tr>*:last-child]:pr-4',
-          fixed && 'table-fixed',
-          tableClassName,
+      <div className='relative'>
+        {fetching && !loading && (
+          <div
+            role='status'
+            aria-label='Đang tải dữ liệu'
+            className='bg-background/40 pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[inherit]'
+          >
+            <Loader2 className='text-primary size-6 animate-spin' aria-hidden='true' />
+          </div>
         )}
-      >
-        <TableHeader>
-          {table.getHeaderGroups().map((hg) => (
-            <TableRow key={hg.id}>
-              {hg.headers.map((header) => {
-                if (header.rowSpan === 0) return null;
-                const meta = header.column.columnDef.meta;
-                const canSort = !header.isPlaceholder && header.column.getCanSort();
-                const dir = header.column.getIsSorted();
-                return (
-                  <TableHead
-                    key={header.id}
-                    scope={header.colSpan > 1 ? 'colgroup' : 'col'}
-                    colSpan={header.colSpan > 1 ? header.colSpan : undefined}
-                    rowSpan={header.rowSpan > 1 ? header.rowSpan : undefined}
-                    className={meta?.headerClassName}
-                    style={{
-                      width: meta?.width,
-                      textAlign: meta?.align,
-                    }}
-                  >
-                    {canSort ? (
-                      <button
-                        type='button'
-                        className={cn(
-                          'flex items-center gap-1',
-                          meta?.align === 'right' && 'ml-auto',
-                        )}
-                        onClick={header.column.getToggleSortingHandler()}
-                      >
-                        {flexRender(header.column.columnDef.header, header.getContext())}
-                        {dir === 'asc' ? (
-                          <ChevronUp className='size-4' />
-                        ) : dir === 'desc' ? (
-                          <ChevronDown className='size-4' />
-                        ) : (
-                          <ChevronsUpDown className='size-4 opacity-50' />
-                        )}
-                      </button>
-                    ) : (
-                      flexRender(header.column.columnDef.header, header.getContext())
-                    )}
-                  </TableHead>
-                );
-              })}
-            </TableRow>
-          ))}
-        </TableHeader>
-
-        <TableBody>
-          {loading ? (
-            Array.from({ length: pagination.pageSize }).map((_, r) => (
-              <TableRow key={`sk-${r}`}>
-                {leafColumns.map((col) => (
-                  <TableCell key={col.id}>
-                    <Skeleton className='h-4 w-full' />
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))
-          ) : rows.length === 0 ? (
-            <TableRow>
-              <TableCell
-                colSpan={Math.max(1, leafColumns.length)}
-                className='text-muted-foreground h-24 text-center'
-              >
-                {emptyMessage}
-              </TableCell>
-            </TableRow>
-          ) : (
-            rows.map((row) => (
-              <TableRow key={row.id}>
-                {row.getVisibleCells().map((cell) => {
-                  const meta = cell.column.columnDef.meta;
-                  const cellContent = flexRender(cell.column.columnDef.cell, cell.getContext());
-                  const cellStyle: CSSProperties = {
-                    textAlign: meta?.align,
-                    ...meta?.cellStyle,
-                  };
-                  // if (meta?.isRowHeader) {
-                  //   return (
-                  //     <th
-                  //       key={cell.id}
-                  //       scope='row'
-                  //       className={cn(
-                  //         'p-3 align-middle font-semibold',
-                  //         meta.cellClassName,
-                  //       )}
-                  //       style={cellStyle}
-                  //     >
-                  //       {cellContent}
-                  //     </th>
-                  //   );
-                  // }
+        <Table
+          aria-busy={controlsDisabled || undefined}
+          className={cn(
+            'admin-data-table [&_tr>*:first-child]:pl-4 [&_tr>*:last-child]:pr-4',
+            fixed && 'table-fixed',
+            tableClassName,
+          )}
+        >
+          <TableHeader>
+            {table.getHeaderGroups().map((hg) => (
+              <TableRow key={hg.id}>
+                {hg.headers.map((header) => {
+                  if (header.rowSpan === 0) return null;
+                  const meta = header.column.columnDef.meta;
+                  const canSort = !header.isPlaceholder && header.column.getCanSort();
+                  const dir = header.column.getIsSorted();
                   return (
-                    <TableCell key={cell.id} className={meta?.cellClassName} style={cellStyle}>
-                      {cellContent}
-                    </TableCell>
+                    <TableHead
+                      key={header.id}
+                      scope={header.colSpan > 1 ? 'colgroup' : 'col'}
+                      colSpan={header.colSpan > 1 ? header.colSpan : undefined}
+                      rowSpan={header.rowSpan > 1 ? header.rowSpan : undefined}
+                      className={meta?.headerClassName}
+                      style={{
+                        width: meta?.width,
+                        textAlign: meta?.align,
+                      }}
+                    >
+                      {canSort ? (
+                        <button
+                          type='button'
+                          className={cn(
+                            'hover:text-foreground flex cursor-pointer items-center gap-1 transition-colors select-none',
+                            meta?.align === 'right' && 'ml-auto',
+                          )}
+                          onClick={header.column.getToggleSortingHandler()}
+                        >
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          {dir === 'asc' ? (
+                            <ChevronUp className='size-4' />
+                          ) : dir === 'desc' ? (
+                            <ChevronDown className='size-4' />
+                          ) : (
+                            <ChevronsUpDown className='size-4 opacity-50' />
+                          )}
+                        </button>
+                      ) : (
+                        flexRender(header.column.columnDef.header, header.getContext())
+                      )}
+                    </TableHead>
                   );
                 })}
               </TableRow>
-            ))
-          )}
-        </TableBody>
+            ))}
+          </TableHeader>
 
-        {footer && <TableFooter>{footer}</TableFooter>}
-      </Table>
+          <TableBody className={cn(fetching && !loading && 'opacity-60 transition-opacity')}>
+            {loading ? (
+              Array.from({ length: pagination.pageSize }).map((_, r) => (
+                <TableRow key={`sk-${r}`}>
+                  {leafColumns.map((col) => (
+                    <TableCell key={col.id}>
+                      <Skeleton className='h-4 w-full' />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : rows.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={Math.max(1, leafColumns.length)}
+                  className='text-muted-foreground h-24 text-center'
+                >
+                  {emptyMessage}
+                </TableCell>
+              </TableRow>
+            ) : (
+              rows.map((row) => (
+                <TableRow key={row.id}>
+                  {row.getVisibleCells().map((cell) => {
+                    const meta = cell.column.columnDef.meta;
+                    const cellContent = flexRender(cell.column.columnDef.cell, cell.getContext());
+                    const cellStyle: CSSProperties = {
+                      textAlign: meta?.align,
+                      ...meta?.cellStyle,
+                    };
+                    // if (meta?.isRowHeader) {
+                    //   return (
+                    //     <th
+                    //       key={cell.id}
+                    //       scope='row'
+                    //       className={cn(
+                    //         'p-3 align-middle font-semibold',
+                    //         meta.cellClassName,
+                    //       )}
+                    //       style={cellStyle}
+                    //     >
+                    //       {cellContent}
+                    //     </th>
+                    //   );
+                    // }
+                    return (
+                      <TableCell key={cell.id} className={meta?.cellClassName} style={cellStyle}>
+                        {cellContent}
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+
+          {footer && <TableFooter>{footer}</TableFooter>}
+        </Table>
+      </div>
 
       {paginated && (
-        <div className='table-footer flex flex-wrap items-center justify-between gap-2'>
-          <div className='flex items-center gap-3'>
-            <Combobox
-              value={String(table.state.pagination.pageSize)}
-              onValueChange={(v) => {
-                const nextSize = Number(v);
-                if (Number.isFinite(nextSize) && nextSize > 0) {
-                  handlePaginationChange({ pageIndex: 0, pageSize: nextSize });
-                }
-              }}
-              readOnly
-              className='w-32'
-            >
-              <ComboboxAnchor className='h-9 min-h-9 w-32'>
-                <ComboboxInput aria-label='Số dòng mỗi trang' />
-                <ComboboxTrigger />
-              </ComboboxAnchor>
-              <ComboboxContent>
-                <ComboboxEmpty>Không tìm thấy.</ComboboxEmpty>
-                {pageSizeOptions.map((opt) => (
-                  <ComboboxItem key={opt} value={String(opt)} label={`${opt} / trang`}>
-                    {opt} / trang
-                  </ComboboxItem>
-                ))}
-              </ComboboxContent>
-            </Combobox>
-            {(() => {
-              const effectiveTotal = manual ? total : data.length;
-              if (effectiveTotal <= 0) return null;
-              const startRow = (currentPage - 1) * pagination.pageSize + 1;
-              const endRow = Math.min(effectiveTotal, startRow + rows.length - 1);
-              return (
-                <span className='text-muted-foreground text-xs'>
-                  Hiển thị {startRow}–{Math.max(startRow, endRow)} / {effectiveTotal}
-                </span>
-              );
-            })()}
+        <div className='table-footer flex flex-wrap items-center justify-between gap-3'>
+          <div className='min-w-fit flex-1'>
+            {effectiveTotal > 0 && (
+              <p
+                aria-live='polite'
+                className='text-muted-foreground m-0 text-xs whitespace-nowrap tabular-nums'
+              >
+                {rows.length > 0
+                  ? `Hiển thị ${startRow}–${Math.max(startRow, endRow)} / ${effectiveTotal}`
+                  : `Tổng ${effectiveTotal}`}
+              </p>
+            )}
           </div>
 
-          <div className='pagination-actions flex items-center gap-2'>
-            <span className='text-muted-foreground text-sm'>
-              Trang {currentPage} / {pageCount}
-            </span>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-            >
-              <ChevronLeft className='size-4' />
-            </Button>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-            >
-              <ChevronRight className='size-4' />
-            </Button>
+          {pageCount > 1 && (
+            <Pagination className='shrink-0'>
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationButton
+                    aria-label='Trang trước'
+                    disabled={
+                      loading ||
+                      (!table.getCanPreviousPage() &&
+                        !(pageActionLoading && pageAction?.control === 'previous'))
+                    }
+                    aria-disabled={controlsDisabled || undefined}
+                    loading={pageActionLoading && pageAction?.control === 'previous'}
+                    onClick={() => changePage(currentPage - 1, 'previous')}
+                    className='px-2'
+                  >
+                    <ChevronLeft className='size-4' aria-hidden='true' />
+                  </PaginationButton>
+                </PaginationItem>
+
+                {paginationItems.map((item, index) =>
+                  item === 'ellipsis' ? (
+                    <PaginationItem key={`ellipsis-${index}`} className='hidden sm:block'>
+                      <PaginationEllipsis />
+                    </PaginationItem>
+                  ) : (
+                    <PaginationItem key={item} className='hidden sm:block'>
+                      <PaginationButton
+                        isActive={item === currentPage}
+                        aria-label={`Trang ${item}`}
+                        disabled={loading}
+                        aria-disabled={controlsDisabled || undefined}
+                        loading={pageActionLoading && pageAction?.control === item}
+                        onClick={() => changePage(item, item)}
+                      >
+                        {item}
+                      </PaginationButton>
+                    </PaginationItem>
+                  ),
+                )}
+
+                <PaginationItem className='sm:hidden'>
+                  <span className='text-muted-foreground px-2 text-xs whitespace-nowrap tabular-nums'>
+                    Trang {currentPage} / {pageCount}
+                  </span>
+                </PaginationItem>
+
+                <PaginationItem>
+                  <PaginationButton
+                    aria-label='Trang sau'
+                    disabled={
+                      loading ||
+                      (!table.getCanNextPage() &&
+                        !(pageActionLoading && pageAction?.control === 'next'))
+                    }
+                    aria-disabled={controlsDisabled || undefined}
+                    loading={pageActionLoading && pageAction?.control === 'next'}
+                    onClick={() => changePage(currentPage + 1, 'next')}
+                    className='px-2'
+                  >
+                    <ChevronRight className='size-4' aria-hidden='true' />
+                  </PaginationButton>
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          )}
+
+          <div className='flex min-w-fit flex-1 justify-end'>
+            <div className='w-32 shrink-0'>
+              <Select
+                value={String(table.state.pagination.pageSize)}
+                disabled={loading}
+                onValueChange={(v) => {
+                  if (controlsDisabled) return;
+                  const nextSize = Number(v);
+                  if (Number.isFinite(nextSize) && nextSize > 0) {
+                    handlePaginationChange({ pageIndex: 0, pageSize: nextSize });
+                  }
+                }}
+              >
+                <SelectTrigger
+                  aria-label='Số dòng mỗi trang'
+                  aria-disabled={fetching || undefined}
+                  className={cn('whitespace-nowrap', fetching && 'pointer-events-none opacity-50')}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {pageSizeOptions.map((opt) => (
+                    <SelectItem key={opt} value={String(opt)}>
+                      {opt} / trang
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
       )}

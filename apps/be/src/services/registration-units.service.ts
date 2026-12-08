@@ -3,6 +3,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { RegistrationUnitQuery } from '@ocop/shared';
+import {
+  computePaginationSkip,
+  MAX_PAGINATION_LIMIT,
+  toPaginatedResponse,
+} from '../dtos/common.dto';
 import type { RegistrationUnitWriteDto } from '../dtos/products.dto';
 import { RegistrationUnitsRepository } from '../repositories/registration-units.repository';
 
@@ -10,8 +16,15 @@ import { RegistrationUnitsRepository } from '../repositories/registration-units.
 export class RegistrationUnitsService {
   constructor(private readonly repository: RegistrationUnitsRepository) {}
 
-  list(registrantId: string) {
-    return this.repository.list(registrantId);
+  async list(registrantId: string, query: RegistrationUnitQuery = {}) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? MAX_PAGINATION_LIMIT;
+    computePaginationSkip(page, limit);
+    const { data, total } = await this.repository.list(registrantId, {
+      page,
+      limit,
+    });
+    return toPaginatedResponse(data, total, page, limit);
   }
 
   create(registrantId: string, input: RegistrationUnitWriteDto) {

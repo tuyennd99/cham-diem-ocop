@@ -90,6 +90,7 @@ export function AdminAssignmentsPage({
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [refreshAction, setRefreshAction] = useState<'reload' | 'retry' | null>(null);
 
   const [judgeId, setJudgeId] = useState('');
   const [categoryId, setCategoryId] = useState('');
@@ -101,7 +102,6 @@ export function AdminAssignmentsPage({
 
   const loadData = useCallback(async () => {
     setLoading(true);
-    setError('');
     try {
       if (canManage) {
         const [j, c, a] = await Promise.all([
@@ -118,6 +118,7 @@ export function AdminAssignmentsPage({
         setAssignments(data);
         setSavedAssignments(data);
       }
+      setError('');
     } catch (cause) {
       setError(messageOf(cause));
     } finally {
@@ -128,6 +129,15 @@ export function AdminAssignmentsPage({
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  async function refreshData(action: 'reload' | 'retry') {
+    setRefreshAction(action);
+    try {
+      await loadData();
+    } finally {
+      setRefreshAction(null);
+    }
+  }
 
   const selectedCategory = categories.find((category) => category.id === categoryId);
   const originalByKey = new Map(savedAssignments.map((item) => [assignmentKey(item), item]));
@@ -278,8 +288,9 @@ export function AdminAssignmentsPage({
           <Button
             type='button'
             variant='secondary'
+            loading={refreshAction === 'reload'}
             disabled={loading || busy}
-            onClick={() => void loadData()}
+            onClick={() => void refreshData('reload')}
           >
             Tải lại
           </Button>
@@ -293,8 +304,9 @@ export function AdminAssignmentsPage({
             type='button'
             variant='secondary'
             size='sm'
+            loading={refreshAction === 'retry'}
             disabled={loading || busy}
-            onClick={() => void loadData()}
+            onClick={() => void refreshData('retry')}
           >
             Thử lại
           </Button>

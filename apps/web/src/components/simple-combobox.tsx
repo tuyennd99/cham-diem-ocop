@@ -46,6 +46,7 @@ export function SimpleCombobox({
       onValueChange={onChange}
       disabled={disabled}
       readOnly={!showSearch}
+      options={options}
       autoHighlight
     >
       <ComboboxAnchor className={className}>

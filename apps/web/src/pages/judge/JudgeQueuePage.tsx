@@ -3,6 +3,9 @@ import { PageContainer, PageHeader } from '@/layouts/PageLayout';
 import { JUDGE_QUEUE_SORT_BY, SORT_DIRECTION, type EvaluationRecordStatus } from '@ocop/shared';
 import { Link } from '@tanstack/react-router';
 import { Archive, CheckCircle2, Clock, Inbox, Paperclip, RotateCcw } from 'lucide-react';
+import { useRetry } from '@/hooks/use-retry';
+import { useSearchAction } from '@/hooks/use-search-action';
+import { SearchSubmitButton } from '@/components/search-submit-button';
 import AlertError from '@/components/alert-error';
 import { CategoryCombobox } from '@/components/category-combobox';
 import { FormField } from '@/components/form-field';
@@ -13,7 +16,11 @@ import { DataTable, type DataTableColumnDef } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { DEFAULT_PAGE_SIZE, PRODUCT_STATUS } from '../../constants/consts';
 import { ADMIN_DASHBOARD_STATUS_LABEL, EVALUATION_STATUS } from '../../constants/product-status';
-import { useClampPage, usePaginatedList } from '../../hooks/use-paginated-list';
+import {
+  useClampPage,
+  usePaginatedList,
+  type SearchUpdateOptions,
+} from '../../hooks/use-paginated-list';
 import { formatDateTime } from '../../lib/admin-date';
 import {
   parseJudgeQueueSearch,
@@ -28,7 +35,7 @@ import type { QueueProduct } from '../../types/judge';
 
 interface JudgeQueuePageProps {
   search?: JudgeQueueSearch;
-  onSearchChange?: (next: JudgeQueueSearch) => void;
+  onSearchChange?: (next: JudgeQueueSearch, options?: SearchUpdateOptions) => void | Promise<void>;
 }
 
 const DEFAULT_SEARCH: JudgeQueueSearch = {
@@ -50,6 +57,7 @@ export function JudgeQueuePage({
     appliedSearch,
     applySearch,
     page: requestedPage,
+    paginationScope,
     pageSize,
     setPage,
     setPageSize,
@@ -75,7 +83,8 @@ export function JudgeQueuePage({
   } = useJudgeQueue(apiQuery);
   const categoriesQuery = useCategories();
   const categories = categoriesQuery.data ?? [];
-  const error = errorText(loadError);
+  const { error, retrying, retry } = useRetry(errorText(loadError), refetch);
+  const searchAction = useSearchAction(appliedSearch, isFetching, applySearch, parseJudgeQueueSearch);
 
   const rows = queueResult?.data ?? [];
   const meta = queueResult?.meta;
@@ -96,7 +105,7 @@ export function JudgeQueuePage({
     setDraftCategoryId(appliedSearch.categoryId ?? '');
   }, [appliedSearch.q, appliedSearch.categoryId]);
 
-  useClampPage(requestedPage, meta?.totalPages, loading, setPage);
+  const isClampingPage = useClampPage(requestedPage, meta?.totalPages, loading, setPage);
 
   function selectStatus(evaluationStatus?: EvaluationRecordStatus) {
     applySearch({
@@ -345,7 +354,7 @@ export function JudgeQueuePage({
         className='admin-form filter-card admin-filter-panel'
         onSubmit={(event) => {
           event.preventDefault();
-          applySearch({
+          searchAction.submit({
             ...appliedSearch,
             page: 1,
             q: draftQ.trim() || undefined,
@@ -383,7 +392,7 @@ export function JudgeQueuePage({
           </FormField>
 
           <div className='admin-actions admin-filter-actions'>
-            <Button type='submit'>Áp dụng</Button>
+            <SearchSubmitButton pending={searchAction.pending} loading={searchAction.loading} />
             {hasActiveFilters && (
               <Button
                 type='button'
@@ -403,16 +412,22 @@ export function JudgeQueuePage({
         </div>
       </form>
 
-      {loading && <PageSpin />}
+      {(loading || isClampingPage) && !retrying && <PageSpin />}
       {error && (
         <div className='space-y-2'>
           <AlertError title='Không thể tải hàng chờ chấm' errors={[error]} />
-          <Button type='button' variant='secondary' size='sm' onClick={() => void refetch()}>
+          <Button
+            type='button'
+            variant='secondary'
+            size='sm'
+            loading={retrying}
+            onClick={() => void retry()}
+          >
             Thử lại
           </Button>
         </div>
       )}
-      {!loading && !error && rows.length === 0 && (
+      {!loading && !isClampingPage && !error && rows.length === 0 && (
         <Card className='admin-table-region empty-card'>
           <Inbox className='empty-icon mx-auto' aria-hidden='true' />
           <h2 className='text-fg mb-1 text-lg font-semibold'>
@@ -425,7 +440,7 @@ export function JudgeQueuePage({
           </p>
         </Card>
       )}
-      {!loading && !error && rows.length > 0 && (
+      {!loading && !isClampingPage && !error && rows.length > 0 && (
         <div className='admin-table-region' role='region' aria-label='Bảng hàng chờ chấm điểm'>
           <DataTable
             columns={columns}
@@ -433,6 +448,9 @@ export function JudgeQueuePage({
             total={meta?.total ?? rows.length}
             page={meta?.page ?? requestedPage}
             pageSize={pageSize}
+            fetching={isFetching}
+            requestedPage={requestedPage}
+            paginationScope={paginationScope}
             enableSorting
             sorting={sorting}
             onSortingChange={setSorting}

@@ -442,7 +442,8 @@ model ProductResultHistory {
   product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   actor       User?    @relation("ProductResultHistoryActor", fields: [actorId], references: [id], onDelete: SetNull)
 
-  @@index([productId, createdAt])
+  @@index([productId, createdAt, id])
+  @@index([productId, isCurrent, action])
   @@map("product_result_history")
 }
 

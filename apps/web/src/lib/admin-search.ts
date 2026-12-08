@@ -34,6 +34,7 @@ import {
   type MyProductQuery,
   type OrganizationUnitQuery,
   type OrganizationUnitSortBy,
+  type RegistrationUnitQuery,
   type SortDirection,
   type StaffRoleQuery,
   type StaffRoleSortBy,
@@ -44,23 +45,33 @@ import {
   ADMIN_REPORT_TAB,
   ADMIN_SCORING_TAB,
   ADMIN_USERS_TAB,
+  DEFAULT_PAGE_SIZE,
   PRODUCT_WORKSPACE_MODE,
+  REGISTRATION_PRINT_FORM,
+  type RegistrationPrintForm,
 } from '../constants/consts';
 import { currentVietnameseYear, isValidIsoWithOffset } from './admin-date';
 
 export type AdminProductDetailTab =
   (typeof ADMIN_PRODUCT_DETAIL_TAB)[keyof typeof ADMIN_PRODUCT_DETAIL_TAB];
 
-export type AdminProductSearch = AdminProductQuery & {
-  tab?: AdminProductDetailTab;
-  returnMode?: typeof PRODUCT_WORKSPACE_MODE.PRODUCTS | typeof PRODUCT_WORKSPACE_MODE.REGISTRATIONS;
-  returnProductId?: string;
-};
-
 const RETURN_MODES = {
   PRODUCTS: PRODUCT_WORKSPACE_MODE.PRODUCTS,
   REGISTRATIONS: PRODUCT_WORKSPACE_MODE.REGISTRATIONS,
+  SCORING_FORMS: 'scoring-forms',
 } as const;
+
+export type AdminProductReturnMode = (typeof RETURN_MODES)[keyof typeof RETURN_MODES];
+
+export type AdminProductSearch = AdminProductQuery & {
+  tab?: AdminProductDetailTab;
+  returnMode?: AdminProductReturnMode;
+  returnProductId?: string;
+};
+
+export type RegistrationPrintSearch = AdminProductSearch & {
+  form?: RegistrationPrintForm;
+};
 
 function parseScalarInt(
   value: unknown,
@@ -189,11 +200,14 @@ export function parseAdminProductSearch(search: Record<string, unknown>): AdminP
   return result;
 }
 
-export function parseAdminProductPrintSearch(search: Record<string, unknown>): AdminProductSearch {
-  const result = parseAdminProductSearch(search);
+export function parseAdminProductPrintSearch(
+  search: Record<string, unknown>,
+): RegistrationPrintSearch {
+  const result: RegistrationPrintSearch = parseAdminProductSearch(search);
   if (search.page === undefined || search.page === null || search.page === '') delete result.page;
   if (search.limit === undefined || search.limit === null || search.limit === '')
     delete result.limit;
+  assignDefined(result, 'form', parseEnum(REGISTRATION_PRINT_FORM, search.form));
   return result;
 }
 
@@ -231,7 +245,7 @@ export type AdminCatalogSearch = Omit<AdminCategoryQuery, 'sortBy'> &
   };
 
 export function parseAdminCatalogSearch(search: Record<string, unknown>): AdminCatalogSearch {
-  const result: AdminCatalogSearch = parseBasePagination(search);
+  const result: AdminCatalogSearch = parseBasePagination(search, DEFAULT_PAGE_SIZE);
 
   assignDefined(result, 'q', parseScalarString(search.q, 255));
   assignDefined(result, 'isActive', parseScalarBoolean(search.isActive));
@@ -249,12 +263,11 @@ export function parseAdminCatalogSearch(search: Record<string, unknown>): AdminC
 }
 
 export function toAdminCategoryApiQuery(search: AdminCatalogSearch): AdminCategoryQuery {
-  const query: AdminCategoryQuery = pickDefined(search, [
-    'q',
-    'isActive',
-    'managingAgencyId',
-    'sortDirection',
-  ]);
+  const query: AdminCategoryQuery = {
+    page: search.page ?? 1,
+    limit: search.limit ?? DEFAULT_PAGE_SIZE,
+    ...pickDefined(search, ['q', 'isActive', 'managingAgencyId', 'sortDirection']),
+  };
   assignDefined(query, 'sortBy', parseEnum(ADMIN_CATEGORY_SORT_BY, search.sortBy));
   return query;
 }
@@ -266,11 +279,19 @@ export function parseAdminLocalitiesSearch(search: Record<string, unknown>): Loc
 export function toAdminLocalityApiQuery(search: AdminCatalogSearch): LocalityQuery {
   const query: LocalityQuery = {
     page: search.page ?? 1,
-    limit: search.limit ?? 20,
+    limit: search.limit ?? DEFAULT_PAGE_SIZE,
     ...pickDefined(search, ['q', 'isActive', 'provinceName', 'sortDirection']),
   };
   assignDefined(query, 'sortBy', parseEnum(LOCALITY_SORT_BY, search.sortBy));
   return query;
+}
+
+export type MyRegistrationUnitsSearch = RegistrationUnitQuery;
+
+export function parseMyRegistrationUnitsSearch(
+  search: Record<string, unknown>,
+): MyRegistrationUnitsSearch {
+  return parseBasePagination(search, DEFAULT_PAGE_SIZE);
 }
 
 export type AdminUsersTab = (typeof ADMIN_USERS_TAB)[keyof typeof ADMIN_USERS_TAB];
@@ -329,9 +350,12 @@ export function toAdminUnitsApiQuery(search: AdminUsersSearch): OrganizationUnit
   const query: OrganizationUnitQuery = {
     page: search.page ?? 1,
     limit: search.limit ?? 20,
-    ...pickDefined(search, ['q', 'isActive', 'managingAgencyId', 'sortDirection']),
+    ...pickDefined(search, ['q', 'isActive', 'managingAgencyId']),
   };
-  assignDefined(query, 'sortBy', parseEnum(ORGANIZATION_UNIT_SORT_BY, search.sortBy));
+  if (search.sortBy !== ORGANIZATION_UNIT_SORT_BY.ORDER) {
+    assignDefined(query, 'sortBy', parseEnum(ORGANIZATION_UNIT_SORT_BY, search.sortBy));
+    assignDefined(query, 'sortDirection', search.sortDirection);
+  }
   return query;
 }
 
@@ -339,9 +363,12 @@ export function toAdminRolesApiQuery(search: AdminUsersSearch): StaffRoleQuery {
   const query: StaffRoleQuery = {
     page: search.page ?? 1,
     limit: search.limit ?? 20,
-    ...pickDefined(search, ['q', 'isActive', 'sortDirection']),
+    ...pickDefined(search, ['q', 'isActive']),
   };
-  assignDefined(query, 'sortBy', parseEnum(STAFF_ROLE_SORT_BY, search.sortBy));
+  if (search.sortBy !== STAFF_ROLE_SORT_BY.ORDER) {
+    assignDefined(query, 'sortBy', parseEnum(STAFF_ROLE_SORT_BY, search.sortBy));
+    assignDefined(query, 'sortDirection', search.sortDirection);
+  }
   return query;
 }
 

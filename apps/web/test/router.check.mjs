@@ -43,6 +43,8 @@ try {
     '/admin/scoring-forms',
     '/admin/assignments',
     '/admin/users',
+    '/admin/roles',
+    '/admin/units',
     '/admin/judges',
     '/admin/products',
     '/admin/products/$id',
@@ -60,6 +62,7 @@ try {
     '/print/criteria-sets/$id',
     '/print/evaluations/$id',
     '/print/judge/products/$id',
+    '/print/products/$id/criteria',
     '/print/products/$id/registration',
     '/print/products/$id/results',
   ];
@@ -139,10 +142,32 @@ try {
   assert.doesNotThrow(() => checkGuards('/admin/registrations/product-1/edit', manager));
   assert.throws(() => checkGuards('/admin/registrations/product-1/edit', viewer), redirectsTo('/403'));
   assert.doesNotThrow(() => checkGuards('/admin/products', viewer));
+  for (const path of ['/admin/roles', '/admin/units']) {
+    assert.doesNotThrow(() => checkGuards(path, manager));
+    assert.throws(() => checkGuards(path, viewer), redirectsTo('/403'));
+    assert.throws(() => checkGuards(path, owner), redirectsTo('/403'));
+    assert.throws(() => checkGuards(path, null), redirectsTo('/login'));
+  }
+  for (const [tab, to] of [['roles', '/admin/roles'], ['units', '/admin/units']]) {
+    assert.throws(
+      () => leaf('/admin/users').options.beforeLoad({
+        context: { getSession: () => manager },
+        search: { tab, q: 'test', page: 2 },
+      }),
+      (error) => {
+        assert.equal(error.options.to, to);
+        assert.deepEqual(error.options.search, { q: 'test', page: 2 });
+        assert.equal(error.options.replace, true);
+        return true;
+      },
+    );
+  }
   assert.throws(() => checkGuards('/admin/products', owner), redirectsTo('/403'));
   assert.doesNotThrow(() => checkGuards('/judge', judge));
   assert.throws(() => checkGuards('/judge', viewer), redirectsTo('/403'));
   assert.doesNotThrow(() => checkGuards('/admin/scoring-forms', judge));
+  assert.doesNotThrow(() => checkGuards('/print/products/product-1/criteria', owner));
+  assert.doesNotThrow(() => checkGuards('/print/products/product-1/criteria', manager));
   assert.doesNotThrow(() => checkGuards('/print/products/product-1/registration', owner));
   assert.throws(() => checkGuards('/print/products/product-1/results', null), redirectsTo('/login'));
   assert.throws(() => checkGuards('/login', manager), redirectsTo('/admin/products'));
@@ -162,7 +187,7 @@ try {
     assert.throws(() => validate({ localityId: 'locality-1', unmappedLocality: true }));
     assert.equal(typeof leaf(path).options.errorComponent, 'function');
   }
-  console.log('PASS router: generated tree, 35 URLs, ancestry, guards, search, redirect');
+  console.log('PASS router: generated tree, 38 URLs, ancestry, guards, search, redirect');
 } finally {
   await server.close();
 }
