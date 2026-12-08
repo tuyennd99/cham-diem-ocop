@@ -1,5 +1,39 @@
 # Progress
 
+## 2026-12-08 — Ticket #148: Tắt mặc định OTP khi đăng ký và liên kết Google ngoài miền, giữ Quên mật khẩu (đối chiếu #147)
+
+- Phạm vi đã thực hiện:
+  - Cấu hình & mẫu môi trường (`apps/be/src/config/env.ts`, `apps/be/.env.example`, `apps/web/.env.example`, `apps/web/src/vite-env.d.ts`, `apps/web/src/lib/auth-flows.ts`):
+    - `AUTH_REGISTRATION_OTP_REQUIRED` mặc định `false` khi chưa đặt/rỗng (chỉ nhận `'true'`/`'false'`, không phân biệt hoa thường; giữ kiểm tra bắt buộc `SMTP_*` khi khởi động).
+    - Frontend thêm `VITE_AUTH_REGISTRATION_OTP_REQUIRED` qua `isRegistrationOtpRequired()`, mặc định `false`.
+  - Backend đăng ký & Google linking (`apps/be/src/constants/auth.ts`, `apps/be/src/repositories/auth.repository.ts`, `apps/be/src/services/auth.service.ts`):
+    - Khi tắt OTP: `POST /auth/register` và `POST /auth/google/register` tạo thẳng tài khoản `User` (`kind: REGISTRANT`, `verified: true`) qua `createVerifiedRegistrant` / `completeGoogleRegistrationWithoutOtp`, không gửi OTP/email, trả `{ email, registered: true, message: 'Registration completed' }`.
+    - Khi tắt OTP: 7 endpoint OTP đăng ký/liên kết (`/auth/verify-otp`, `/auth/resend-otp`, `/auth/registration-status`, `/auth/legacy-registration/verify`, `/auth/legacy-registration/resend`, `/auth/google/link/verify`, `/auth/google/link/resend`) kiểm tra `assertRegistrationOtpEnabled()` đầu hàm và fail-closed `503 Service Unavailable` (`'Registration OTP verification is currently disabled'`), không tạo pending/OTP và không gửi email; riêng `assertGoogleRequest` vẫn kiểm tra origin trước (`403`).
+    - Khi tắt OTP: đăng nhập Google (`intent: 'login'`) với email tên miền riêng (`authoritative: false`) trùng tài khoản mật khẩu hiện có không tạo `GOOGLE_LINK` và không gửi email mà trả `409 Conflict` (`'Automatic Google sign-in linking is not available for this email domain; sign in with email and password'`); email `@gmail.com` / Google Workspace (`authoritative: true`) vẫn tự liên kết.
+    - Giữ nguyên `/auth/forgot-password`, `/auth/reset-password`, kiểm tra `verified` khi đăng nhập/guard, hướng dẫn tài khoản Google-only khi đổi mật khẩu, `OtpService`, `MailService` và `apps/be/prisma/schema.prisma`.
+  - Frontend & bản địa hóa lỗi (`apps/web/src/constants/http-status.ts`, `apps/web/src/lib/api-error.ts`, `apps/web/src/routes/_auth.verify-otp.tsx`, `apps/web/src/pages/auth/LoginPage.tsx`, `apps/web/src/pages/auth/RegisterPage.tsx`):
+    - Thêm `SERVICE_UNAVAILABLE: 503` và dịch tiếng Việt 2 thông báo `503`/`409` mới trong `EXACT_ERROR_MESSAGES` (kèm xử lý trong `mapGoogleExchangeError`).
+    - Khi tắt OTP: `/login` và `/register` ẩn liên kết `/verify-otp` và hướng dẫn mã 6 chữ số (giữ liên kết `/forgot-password`); `/verify-otp` (kể cả `?legacy=true`) giữ nguyên trong route tree và chuyển hướng `redirect({ to: '/login', replace: true })` ở `beforeLoad` trước khi `loader` gọi API trạng thái.
+  - Kiểm thử bổ sung (`apps/be/src/config/env.spec.ts`, `apps/be/src/services/auth.service.spec.ts`, `apps/be/test/support/db-app.ts`, `apps/be/test/auth.db-spec.ts`, `apps/be/test/backend.db-spec.ts`, `apps/be/test/e2e-honey-flow.db-spec.ts`, `apps/web/test/api-error.test.ts`, `apps/web/test/auth-flows.test.ts`, `apps/web/test/router.check.mjs`, `apps/web/test/api-integration.check.mjs`): bổ sung unit test, DB integration test cho cả nhánh `false` (mặc định) và `true`, router/API boundary check.
+- Kiểm chứng đã chạy sau chỉnh sửa cuối:
+  - `pnpm typecheck`: PASS (`@ocop/web` + `@ocop/api`).
+  - `pnpm build`: PASS (`vite build` client + SSR + `nest build --tsc`).
+  - `pnpm --filter @ocop/api lint:check`: PASS (`eslint "src/**/*.ts"`, 0 lỗi).
+  - `pnpm --filter @ocop/api test -- --runInBand`: PASS (`46/46` suite, `376/376` test).
+  - PostgreSQL cục bộ cô lập (`wsl -d Ubuntu`, `127.0.0.1:5432/ocop_agent_test`, KHÔNG chạm `127.0.0.1:15432`): `pnpm --filter @ocop/api test:db -- --runTestsByPath test/auth.db-spec.ts test/e2e-honey-flow.db-spec.ts test/openapi.db-spec.ts` -> PASS (`3/3` suite, `77/77` test).
+  - Prettier tệp `#148` (`pnpm --filter @ocop/web exec prettier --check --end-of-line auto` cho 11 tệp web/test đã sửa): PASS.
+  - Web & shared unit tests (`node --experimental-transform-types --import ./apps/web/test/register-typescript.mjs --test apps/web/test/*.test.ts scripts/dev-cloud.test.mjs`): PASS (`157/157` test, `26/26` suite).
+  - Web SSR/router/boundary checks (`router`, `api-integration`, `api-boundary`, `built-server`, `catalog-ssr`, `home-ssr`, `product-detail-ssr`, `proxy`): `8/8` PASS (`router.check.mjs` xác nhận 38 route).
+  - Kiểm thử giao diện trực tiếp trên máy chủ API+Web cục bộ (`127.0.0.1:3039` + `:5179`, PostgreSQL cục bộ cô lập):
+    - Playwright Edge headless (`verify-auth-ui.cjs` & `UI_CHECK_URL=http://127.0.0.1:5179 node apps/web/test/ui-a11y-density.check.cjs`): PASS toàn bộ (`/login`, đăng ký trực tiếp `/register` -> `/login` + toast -> đăng nhập ngay `/my/products`, lỗi trùng email không có link `/verify-otp`, `/verify-otp` & `/verify-otp?legacy=true` redirect `/login` không gọi `registration-status`, `/forgot-password` giữ nguyên, `/api/auth/verify-otp` trả `503`, cùng toàn bộ kiểm tra a11y/density `#109`).
+    - Kiểm tra cửa sổ Edge đang chạy qua MCP `agent-desktop` (`desktop_snapshot` + `desktop_screenshot`): xác nhận `/login` và `/register` hiển thị đúng, ẩn `/verify-otp` và chữ OTP 6 số, giữ `"Quên mật khẩu?"`.
+  - Review bảo mật/kiến trúc độc lập bởi subagent `code-reviewer` (tự chạy lại `typecheck`, `api lint:check`, `api test` `46/46` (`376/376`), `web unit` `26/26` (`157/157`), `router.check.mjs`, `api-integration.check.mjs`): **APPROVED — 0 vấn đề**.
+- Lỗi baseline có sẵn ngoài phạm vi (không tự ý sửa):
+  - `pnpm --filter @ocop/web format:check`: fail trên Windows CRLF ở 163 tệp (`--end-of-line auto` vẫn báo 10 tệp admin/judge/registrant không liên quan `#148`).
+  - `node apps/web/test/seo-integration.check.mjs`: fail tại dòng 667 (`41 !== 38`, lệch số route có sẵn trước đó).
+  - `apps/be/test/backend.db-spec.ts:378`: `POST /admin/products/:id/approve` trả `400` theo thay đổi có sẵn trước `#148` (không ảnh hưởng luồng OTP).
+- Chưa xác minh: gửi email SMTP thật tới hộp thư bên ngoài và hộp thoại đăng nhập Google OAuth thật trên trình duyệt sản phẩm (chỉ kiểm thử với fake/mock).
+
 ## 2026-12-07 — Ticket #144: Hoàn thiện ca biên/phiếu lịch sử, kiểm chứng tổng thể 26 bộ + Mẫu 02/03 và review độc lập
 
 - Phạm vi:

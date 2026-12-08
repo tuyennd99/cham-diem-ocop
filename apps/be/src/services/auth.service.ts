@@ -97,6 +97,7 @@ export class AuthService {
       challenge.nonceHash,
     );
     const registrationToken = randomBytes(32).toString('hex');
+    const otpRequired = isRegistrationOtpRequired(process.env);
     const id = randomUUID();
     const code = this.otpService.generateCode();
     const now = new Date();
@@ -119,6 +120,7 @@ export class AuthService {
           otpExpiresAt: new Date(now.getTime() + OTP_TTL_MS),
           resendAvailableAt: new Date(now.getTime() + 60_000),
         },
+        { allowGoogleLink: otpRequired },
       );
     } catch (error) {
       if (isUniqueConstraint(error))
@@ -136,6 +138,10 @@ export class AuthService {
     if (result.status === GOOGLE_CHALLENGE_STATUS.COLLISION)
       throw new ConflictException(
         'Google account is already linked; sign in again',
+      );
+    if (result.status === GOOGLE_CHALLENGE_STATUS.LINK_DISABLED)
+      throw new ConflictException(
+        'Automatic Google sign-in linking is not available for this email domain; sign in with email and password',
       );
     if (result.status === GOOGLE_CHALLENGE_STATUS.INVALID)
       throw new UnauthorizedException('Invalid or expired Google challenge');
@@ -164,6 +170,11 @@ export class AuthService {
         email: pending.email,
         suggestedName: pending.fullName,
       };
+    }
+    if (!otpRequired) {
+      throw new ConflictException(
+        'Automatic Google sign-in linking is not available for this email domain; sign in with email and password',
+      );
     }
     try {
       await this.mailService.sendOtp(
@@ -231,6 +242,7 @@ export class AuthService {
   }
 
   async googleLinkVerify(registrationToken: string, code: string) {
+    this.assertRegistrationOtpEnabled();
     let result: Awaited<ReturnType<OtpService['verifyGoogleLink']>>;
     try {
       result = await this.otpService.verifyGoogleLink(registrationToken, code);
@@ -262,6 +274,7 @@ export class AuthService {
   }
 
   async googleLinkResend(registrationToken: string) {
+    this.assertRegistrationOtpEnabled();
     const { pending, code } = await this.otpService.resendRegistration(
       registrationToken,
       MAIL_OTP_PURPOSE.GOOGLE_LINK,
@@ -360,11 +373,13 @@ export class AuthService {
     };
   }
 
-  registrationStatus(registrationToken: string) {
+  async registrationStatus(registrationToken: string) {
+    this.assertRegistrationOtpEnabled();
     return this.otpService.registrationStatus(registrationToken);
   }
 
   async verifyOtp(registrationToken: string, code: string) {
+    this.assertRegistrationOtpEnabled();
     try {
       await this.otpService.verifyRegistration(registrationToken, code);
     } catch (error) {
@@ -376,6 +391,7 @@ export class AuthService {
   }
 
   async resendRegistrationOtp(registrationToken: string) {
+    this.assertRegistrationOtpEnabled();
     const { pending, code } =
       await this.otpService.resendRegistration(registrationToken);
     await this.sendRegistrationOtp(pending.email!, code);
@@ -384,6 +400,14 @@ export class AuthService {
       otpExpiresAt: pending.otpExpiresAt,
       resendAvailableAt: pending.resendAvailableAt,
     };
+  }
+
+  private assertRegistrationOtpEnabled() {
+    if (!isRegistrationOtpRequired(process.env)) {
+      throw new ServiceUnavailableException(
+        'Registration OTP verification is currently disabled',
+      );
+    }
   }
 
   private async sendRegistrationOtp(email: string, code: string) {
@@ -397,6 +421,7 @@ export class AuthService {
   }
 
   async verifyLegacyRegistration(email: string, code: string) {
+    this.assertRegistrationOtpEnabled();
     await this.otpService.verify(
       this.normalizeEmail(email),
       OtpPurpose.REGISTER,
@@ -406,6 +431,7 @@ export class AuthService {
   }
 
   async resendLegacyRegistrationOtp(rawEmail: string) {
+    this.assertRegistrationOtpEnabled();
     const email = this.normalizeEmail(rawEmail);
     const user = await this.repository.findUserByEmail(email);
     if (

@@ -74,20 +74,27 @@ describe('env redisUrl', () => {
     }
   });
 
-  it('defaults AUTH_REGISTRATION_OTP_REQUIRED to true and parses false/invalid values', () => {
-    expect(isRegistrationOtpRequired({})).toBe(true);
+  it('defaults AUTH_REGISTRATION_OTP_REQUIRED to false and parses true/false/invalid values while still requiring SMTP', () => {
+    expect(isRegistrationOtpRequired({})).toBe(false);
     expect(
-      isRegistrationOtpRequired({ AUTH_REGISTRATION_OTP_REQUIRED: 'true' }),
+      isRegistrationOtpRequired({ AUTH_REGISTRATION_OTP_REQUIRED: '   ' }),
+    ).toBe(false);
+    expect(env({ ...baseEnv }).registrationOtpRequired).toBe(false);
+    expect(
+      isRegistrationOtpRequired({ AUTH_REGISTRATION_OTP_REQUIRED: ' TRUE ' }),
+    ).toBe(true);
+    expect(
+      env({ ...baseEnv, AUTH_REGISTRATION_OTP_REQUIRED: 'true' })
+        .registrationOtpRequired,
     ).toBe(true);
     expect(
       isRegistrationOtpRequired({ AUTH_REGISTRATION_OTP_REQUIRED: ' FALSE ' }),
     ).toBe(false);
-    expect(
-      env({ ...baseEnv, AUTH_REGISTRATION_OTP_REQUIRED: 'false' })
-        .registrationOtpRequired,
-    ).toBe(false);
     expect(() =>
       isRegistrationOtpRequired({ AUTH_REGISTRATION_OTP_REQUIRED: 'yes' }),
     ).toThrow('AUTH_REGISTRATION_OTP_REQUIRED must be "true" or "false"');
+    expect(() => env({ JWT_SECRET: baseEnv.JWT_SECRET })).toThrow(
+      'SMTP_HOST, SMTP_USER, SMTP_PASSWORD, and SMTP_FROM are required',
+    );
   });
 });

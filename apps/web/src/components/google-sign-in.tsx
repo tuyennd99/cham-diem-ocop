@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { useAppForm } from '@/components/form';
 import { authApi } from '../api/auth';
 import { GOOGLE_AUTH_INTENT, GOOGLE_SIGN_IN_PHASE } from '../constants/auth';
-import { ApiError } from '../lib/api-error';
+import { ApiError, messageOf } from '../lib/api-error';
 import { homeFor, setSession } from '../lib/auth';
 import {
   createGoogleCredentialHandler,
@@ -209,7 +209,7 @@ function ConfiguredGoogleSignIn({
         if (signal.aborted) return;
         setError(
           cause instanceof ApiError
-            ? cause.message
+            ? messageOf(cause)
             : 'Không thể tải đăng nhập Google. Kiểm tra kết nối và thử lại.',
         );
         setPhase(GOOGLE_SIGN_IN_PHASE.ERROR);

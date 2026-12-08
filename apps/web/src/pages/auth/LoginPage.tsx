@@ -16,6 +16,7 @@ import { USER_KIND } from '../../constants/consts';
 import { messageOf } from '../../lib/api-error';
 import { homeFor, setSession } from '../../lib/auth';
 import {
+  isRegistrationOtpRequired,
   validateLoginEmail,
   validateLoginForm,
   validateLoginPassword,
@@ -40,6 +41,7 @@ function formatSeedAccountLabel(account: SeedAccount): string {
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const registrationOtpRequired = isRegistrationOtpRequired();
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [isSamplePasswordFilled, setIsSamplePasswordFilled] = useState(false);
@@ -129,18 +131,20 @@ export function LoginPage() {
           </p>
         </li>
       </ol>
-      <div className='auth-aside-meta'>
-        <div>
-          <strong>Cần kích hoạt tài khoản mới?</strong>
-          <span>
-            Nếu vừa đăng ký nhưng chưa nhập mã OTP 6 chữ số, hãy chuyển tới trang{' '}
-            <Link className='text-link' to='/verify-otp'>
-              Xác thực email
-            </Link>
-            .
-          </span>
+      {registrationOtpRequired ? (
+        <div className='auth-aside-meta'>
+          <div>
+            <strong>Cần kích hoạt tài khoản mới?</strong>
+            <span>
+              Nếu vừa đăng ký nhưng chưa nhập mã OTP 6 chữ số, hãy chuyển tới trang{' '}
+              <Link className='text-link' to='/verify-otp'>
+                Xác thực email
+              </Link>
+              .
+            </span>
+          </div>
         </div>
-      </div>
+      ) : null}
     </aside>
   );
 
@@ -148,7 +152,11 @@ export function LoginPage() {
     <AuthFrame
       eyebrow='TÀI KHOẢN OCOP'
       title='Đăng nhập'
-      intro='Dùng email đã xác thực để tiếp tục làm việc với hồ sơ sản phẩm hoặc hội đồng chấm điểm.'
+      intro={
+        registrationOtpRequired
+          ? 'Dùng email đã xác thực để tiếp tục làm việc với hồ sơ sản phẩm hoặc hội đồng chấm điểm.'
+          : 'Đăng nhập bằng email hoặc tài khoản Google để tiếp tục làm việc với hồ sơ sản phẩm hoặc hội đồng chấm điểm.'
+      }
       mode={AUTH_FRAME_MODE.LOGIN}
       aside={loginAside}
     >
@@ -284,9 +292,11 @@ export function LoginPage() {
           <Link className='text-link' to='/forgot-password'>
             Quên mật khẩu?
           </Link>
-          <Link className='text-link' to='/verify-otp'>
-            Cần xác thực email?
-          </Link>
+          {registrationOtpRequired ? (
+            <Link className='text-link' to='/verify-otp'>
+              Cần xác thực email?
+            </Link>
+          ) : null}
         </div>
         <p className='auth-switch-prompt'>
           Chưa có tài khoản?{' '}

@@ -1,6 +1,8 @@
 import {
   BadRequestException,
+  ConflictException,
   Logger,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { OtpPurpose, UserKind } from '@prisma/client';
@@ -42,6 +44,7 @@ describe('AuthService', () => {
     discardRegistration: jest.fn().mockResolvedValue(undefined),
     resendRegistration: jest.fn(),
     verifyRegistration: jest.fn(),
+    verifyGoogleLink: jest.fn(),
     registrationStatus: jest.fn(),
     hashToken: jest.fn((token: string) =>
       createHash('sha256').update(token).digest('hex'),
@@ -65,19 +68,26 @@ describe('AuthService', () => {
   });
 
   it('returns the same resend response when no pending account exists', async () => {
+    const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'true';
     repository.findUserByEmail.mockResolvedValue(null);
 
-    await expect(
-      service.resendLegacyRegistrationOtp(' Missing@Example.com '),
-    ).resolves.toEqual({
-      message:
-        'If an unverified account exists, a verification code has been sent',
-    });
-    expect(repository.findUserByEmail).toHaveBeenCalledWith(
-      'missing@example.com',
-    );
-    expect(otpService.issue).not.toHaveBeenCalled();
-    expect(mailService.sendOtp).not.toHaveBeenCalled();
+    try {
+      await expect(
+        service.resendLegacyRegistrationOtp(' Missing@Example.com '),
+      ).resolves.toEqual({
+        message:
+          'If an unverified account exists, a verification code has been sent',
+      });
+      expect(repository.findUserByEmail).toHaveBeenCalledWith(
+        'missing@example.com',
+      );
+      expect(otpService.issue).not.toHaveBeenCalled();
+      expect(mailService.sendOtp).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prev;
+    }
   });
 
   it('includes the current token version in a login token without exposing it publicly', async () => {
@@ -129,6 +139,8 @@ describe('AuthService', () => {
   });
 
   it('sends a registration code only to an active, unverified registrant', async () => {
+    const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'true';
     repository.findUserByEmail.mockResolvedValue({
       id: 'user-1',
       kind: 'REGISTRANT',
@@ -137,21 +149,28 @@ describe('AuthService', () => {
     });
     otpService.issue.mockResolvedValue('012345');
 
-    await service.resendLegacyRegistrationOtp('person@example.com');
+    try {
+      await service.resendLegacyRegistrationOtp('person@example.com');
 
-    expect(otpService.issue).toHaveBeenCalledWith(
-      'person@example.com',
-      OtpPurpose.REGISTER,
-      'user-1',
-    );
-    expect(mailService.sendOtp).toHaveBeenCalledWith(
-      'person@example.com',
-      '012345',
-      'REGISTER',
-    );
+      expect(otpService.issue).toHaveBeenCalledWith(
+        'person@example.com',
+        OtpPurpose.REGISTER,
+        'user-1',
+      );
+      expect(mailService.sendOtp).toHaveBeenCalledWith(
+        'person@example.com',
+        '012345',
+        'REGISTER',
+      );
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prev;
+    }
   });
 
   it('rejects registration after issuing a pending snapshot when mail fails', async () => {
+    const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'true';
     repository.findUserByEmail.mockResolvedValue(null);
     otpService.issueRegistration.mockResolvedValue({
       registrationToken: 'opaque-token',
@@ -164,28 +183,37 @@ describe('AuthService', () => {
       code: '012345',
     });
     mailService.sendOtp.mockRejectedValueOnce(new Error('smtp unavailable'));
-    await expect(
-      service.register({
-        email: 'Person@example.com',
-        password: 'Password1!',
-        fullName: 'Person',
-      }),
-    ).rejects.toThrow('Could not send verification email');
-    expect(otpService.issueRegistration).toHaveBeenCalledWith(
-      expect.objectContaining({
-        email: 'person@example.com',
-        fullName: 'Person',
-      }),
-    );
-    expect(otpService.discardRegistration).toHaveBeenCalledWith('opaque-token');
-    expect(mailService.sendOtp).toHaveBeenCalledWith(
-      'person@example.com',
-      '012345',
-      'REGISTER',
-    );
+    try {
+      await expect(
+        service.register({
+          email: 'Person@example.com',
+          password: 'Password1!',
+          fullName: 'Person',
+        }),
+      ).rejects.toThrow('Could not send verification email');
+      expect(otpService.issueRegistration).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'person@example.com',
+          fullName: 'Person',
+        }),
+      );
+      expect(otpService.discardRegistration).toHaveBeenCalledWith(
+        'opaque-token',
+      );
+      expect(mailService.sendOtp).toHaveBeenCalledWith(
+        'person@example.com',
+        '012345',
+        'REGISTER',
+      );
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prev;
+    }
   });
 
   it('resends legacy OTP when unverified active registrant re-registers with the same email', async () => {
+    const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'true';
     repository.findUserByEmail.mockResolvedValue({
       id: 'legacy-unverified',
       kind: 'REGISTRANT',
@@ -194,28 +222,33 @@ describe('AuthService', () => {
     });
     otpService.issue.mockResolvedValue('654321');
 
-    await expect(
-      service.register({
-        email: 'Person@example.com',
-        password: 'Password1!',
-        fullName: 'Person',
-      }),
-    ).resolves.toEqual({
-      email: 'person@example.com',
-      legacyPending: true,
-      message: 'Verification code sent',
-    });
-    expect(otpService.issue).toHaveBeenCalledWith(
-      'person@example.com',
-      OtpPurpose.REGISTER,
-      'legacy-unverified',
-    );
-    expect(mailService.sendOtp).toHaveBeenCalledWith(
-      'person@example.com',
-      '654321',
-      'REGISTER',
-    );
-    expect(otpService.issueRegistration).not.toHaveBeenCalled();
+    try {
+      await expect(
+        service.register({
+          email: 'Person@example.com',
+          password: 'Password1!',
+          fullName: 'Person',
+        }),
+      ).resolves.toEqual({
+        email: 'person@example.com',
+        legacyPending: true,
+        message: 'Verification code sent',
+      });
+      expect(otpService.issue).toHaveBeenCalledWith(
+        'person@example.com',
+        OtpPurpose.REGISTER,
+        'legacy-unverified',
+      );
+      expect(mailService.sendOtp).toHaveBeenCalledWith(
+        'person@example.com',
+        '654321',
+        'REGISTER',
+      );
+      expect(otpService.issueRegistration).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prev;
+    }
   });
 
   it('uses loaded AccountGuard principal in me and updateProfile without redundant findUserById query', async () => {
@@ -259,6 +292,8 @@ describe('AuthService', () => {
   });
 
   it('returns only the registration token and public timing fields after SMTP succeeds', async () => {
+    const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'true';
     const pending = {
       email: 'person@example.com',
       expiresAt: new Date(),
@@ -273,28 +308,33 @@ describe('AuthService', () => {
       pending,
       code: '012345',
     });
-    const result = await service.register({
-      email: ' Person@Example.com ',
-      password: 'Password1!',
-      fullName: ' Person ',
-      phone: ' 123 ',
-    });
-    expect(result).toEqual({
-      registrationToken: 'opaque-token',
-      email: pending.email,
-      expiresAt: pending.expiresAt,
-      otpExpiresAt: pending.otpExpiresAt,
-      resendAvailableAt: pending.resendAvailableAt,
-    });
-    const snapshot = otpService.issueRegistration.mock.calls[0]?.[0];
-    expect(snapshot).toMatchObject({
-      email: 'person@example.com',
-      fullName: 'Person',
-      phone: '123',
-    });
-    expect(await bcrypt.compare('Password1!', snapshot.passwordHash)).toBe(
-      true,
-    );
+    try {
+      const result = await service.register({
+        email: ' Person@Example.com ',
+        password: 'Password1!',
+        fullName: ' Person ',
+        phone: ' 123 ',
+      });
+      expect(result).toEqual({
+        registrationToken: 'opaque-token',
+        email: pending.email,
+        expiresAt: pending.expiresAt,
+        otpExpiresAt: pending.otpExpiresAt,
+        resendAvailableAt: pending.resendAvailableAt,
+      });
+      const snapshot = otpService.issueRegistration.mock.calls[0]?.[0];
+      expect(snapshot).toMatchObject({
+        email: 'person@example.com',
+        fullName: 'Person',
+        phone: '123',
+      });
+      expect(await bcrypt.compare('Password1!', snapshot.passwordHash)).toBe(
+        true,
+      );
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prev;
+    }
   });
 
   it('rejects registration for an existing account without replacing its password', async () => {
@@ -309,9 +349,9 @@ describe('AuthService', () => {
     expect(otpService.issueRegistration).not.toHaveBeenCalled();
   });
 
-  it('creates a verified registrant directly without OTP or mail when AUTH_REGISTRATION_OTP_REQUIRED=false', async () => {
+  it('creates a verified registrant directly without OTP or mail when AUTH_REGISTRATION_OTP_REQUIRED is unset (default false)', async () => {
     const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
-    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'false';
+    delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
     repository.findUserByEmail.mockResolvedValue(null);
     repository.createVerifiedRegistrant.mockResolvedValue({ id: 'new-user' });
     try {
@@ -344,9 +384,34 @@ describe('AuthService', () => {
     }
   });
 
-  it('completes Google registration directly without OTP when AUTH_REGISTRATION_OTP_REQUIRED=false', async () => {
+  it('rejects re-registration of an unverified legacy account with 409 when registration OTP is disabled', async () => {
     const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
-    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'false';
+    delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    repository.findUserByEmail.mockResolvedValue({
+      id: 'legacy-unverified',
+      kind: 'REGISTRANT',
+      verified: false,
+      isActive: true,
+    });
+    try {
+      await expect(
+        service.register({
+          email: 'legacy@example.com',
+          password: 'Password1!',
+          fullName: 'Legacy User',
+        }),
+      ).rejects.toThrow('Email is already registered');
+      expect(otpService.issue).not.toHaveBeenCalled();
+      expect(mailService.sendOtp).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prev;
+    }
+  });
+
+  it('completes Google registration directly without OTP when AUTH_REGISTRATION_OTP_REQUIRED is unset (default false)', async () => {
+    const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
     otpService.hashToken.mockReturnValue('hashed-token');
     repository.completeGoogleRegistrationWithoutOtp.mockResolvedValue({
       email: 'google@example.com',
@@ -376,22 +441,104 @@ describe('AuthService', () => {
     }
   });
 
+  it('returns 503 ServiceUnavailableException for all 7 registration/link OTP endpoints when disabled', async () => {
+    const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    try {
+      const calls = [
+        () => service.verifyOtp('token', '123456'),
+        () => service.resendRegistrationOtp('token'),
+        () => service.registrationStatus('token'),
+        () => service.verifyLegacyRegistration('person@example.com', '123456'),
+        () => service.resendLegacyRegistrationOtp('person@example.com'),
+        () => service.googleLinkVerify('token', '123456'),
+        () => service.googleLinkResend('token'),
+      ];
+      for (const invoke of calls) {
+        const attempt = invoke();
+        await expect(attempt).rejects.toBeInstanceOf(
+          ServiceUnavailableException,
+        );
+        await expect(attempt).rejects.toThrow(
+          'Registration OTP verification is currently disabled',
+        );
+      }
+      expect(otpService.verifyRegistration).not.toHaveBeenCalled();
+      expect(otpService.resendRegistration).not.toHaveBeenCalled();
+      expect(otpService.registrationStatus).not.toHaveBeenCalled();
+      expect(otpService.verify).not.toHaveBeenCalled();
+      expect(otpService.issue).not.toHaveBeenCalled();
+      expect(otpService.verifyGoogleLink).not.toHaveBeenCalled();
+      expect(repository.findUserByEmail).not.toHaveBeenCalled();
+      expect(mailService.sendOtp).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prev;
+    }
+  });
+
+  it('keeps forgotPassword sending RESET_PASSWORD OTP even when registration OTP is disabled', async () => {
+    const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    repository.findUserByEmail.mockResolvedValue({
+      id: 'user-1',
+      email: 'person@example.com',
+      verified: true,
+      isActive: true,
+    });
+    otpService.issue.mockResolvedValue('654321');
+    try {
+      await expect(
+        service.forgotPassword(' Person@Example.com '),
+      ).resolves.toEqual({
+        message: 'If the account exists, a reset code has been sent',
+      });
+      expect(otpService.issue).toHaveBeenCalledWith(
+        'person@example.com',
+        OtpPurpose.RESET_PASSWORD,
+        'user-1',
+      );
+      expect(mailService.sendOtp).toHaveBeenCalledWith(
+        'person@example.com',
+        '654321',
+        'RESET_PASSWORD',
+      );
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prev;
+    }
+  });
+
   it('maps a competing email verification to conflict instead of completing registration', async () => {
+    const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'true';
     otpService.verifyRegistration.mockRejectedValue({ code: 'P2002' });
-    await expect(service.verifyOtp('token', '123456')).rejects.toThrow(
-      'Email is already registered',
-    );
+    try {
+      await expect(service.verifyOtp('token', '123456')).rejects.toThrow(
+        'Email is already registered',
+      );
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prev;
+    }
   });
 
   it('never reports a successful resend when SMTP rejects the rotated code', async () => {
+    const prev = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'true';
     otpService.resendRegistration.mockResolvedValue({
       pending: { email: 'person@example.com' },
       code: '654321',
     });
     mailService.sendOtp.mockRejectedValue(new Error('smtp unavailable'));
-    await expect(service.resendRegistrationOtp('token')).rejects.toThrow(
-      'Could not send verification email',
-    );
+    try {
+      await expect(service.resendRegistrationOtp('token')).rejects.toThrow(
+        'Could not send verification email',
+      );
+    } finally {
+      if (prev === undefined) delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prev;
+    }
   });
 
   it('changes a password only after checking the current password', async () => {
@@ -827,46 +974,86 @@ describe('Google authentication contracts', () => {
   });
 
   it('binds identity verification to the stored nonce and returns link timing only after mail succeeds', async () => {
-    const result = await service.google({
-      challengeToken: 'challenge',
-      credential: 'signed-credential',
-      intent: 'login',
-    });
-    expect(googleIdentity.verify).toHaveBeenCalledWith(
-      'signed-credential',
-      'stored-nonce-hash',
-    );
-    expect(result).toMatchObject({
-      kind: 'link_otp',
-      email: identity.email,
-    });
-    if (result.kind !== 'link_otp') {
-      throw new Error('Expected link_otp response');
+    const prevOtp = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'true';
+    try {
+      const result = await service.google({
+        challengeToken: 'challenge',
+        credential: 'signed-credential',
+        intent: 'login',
+      });
+      expect(googleIdentity.verify).toHaveBeenCalledWith(
+        'signed-credential',
+        'stored-nonce-hash',
+      );
+      expect(result).toMatchObject({
+        kind: 'link_otp',
+        email: identity.email,
+      });
+      if (result.kind !== 'link_otp') {
+        throw new Error('Expected link_otp response');
+      }
+      expect(result.expiresAt).toBeInstanceOf(Date);
+      expect(result.otpExpiresAt).toBeInstanceOf(Date);
+      expect(result.resendAvailableAt).toBeInstanceOf(Date);
+      expect(result).not.toHaveProperty('accessToken');
+      const data = repository.consumeGoogleChallenge.mock.calls[0]?.[3];
+      const [email, code, purpose] = mail.sendOtp.mock.calls[0] ?? [];
+      expect([email, purpose]).toEqual([identity.email, 'GOOGLE_LINK']);
+      expect(code).toMatch(/^\d{6}$/);
+      expect(data).toBeDefined();
+      expect(data.otpHash).toBe(
+        createHmac('sha256', process.env.JWT_SECRET!)
+          .update(`${data.id}:GOOGLE_LINK:${code}`)
+          .digest('hex'),
+      );
+      expect(data.expiresAt.getTime() - data.createdAt.getTime()).toBe(900_000);
+      expect(data.otpExpiresAt.getTime() - data.createdAt.getTime()).toBe(
+        300_000,
+      );
+      expect(data.resendAvailableAt.getTime() - data.createdAt.getTime()).toBe(
+        60_000,
+      );
+      expect(data.tokenHash).toBe(
+        createHash('sha256').update(result.registrationToken).digest('hex'),
+      );
+    } finally {
+      if (prevOtp === undefined)
+        delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prevOtp;
     }
-    expect(result.expiresAt).toBeInstanceOf(Date);
-    expect(result.otpExpiresAt).toBeInstanceOf(Date);
-    expect(result.resendAvailableAt).toBeInstanceOf(Date);
-    expect(result).not.toHaveProperty('accessToken');
-    const data = repository.consumeGoogleChallenge.mock.calls[0]?.[3];
-    const [email, code, purpose] = mail.sendOtp.mock.calls[0] ?? [];
-    expect([email, purpose]).toEqual([identity.email, 'GOOGLE_LINK']);
-    expect(code).toMatch(/^\d{6}$/);
-    expect(data).toBeDefined();
-    expect(data.otpHash).toBe(
-      createHmac('sha256', process.env.JWT_SECRET!)
-        .update(`${data.id}:GOOGLE_LINK:${code}`)
-        .digest('hex'),
-    );
-    expect(data.expiresAt.getTime() - data.createdAt.getTime()).toBe(900_000);
-    expect(data.otpExpiresAt.getTime() - data.createdAt.getTime()).toBe(
-      300_000,
-    );
-    expect(data.resendAvailableAt.getTime() - data.createdAt.getTime()).toBe(
-      60_000,
-    );
-    expect(data.tokenHash).toBe(
-      createHash('sha256').update(result.registrationToken).digest('hex'),
-    );
+  });
+
+  it('rejects non-authoritative Google email linking with 409 Conflict when registration OTP is disabled', async () => {
+    const prevOtp = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    repository.consumeGoogleChallenge.mockResolvedValue({
+      status: 'link_disabled',
+    });
+    try {
+      const attempt = service.google({
+        challengeToken: 'challenge',
+        credential: 'signed-credential',
+        intent: 'login',
+      });
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toThrow(
+        'Automatic Google sign-in linking is not available for this email domain; sign in with email and password',
+      );
+      expect(repository.consumeGoogleChallenge).toHaveBeenCalledWith(
+        expect.any(String),
+        identity,
+        'login',
+        expect.any(Object),
+        { allowGoogleLink: false },
+      );
+      expect(mail.sendOtp).not.toHaveBeenCalled();
+      expect(jwt.signAsync).not.toHaveBeenCalled();
+    } finally {
+      if (prevOtp === undefined)
+        delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prevOtp;
+    }
   });
 
   it('returns a profile without JWT or mail for a new identity', async () => {
@@ -982,15 +1169,23 @@ describe('Google authentication contracts', () => {
   });
 
   it('reports mail failure without returning a pending token or JWT', async () => {
+    const prevOtp = process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+    process.env.AUTH_REGISTRATION_OTP_REQUIRED = 'true';
     mail.sendOtp.mockRejectedValue(new Error('SMTP failure'));
-    await expect(
-      service.google({
-        challengeToken: 'challenge',
-        credential: 'credential',
-        intent: 'login',
-      }),
-    ).rejects.toThrow('Could not send verification email');
-    expect(jwt.signAsync).not.toHaveBeenCalled();
+    try {
+      await expect(
+        service.google({
+          challengeToken: 'challenge',
+          credential: 'credential',
+          intent: 'login',
+        }),
+      ).rejects.toThrow('Could not send verification email');
+      expect(jwt.signAsync).not.toHaveBeenCalled();
+    } finally {
+      if (prevOtp === undefined)
+        delete process.env.AUTH_REGISTRATION_OTP_REQUIRED;
+      else process.env.AUTH_REGISTRATION_OTP_REQUIRED = prevOtp;
+    }
   });
 
   it('keeps Google configuration optional but rejects both Google endpoints clearly when absent', async () => {

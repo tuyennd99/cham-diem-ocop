@@ -10,6 +10,7 @@ import {
   createGoogleCredentialHandler,
   isPendingOtpExpired,
   isPendingSessionExpired,
+  isRegistrationOtpRequired,
   mapGoogleExchangeError,
   resendOtpFlow,
   resolveGoogleResultFlow,
@@ -526,16 +527,53 @@ describe('auth-flows (#98)', () => {
       assert.deepEqual(credentials, ['local-mock-credential']);
     });
 
-    it('maps Google token exchange 409 and network errors', () => {
+    it('maps Google token exchange 409, 503, and network errors', () => {
       assert.equal(
         mapGoogleExchangeError(new ApiError('Used', HTTP_STATUS.CONFLICT)),
         'Tài khoản Google này đã được dùng. Vui lòng đăng nhập.',
+      );
+      assert.equal(
+        mapGoogleExchangeError(
+          new ApiError(
+            'Automatic Google sign-in linking is not available for this email domain; sign in with email and password',
+            HTTP_STATUS.CONFLICT,
+          ),
+        ),
+        'Không thể tự liên kết tài khoản Google với email tên miền riêng này. Vui lòng đăng nhập bằng email và mật khẩu.',
+      );
+      assert.equal(
+        mapGoogleExchangeError(
+          new ApiError(
+            'Email đã được đăng ký; hãy đăng nhập để liên kết tài khoản Google',
+            HTTP_STATUS.CONFLICT,
+          ),
+        ),
+        'Email đã được đăng ký; hãy đăng nhập để liên kết tài khoản Google',
+      );
+      assert.equal(
+        mapGoogleExchangeError(new ApiError('Google sign-in is not configured', 503)),
+        'Chức năng đăng nhập Google chưa được cấu hình.',
+      );
+      assert.equal(
+        mapGoogleExchangeError(
+          new ApiError('Registration OTP verification is currently disabled', 503),
+        ),
+        'Tính năng xác thực OTP khi đăng ký hiện đang tạm dừng.',
       );
       assert.equal(mapGoogleExchangeError(new ApiError('Bad nonce', 400)), 'Bad nonce');
       assert.equal(
         mapGoogleExchangeError(new Error('Network Error')),
         'Chưa thể đăng nhập Google. Kiểm tra kết nối và thử lại.',
       );
+    });
+
+    it('defaults isRegistrationOtpRequired to false unless explicitly set to "true"', () => {
+      assert.equal(isRegistrationOtpRequired(undefined), false);
+      assert.equal(isRegistrationOtpRequired(''), false);
+      assert.equal(isRegistrationOtpRequired('false'), false);
+      assert.equal(isRegistrationOtpRequired('yes'), false);
+      assert.equal(isRegistrationOtpRequired('true'), true);
+      assert.equal(isRegistrationOtpRequired(' TRUE '), true);
     });
   });
 
@@ -558,10 +596,7 @@ describe('auth-flows (#98)', () => {
       assert.equal(isPendingOtpExpired(pending, beforeOtpExpiry), false);
       assert.equal(isPendingOtpExpired(pending, afterOtpExpiry), true);
 
-      assert.equal(
-        computeOtpResendSecondsLeft(pending, pending.email, '', 0, beforeOtpExpiry),
-        30,
-      );
+      assert.equal(computeOtpResendSecondsLeft(pending, pending.email, '', 0, beforeOtpExpiry), 30);
       assert.equal(
         computeOtpResendSecondsLeft(
           null,
@@ -841,7 +876,10 @@ describe('auth-flows (#98)', () => {
         },
         notice: 'Mã OTP mới đã được gửi tới hộp thư.',
       });
-      assert.deepEqual(store.getPending(), resentPending.kind === 'sent' ? resentPending.pending : null);
+      assert.deepEqual(
+        store.getPending(),
+        resentPending.kind === 'sent' ? resentPending.pending : null,
+      );
 
       const cooldownBlocked = await resendOtpFlow(
         {

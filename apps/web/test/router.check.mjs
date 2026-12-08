@@ -68,7 +68,8 @@ try {
   ];
   assert.deepEqual([...new Set(paths)].sort(), expected.sort());
 
-  const matches = (path) => router.matchRoutes(path).map((match) => router.routesById[match.routeId]);
+  const matches = (path) =>
+    router.matchRoutes(path).map((match) => router.routesById[match.routeId]);
   const leaf = (path) => matches(path).at(-1);
   for (const [path, id] of [
     ['/account/password', '/_app/account/password'],
@@ -140,7 +141,10 @@ try {
   assert.throws(() => checkGuards('/my/settings', judge), redirectsTo('/403'));
   assert.throws(() => checkGuards('/my/products/product-1/edit', manager), redirectsTo('/403'));
   assert.doesNotThrow(() => checkGuards('/admin/registrations/product-1/edit', manager));
-  assert.throws(() => checkGuards('/admin/registrations/product-1/edit', viewer), redirectsTo('/403'));
+  assert.throws(
+    () => checkGuards('/admin/registrations/product-1/edit', viewer),
+    redirectsTo('/403'),
+  );
   assert.doesNotThrow(() => checkGuards('/admin/products', viewer));
   for (const path of ['/admin/roles', '/admin/units']) {
     assert.doesNotThrow(() => checkGuards(path, manager));
@@ -148,12 +152,16 @@ try {
     assert.throws(() => checkGuards(path, owner), redirectsTo('/403'));
     assert.throws(() => checkGuards(path, null), redirectsTo('/login'));
   }
-  for (const [tab, to] of [['roles', '/admin/roles'], ['units', '/admin/units']]) {
+  for (const [tab, to] of [
+    ['roles', '/admin/roles'],
+    ['units', '/admin/units'],
+  ]) {
     assert.throws(
-      () => leaf('/admin/users').options.beforeLoad({
-        context: { getSession: () => manager },
-        search: { tab, q: 'test', page: 2 },
-      }),
+      () =>
+        leaf('/admin/users').options.beforeLoad({
+          context: { getSession: () => manager },
+          search: { tab, q: 'test', page: 2 },
+        }),
       (error) => {
         assert.equal(error.options.to, to);
         assert.deepEqual(error.options.search, { q: 'test', page: 2 });
@@ -169,15 +177,32 @@ try {
   assert.doesNotThrow(() => checkGuards('/print/products/product-1/criteria', owner));
   assert.doesNotThrow(() => checkGuards('/print/products/product-1/criteria', manager));
   assert.doesNotThrow(() => checkGuards('/print/products/product-1/registration', owner));
-  assert.throws(() => checkGuards('/print/products/product-1/results', null), redirectsTo('/login'));
+  assert.throws(
+    () => checkGuards('/print/products/product-1/results', null),
+    redirectsTo('/login'),
+  );
   assert.throws(() => checkGuards('/login', manager), redirectsTo('/admin/products'));
   assert.throws(() => checkGuards('/login', viewer), redirectsTo('/admin/registrations'));
-  assert.throws(() => checkGuards('/admin/judges', manager), (error) => {
-    assert.equal(error.options.to, '/admin/users');
-    assert.deepEqual(error.options.search, { permission: 'PRODUCT_SCORE' });
-    assert.equal(error.options.replace, true);
-    return true;
-  });
+  assert.throws(() => checkGuards('/verify-otp', null), redirectsTo('/login'));
+  assert.throws(() => checkGuards('/verify-otp', owner), redirectsTo('/my/products'));
+  assert.doesNotThrow(() => checkGuards('/forgot-password', null));
+  assert.throws(
+    () =>
+      leaf('/verify-otp').options.beforeLoad?.({
+        context: { getSession: () => null, queryClient: router.options.context.queryClient },
+        search: { legacy: true },
+      }),
+    (error) => error?.options?.to === '/login' && error?.options?.replace === true,
+  );
+  assert.throws(
+    () => checkGuards('/admin/judges', manager),
+    (error) => {
+      assert.equal(error.options.to, '/admin/users');
+      assert.deepEqual(error.options.search, { permission: 'PRODUCT_SCORE' });
+      assert.equal(error.options.replace, true);
+      return true;
+    },
+  );
   for (const path of ['/admin/products', '/admin/registrations']) {
     const validate = leaf(path).options.validateSearch;
     const search = validate({ page: '2', limit: '20', q: ' Chè ' });

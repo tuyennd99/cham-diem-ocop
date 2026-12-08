@@ -52,13 +52,16 @@ baseRequest.interceptors.response.use(
         body = null;
       }
     }
+    const rawBodyMessage =
+      typeof body === 'object' && body !== null && 'message' in body ? body.message : null;
     const message =
-      typeof body === 'object' &&
-      body !== null &&
-      'message' in body &&
-      typeof body.message === 'string'
-        ? body.message
-        : `Request failed (${status})`;
+      typeof rawBodyMessage === 'string' && rawBodyMessage.trim()
+        ? rawBodyMessage
+        : Array.isArray(rawBodyMessage)
+          ? rawBodyMessage
+              .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+              .join('; ') || `Request failed (${status})`
+          : `Request failed (${status})`;
     const session = getSession();
     const sentAuthorization = error.config?.headers.get('Authorization');
     const wrongPassword =

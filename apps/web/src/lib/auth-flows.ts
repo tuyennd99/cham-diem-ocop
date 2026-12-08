@@ -5,6 +5,12 @@ import type { PendingRegistration, RegisterInput, Session } from '../types/auth'
 import { ApiError, messageOf } from './api-error';
 import { normalizeEmail, optionalText } from './utils';
 
+export function isRegistrationOtpRequired(
+  rawValue: string | undefined = import.meta.env?.VITE_AUTH_REGISTRATION_OTP_REQUIRED,
+): boolean {
+  return rawValue?.trim().toLowerCase() === 'true';
+}
+
 export interface AuthFlowDeps {
   readonly clearPendingEmail: () => void;
   readonly writePendingEmail: (pending: PendingRegistration) => void;
@@ -215,9 +221,15 @@ export async function submitGoogleProfileFlow(
 
 export function mapGoogleExchangeError(cause: unknown): string {
   if (cause instanceof ApiError) {
-    return cause.status === HTTP_STATUS.CONFLICT
-      ? 'Tài khoản Google này đã được dùng. Vui lòng đăng nhập.'
-      : cause.message;
+    const localized = messageOf(cause);
+    if (
+      cause.status === HTTP_STATUS.CONFLICT &&
+      localized === cause.message &&
+      !/[^\u0020-\u007E]/.test(cause.message)
+    ) {
+      return 'Tài khoản Google này đã được dùng. Vui lòng đăng nhập.';
+    }
+    return localized;
   }
   return 'Chưa thể đăng nhập Google. Kiểm tra kết nối và thử lại.';
 }

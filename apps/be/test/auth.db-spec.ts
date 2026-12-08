@@ -12,6 +12,8 @@ import { apiRequest, withTestApp } from './support/db-app';
 
 const currentPassword = 'CurrentPassword1!';
 const nextPassword = 'NewPassword2!';
+const withOtpTestApp: typeof withTestApp = (run, options) =>
+  withTestApp(run, { registrationOtpRequired: true, ...options });
 
 function expectPublicAuth(body: unknown, secrets: string[] = [], parentKey = '') {
   if (body && typeof body === 'object') {
@@ -258,7 +260,7 @@ describe('Google identity login', () => {
   });
 
   it('creates a distinct link OTP session for a non-authoritative email', async () => {
-    await withTestApp(async ({ app, prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ app, prisma, baseUrl }) => {
       const thirdParty = { ...identity, email: 'owner@example.com', authoritative: false };
       const before = await createUser(prisma, thirdParty.email);
       app.get(GoogleIdentityService).verify = jest.fn().mockResolvedValue(thirdParty);
@@ -278,7 +280,7 @@ describe('Google identity login', () => {
   });
 
   it('never reports an OTP sent when link email fails', async () => {
-    await withTestApp(async ({ app, prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ app, prisma, baseUrl }) => {
       const before = await createUser(prisma, 'owner@example.com');
       app.get(GoogleIdentityService).verify = jest.fn().mockResolvedValue({ ...identity, email: before.email, authoritative: false });
       app.get(MailService).sendOtp = jest.fn().mockRejectedValue(new Error('smtp unavailable'));
@@ -320,7 +322,7 @@ describe('Google identity login', () => {
 
 describe('registration creates an account only after OTP', () => {
   it('keeps registration pending until verification and refuses reuse', async () => {
-    await withTestApp(async ({ app, prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ app, prisma, baseUrl }) => {
       const email = `pending-${randomUUID()}@example.invalid`;
       let code = '';
       app.get(MailService).sendOtp = jest.fn(async (_email, sentCode) => { code = sentCode; });
@@ -356,7 +358,7 @@ describe('registration creates an account only after OTP', () => {
   });
 
   it('creates no user or orphan pending record when SMTP throws and allows a new registration attempt', async () => {
-    await withTestApp(async ({ app, prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ app, prisma, baseUrl }) => {
       const email = `smtp-${randomUUID()}@example.invalid`;
       app.get(MailService).sendOtp = jest.fn().mockRejectedValueOnce(new Error('smtp unavailable')).mockResolvedValue(undefined);
       expect((await post(baseUrl, '/auth/register', { email, password: 'ValidPassword1!', fullName: 'HTX A' })).status).toBe(500);
@@ -368,7 +370,7 @@ describe('registration creates an account only after OTP', () => {
   });
 
   it('enforces 60s OTP cooldown per email+purpose and allows unverified legacy registrant to re-trigger OTP on register', async () => {
-    await withTestApp(async ({ app, prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ app, prisma, baseUrl }) => {
       const email = `legacy-cooldown-${randomUUID()}@example.invalid`;
       const originalHash = await bcrypt.hash(currentPassword, 4);
       const user = await prisma.user.create({
@@ -413,7 +415,7 @@ describe('registration creates an account only after OTP', () => {
   });
 
   it.each(['otp', 'session'] as const)('rejects an expired %s without creating a user', async (expiry) => {
-    await withTestApp(async ({ app, prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ app, prisma, baseUrl }) => {
       const email = `expired-${randomUUID()}@example.invalid`;
       let code = '';
       app.get(MailService).sendOtp = jest.fn(async (_email, sentCode) => { code = sentCode; });
@@ -425,7 +427,7 @@ describe('registration creates an account only after OTP', () => {
   });
 
   it('commits wrong attempts and rejects the correct OTP after five wrong attempts', async () => {
-    await withTestApp(async ({ app, prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ app, prisma, baseUrl }) => {
       const email = `attempts-${randomUUID()}@example.invalid`;
       let code = '';
       app.get(MailService).sendOtp = jest.fn(async (_email, sentCode) => { code = sentCode; });
@@ -443,7 +445,7 @@ describe('registration creates an account only after OTP', () => {
   });
 
   it('enforces the resend cooldown and invalidates the old code even if SMTP fails', async () => {
-    await withTestApp(async ({ app, prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ app, prisma, baseUrl }) => {
       const email = `resend-${randomUUID()}@example.invalid`;
       let code = '';
       const mail = app.get(MailService);
@@ -469,7 +471,7 @@ describe('registration creates an account only after OTP', () => {
   });
 
   it('preserves separate registration snapshots and rolls back an email conflict', async () => {
-    await withTestApp(async ({ app, prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ app, prisma, baseUrl }) => {
       const email = `sessions-${randomUUID()}@example.invalid`;
       const codes: string[] = [];
       app.get(MailService).sendOtp = jest.fn(async (_email, code) => { codes.push(code); });
@@ -488,7 +490,7 @@ describe('registration creates an account only after OTP', () => {
   });
 
   it('serializes concurrent verification of the same registration', async () => {
-    await withTestApp(async ({ app, prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ app, prisma, baseUrl }) => {
       const email = `concurrent-${randomUUID()}@example.invalid`;
       let code = '';
       app.get(MailService).sendOtp = jest.fn(async (_email, sentCode) => { code = sentCode; });
@@ -501,7 +503,7 @@ describe('registration creates an account only after OTP', () => {
   });
 
   it('rolls back user creation when consuming the pending row fails', async () => {
-    await withTestApp(async ({ app, prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ app, prisma, baseUrl }) => {
       const email = `rollback-${randomUUID()}@example.invalid`;
       let code = '';
       app.get(MailService).sendOtp = jest.fn(async (_email, sentCode) => { code = sentCode; });
@@ -520,7 +522,7 @@ describe('registration creates an account only after OTP', () => {
   });
 
   it('allows only one of two simultaneous sessions for the same email to create a user', async () => {
-    await withTestApp(async ({ app, prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ app, prisma, baseUrl }) => {
       const email = `parallel-email-${randomUUID()}@example.invalid`;
       const codes: string[] = [];
       app.get(MailService).sendOtp = jest.fn(async (_email, code) => { codes.push(code); });
@@ -535,7 +537,7 @@ describe('registration creates an account only after OTP', () => {
   });
 
   it('rejects missing or unknown registration tokens without creating a user', async () => {
-    await withTestApp(async ({ prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ prisma, baseUrl }) => {
       expect((await post(baseUrl, '/auth/registration-status', {})).status).toBe(400);
       expect((await post(baseUrl, '/auth/registration-status', { registrationToken: 'invalid' })).status).toBe(401);
       expect((await post(baseUrl, '/auth/verify-otp', { registrationToken: 'invalid', code: '123456' })).status).toBe(401);
@@ -546,7 +548,7 @@ describe('registration creates an account only after OTP', () => {
 
 describe('legacy registration recovery', () => {
   it.each([true, false])('only verifies an active legacy user (isActive=%s)', async (isActive) => {
-    await withTestApp(async ({ app, prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ app, prisma, baseUrl }) => {
       const email = `legacy-${randomUUID()}@example.invalid`;
       const user = await createUser(prisma, email);
       await prisma.user.update({ where: { id: user.id }, data: { verified: false, isActive } });
@@ -563,7 +565,7 @@ describe('legacy registration recovery', () => {
   });
 
   it('never creates a missing legacy user and does not expose its existence', async () => {
-    await withTestApp(async ({ prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ prisma, baseUrl }) => {
       const email = `missing-${randomUUID()}@example.invalid`;
       expect((await post(baseUrl, '/auth/legacy-registration/resend', { email })).status).toBe(200);
       expect((await post(baseUrl, '/auth/legacy-registration/verify', { email, code: '123456' })).status).toBe(401);
@@ -674,7 +676,7 @@ describe('password changes revoke all earlier access tokens', () => {
 
 describe('OCOP AUTH-01..04 scenarios (unverified login, OTP format/expiry, resend rate limit, and 72-byte UTF-8 boundary)', () => {
   it('blocks login before OTP verification and validates OTP format, mismatch, and expiry (AUTH-01, AUTH-02)', async () => {
-    await withTestApp(async ({ app, prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ app, prisma, baseUrl }) => {
       const email = `auth-01-02-${randomUUID()}@ocop.test`;
       const password = 'ValidPassword@2026';
       let latestCode = '';
@@ -695,7 +697,7 @@ describe('OCOP AUTH-01..04 scenarios (unverified login, OTP format/expiry, resen
   });
 
   it('throttles legacy-registration/resend after 3 requests in the 15-minute window (AUTH-03)', async () => {
-    await withTestApp(async ({ prisma, baseUrl }) => {
+    await withOtpTestApp(async ({ prisma, baseUrl }) => {
       const email = `auth-03-${randomUUID()}@ocop.test`;
       await prisma.user.create({
         data: {
@@ -801,7 +803,7 @@ describe('Google registration and OTP linking', () => {
   }
 
   it.each(['email', 'google-register', 'google-link'])('preserves failed attempts across resend and locks the fifth failure: %s', async (mode) => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const { app, prisma, baseUrl } = context;
       let registrationToken: string;
       let latestCode = '';
@@ -846,7 +848,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it('creates a Google-only registrant only after OTP with the confirmed profile and server-owned identity', async () => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const { prisma, baseUrl } = context;
       const session = await start(context);
       expect(session.deliveries).toHaveLength(0);
@@ -880,7 +882,7 @@ describe('Google registration and OTP linking', () => {
 
   it.each([{ fullName: '  ' }, { fullName: 'x'.repeat(256) }, { fullName: 'Valid', phone: '1'.repeat(31) },
     { fullName: 'Valid', email: 'attacker@example.invalid' }, { fullName: 'Valid', googleSub: 'attacker-sub' }])('rejects invalid or browser-owned identity profile fields: %j', async (fields) => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const session = await start(context);
       expect((await googlePost(context.baseUrl, '/auth/google/register', { registrationToken: session.registrationToken, ...fields })).status).toBe(400);
       expect(session.deliveries).toHaveLength(0);
@@ -889,7 +891,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it('rejects expired profile tokens and cannot resubmit a profile or use profile/link tokens at registration OTP endpoints', async () => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const { prisma, baseUrl } = context;
       const session = await start(context);
       const request = { registrationToken: session.registrationToken };
@@ -906,7 +908,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it('rejects wrong, expired and attempt-exhausted Google registration OTPs', async () => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const { prisma, baseUrl, app } = context;
       const session = await start(context);
       await profile(baseUrl, session.registrationToken);
@@ -924,7 +926,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it.each(['email', 'sub'] as const)('allows only one simultaneous Google registration for the same %s', async (collision) => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const first = await start(context);
       await profile(context.baseUrl, first.registrationToken, 'First unit');
       const second = await start(context, false, { ...identity, sub: collision === 'email' ? 'second-sub' : identity.sub, email: collision === 'sub' ? 'second@example.invalid' : identity.email });
@@ -937,7 +939,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it('reports failed Google registration mail and lets resend recover without creating a user', async () => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const session = await start(context);
       context.app.get(MailService).sendOtp = jest.fn().mockRejectedValue(new Error('smtp down'));
       expect((await googlePost(context.baseUrl, '/auth/google/register', { registrationToken: session.registrationToken, fullName: 'Confirmed' })).status).toBe(500);
@@ -952,7 +954,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it('links the existing account atomically after OTP and subsequent Google login needs no new mail', async () => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const { prisma, baseUrl, app } = context;
       const session = await start(context, true);
       const request = { registrationToken: session.registrationToken };
@@ -989,7 +991,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it.each([{ verified: false }, { isActive: false }, { email: 'changed@example.invalid' }, { googleSub: 'different-google-sub' }])('rejects a changed link target without JWT or rebinding: %j', async (change) => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const session = await start(context, true);
       const before = await context.prisma.user.update({ where: { id: session.user!.id }, data: change });
       const response = await googlePost(context.baseUrl, '/auth/google/link/verify', { registrationToken: session.registrationToken, code: session.deliveries[0].code });
@@ -1000,7 +1002,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it('never rebinds a Google subject claimed by another user while the OTP is pending', async () => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const session = await start(context, true);
       const owner = await createUser(context.prisma, 'subject-owner@example.invalid');
       const before = await context.prisma.user.update({ where: { id: owner.id }, data: { googleSub: identity.sub } });
@@ -1013,7 +1015,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it('limits link OTP resends, rotates the old code on SMTP failure, and caps expiry to the session', async () => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const { prisma, app, baseUrl } = context;
       const session = await start(context, true);
       const request = { registrationToken: session.registrationToken };
@@ -1036,7 +1038,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it('rejects expired and exhausted link OTPs and expired sessions', async () => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const session = await start(context, true);
       const request = { registrationToken: session.registrationToken, code: session.deliveries[0].code };
       for (const change of [{ otpExpiresAt: new Date(0) }, { otpExpiresAt: new Date(Date.now() + 60_000), attempts: 5 }, { attempts: 0, expiresAt: new Date(0) }]) {
@@ -1051,7 +1053,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it('persists five wrong link attempts and then rejects the correct code', async () => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const session = await start(context, true);
       const code = session.deliveries[0].code;
       for (let attempt = 1; attempt <= 5; attempt++) {
@@ -1066,7 +1068,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it('does not transfer an OTP link to a replacement account with the same email', async () => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const session = await start(context, true);
       await context.prisma.user.delete({ where: { id: session.user!.id } });
       const replacement = await createUser(context.prisma, identity.email);
@@ -1078,7 +1080,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it('allows only one concurrent link of a subject to different accounts', async () => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const first = await start(context, true);
       const second = await start(context, true, { ...identity, email: 'second-link@example.invalid' });
       const responses = await Promise.all([first, second].map((session) => googlePost(context.baseUrl, '/auth/google/link/verify', { registrationToken: session.registrationToken, code: session.deliveries[0].code })));
@@ -1091,7 +1093,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it('consumes a Google profile once and serializes repeated registration verification', async () => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const session = await start(context);
       const profiles = await Promise.all(['First', 'Second'].map((fullName) => googlePost(context.baseUrl, '/auth/google/register', { registrationToken: session.registrationToken, fullName })));
       expect(profiles.map((response) => response.status).sort()).toEqual([200, 401]);
@@ -1104,7 +1106,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it.each(['/auth/google/register', '/auth/google/link/verify', '/auth/google/link/resend'])('requires an allowed Origin for %s', async (path) => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const body = path.endsWith('/register') ? { registrationToken: 'unknown', fullName: 'Valid' }
         : path.endsWith('/verify') ? { registrationToken: 'unknown', code: '123456' } : { registrationToken: 'unknown' };
       expect((await googlePost(context.baseUrl, path, body, '')).status).toBe(403);
@@ -1114,7 +1116,7 @@ describe('Google registration and OTP linking', () => {
   });
 
   it('rolls back linking and issues no JWT when pending consumption fails', async () => {
-    await withTestApp(async (context) => {
+    await withOtpTestApp(async (context) => {
       const { prisma, app, baseUrl } = context;
       const session = await start(context, true);
       const sign = jest.spyOn(app.get(JwtService), 'signAsync');
@@ -1131,6 +1133,301 @@ describe('Google registration and OTP linking', () => {
         await prisma.$executeRaw(Prisma.sql`DROP TRIGGER reject_link_delete ON ${databaseObject('pending_auth')}`);
         await prisma.$executeRaw(Prisma.sql`DROP FUNCTION ${databaseObject('reject_link_delete')}()`);
       }
+    });
+  });
+});
+
+describe('registration OTP disabled by default (AUTH_REGISTRATION_OTP_REQUIRED=false)', () => {
+  it.each([undefined, false])(
+    'creates verified registrant directly on email and Google registration without OTP or mail (otpFlag=%s)',
+    async (otpFlag) => {
+      await withTestApp(
+        async ({ app, prisma, baseUrl }) => {
+          const mail = jest.fn().mockResolvedValue(undefined);
+          app.get(MailService).sendOtp = mail;
+
+          const email = `direct-${randomUUID()}@example.invalid`;
+          const regRes = await post<{ email: string; registered: boolean; message: string }>(
+            baseUrl,
+            '/auth/register',
+            {
+              email,
+              password: 'DirectPassword1!',
+              fullName: 'HTX Trực Tiếp',
+              phone: '0912345678',
+            },
+          );
+          expect(regRes.status).toBe(200);
+          expect(regRes.body.data).toEqual({
+            email,
+            registered: true,
+            message: 'Registration completed',
+          });
+          expect(mail).not.toHaveBeenCalled();
+          expect(await prisma.pendingAuth.count()).toBe(0);
+          const created = await prisma.user.findUniqueOrThrow({ where: { email } });
+          expect(created).toMatchObject({
+            email,
+            fullName: 'HTX Trực Tiếp',
+            phone: '0912345678',
+            kind: UserKind.REGISTRANT,
+            verified: true,
+            isActive: true,
+          });
+          const token = await login(baseUrl, email, 'DirectPassword1!');
+          expect((await me(baseUrl, token)).status).toBe(200);
+
+          // Existing unverified legacy user cannot re-trigger OTP on /auth/register; receives 409
+          const legacyEmail = `legacy-blocked-${randomUUID()}@example.invalid`;
+          const legacyHash = await bcrypt.hash(currentPassword, 4);
+          await prisma.user.create({
+            data: {
+              email: legacyEmail,
+              password: legacyHash,
+              fullName: 'Legacy User',
+              kind: UserKind.REGISTRANT,
+              verified: false,
+              isActive: true,
+            },
+          });
+          const dupRes = await post(baseUrl, '/auth/register', {
+            email: legacyEmail,
+            password: 'ReplacementPassword1!',
+            fullName: 'Overwrite',
+          });
+          expect(dupRes.status).toBe(409);
+          expect(mail).not.toHaveBeenCalled();
+          expect(await prisma.pendingAuth.count()).toBe(0);
+          expect((await prisma.user.findUniqueOrThrow({ where: { email: legacyEmail } })).password).toBe(legacyHash);
+
+          // Direct Google registration creates verified account without OTP or mail
+          const googleIdentity = {
+            sub: `google-direct-${randomUUID()}`,
+            email: `google-direct-${randomUUID()}@example.invalid`,
+            suggestedName: 'Google Unit',
+            authoritative: false,
+          };
+          app.get(GoogleIdentityService).verify = jest.fn().mockResolvedValue(googleIdentity);
+          const challenge = await googlePost(baseUrl, '/auth/google/challenge', {});
+          expect(challenge.status).toBe(200);
+          const startRes = await googlePost(baseUrl, '/auth/google', {
+            challengeToken: challenge.body.data.challengeToken,
+            credential: 'verified-google',
+            intent: 'register',
+          });
+          expect(startRes.status).toBe(200);
+          expect(startRes.body.data).toMatchObject({
+            kind: 'profile',
+            email: googleIdentity.email,
+            suggestedName: 'Google Unit',
+          });
+          const finishRes = await googlePost(baseUrl, '/auth/google/register', {
+            registrationToken: startRes.body.data.registrationToken,
+            fullName: 'HTX Google Trực Tiếp',
+            phone: '0987654321',
+          });
+          expect(finishRes.status).toBe(200);
+          expect(finishRes.body.data).toEqual({
+            email: googleIdentity.email,
+            registered: true,
+            message: 'Registration completed',
+          });
+          expect(mail).not.toHaveBeenCalled();
+          expect(await prisma.pendingAuth.count()).toBe(0);
+          const googleUser = await prisma.user.findUniqueOrThrow({ where: { email: googleIdentity.email } });
+          expect(googleUser).toMatchObject({
+            googleSub: googleIdentity.sub,
+            fullName: 'HTX Google Trực Tiếp',
+            phone: '0987654321',
+            password: null,
+            kind: UserKind.REGISTRANT,
+            verified: true,
+          });
+          const loginChallenge = await googlePost(baseUrl, '/auth/google/challenge', {});
+          const googleLogin = await googlePost(baseUrl, '/auth/google', {
+            challengeToken: loginChallenge.body.data.challengeToken,
+            credential: 'verified-google',
+            intent: 'login',
+          });
+          expect(googleLogin.status).toBe(200);
+          expect(googleLogin.body.data).toMatchObject({
+            kind: 'session',
+            user: { id: googleUser.id, verified: true },
+          });
+        },
+        otpFlag === undefined ? {} : { registrationOtpRequired: otpFlag },
+      );
+    },
+  );
+
+  it('returns 503 Service Unavailable for all 7 registration and link OTP endpoints without creating records or sending mail', async () => {
+    await withTestApp(async ({ app, prisma, baseUrl }) => {
+      const mail = jest.fn().mockResolvedValue(undefined);
+      app.get(MailService).sendOtp = mail;
+      const legacyEmail = `unverified-${randomUUID()}@example.invalid`;
+      await prisma.user.create({
+        data: {
+          email: legacyEmail,
+          password: await bcrypt.hash(currentPassword, 4),
+          fullName: 'Unverified Legacy',
+          kind: UserKind.REGISTRANT,
+          verified: false,
+          isActive: true,
+        },
+      });
+
+      const endpoints: Array<[string, object, boolean]> = [
+        ['/auth/verify-otp', { registrationToken: 'tok', code: '123456' }, false],
+        ['/auth/resend-otp', { registrationToken: 'tok' }, false],
+        ['/auth/registration-status', { registrationToken: 'tok' }, false],
+        ['/auth/legacy-registration/verify', { email: legacyEmail, code: '123456' }, false],
+        ['/auth/legacy-registration/resend', { email: legacyEmail }, false],
+        ['/auth/google/link/verify', { registrationToken: 'tok', code: '123456' }, true],
+        ['/auth/google/link/resend', { registrationToken: 'tok' }, true],
+      ];
+
+      for (const [path, body, isGoogle] of endpoints) {
+        const res = isGoogle
+          ? await googlePost(baseUrl, path, body)
+          : await post(baseUrl, path, body);
+        expect(res.status).toBe(503);
+        expect((res.body as { message?: string }).message).toBe(
+          'Registration OTP verification is currently disabled',
+        );
+      }
+      // Disallowed Origin still returns 403 on Google endpoints
+      expect(
+        (await googlePost(baseUrl, '/auth/google/link/verify', { registrationToken: 'tok', code: '123456' }, 'https://evil.invalid')).status,
+      ).toBe(403);
+      expect(mail).not.toHaveBeenCalled();
+      expect(await prisma.pendingAuth.count()).toBe(0);
+      expect(await prisma.otpCode.count()).toBe(0);
+    });
+  });
+
+  it('blocks non-authoritative custom-domain Google linking with 409 while still auto-linking Gmail and Google Workspace', async () => {
+    await withTestApp(async ({ app, prisma, baseUrl }) => {
+      const mail = jest.fn().mockResolvedValue(undefined);
+      app.get(MailService).sendOtp = mail;
+
+      const customUser = await createUser(prisma, 'member@custom-domain.invalid', 'ADMIN');
+      app.get(GoogleIdentityService).verify = jest.fn().mockResolvedValue({
+        sub: 'custom-google-sub',
+        email: customUser.email,
+        suggestedName: 'Custom User',
+        authoritative: false,
+      });
+      const customChallenge = await googlePost(baseUrl, '/auth/google/challenge', {});
+      const customRes = await googlePost(baseUrl, '/auth/google', {
+        challengeToken: customChallenge.body.data.challengeToken,
+        credential: 'custom-credential',
+        intent: 'login',
+      });
+      expect(customRes.status).toBe(409);
+      expect(customRes.body.message).toBe(
+        'Automatic Google sign-in linking is not available for this email domain; sign in with email and password',
+      );
+      expect(customRes.body).not.toHaveProperty('data.accessToken');
+      expect(customRes.body).not.toHaveProperty('data.registrationToken');
+      expect((await prisma.user.findUniqueOrThrow({ where: { id: customUser.id } })).googleSub).toBeNull();
+      expect(await prisma.pendingAuth.count()).toBe(0);
+      expect(mail).not.toHaveBeenCalled();
+
+      // Workspace domain (authoritative: true) and @gmail.com still auto-link and issue session
+      const workspaceUser = await createUser(prisma, 'staff@workspace-coop.vn', 'ADMIN');
+      app.get(GoogleIdentityService).verify = jest.fn().mockResolvedValue({
+        sub: 'workspace-google-sub',
+        email: workspaceUser.email,
+        suggestedName: 'Workspace User',
+        authoritative: true,
+      });
+      const wsChallenge = await googlePost(baseUrl, '/auth/google/challenge', {});
+      const wsRes = await googlePost(baseUrl, '/auth/google', {
+        challengeToken: wsChallenge.body.data.challengeToken,
+        credential: 'ws-credential',
+        intent: 'login',
+      });
+      expect(wsRes.status).toBe(200);
+      expect(wsRes.body.data).toMatchObject({
+        kind: 'session',
+        user: { id: workspaceUser.id, email: workspaceUser.email },
+      });
+      expect((await prisma.user.findUniqueOrThrow({ where: { id: workspaceUser.id } })).googleSub).toBe('workspace-google-sub');
+      expect(await prisma.pendingAuth.count()).toBe(0);
+      expect(mail).not.toHaveBeenCalled();
+    });
+  });
+
+  it('keeps forgot-password, reset-password, verified login guard, and Google-only change-password guidance working', async () => {
+    await withTestApp(async ({ app, prisma, baseUrl }) => {
+      const deliveries: Array<{ email: string; code: string; purpose: string }> = [];
+      app.get(MailService).sendOtp = jest.fn(async (email, code, purpose) => {
+        deliveries.push({ email, code, purpose });
+      });
+
+      // Unverified account remains blocked on login
+      const unverifiedEmail = `unverified-login-${randomUUID()}@example.invalid`;
+      await prisma.user.create({
+        data: {
+          email: unverifiedEmail,
+          password: await bcrypt.hash(currentPassword, 4),
+          fullName: 'Unverified User',
+          kind: UserKind.REGISTRANT,
+          verified: false,
+          isActive: true,
+        },
+      });
+      expect((await post(baseUrl, '/auth/login', { email: unverifiedEmail, password: currentPassword })).status).toBe(401);
+
+      // Google-only user still gets forgot-password guidance on change-password, and can reset password via SMTP OTP
+      const googleOnlyUser = await prisma.user.create({
+        data: {
+          email: `google-only-${randomUUID()}@example.invalid`,
+          password: null,
+          googleSub: `google-sub-${randomUUID()}`,
+          fullName: 'Google Only',
+          kind: UserKind.REGISTRANT,
+          verified: true,
+          isActive: true,
+        },
+      });
+      app.get(GoogleIdentityService).verify = jest.fn().mockResolvedValue({
+        sub: googleOnlyUser.googleSub,
+        email: googleOnlyUser.email,
+        suggestedName: 'Google Only',
+        authoritative: true,
+      });
+      const ch = await googlePost(baseUrl, '/auth/google/challenge', {});
+      const gSession = await googlePost(baseUrl, '/auth/google', {
+        challengeToken: ch.body.data.challengeToken,
+        credential: 'cred',
+        intent: 'login',
+      });
+      expect(gSession.status).toBe(200);
+      const token = gSession.body.data.accessToken as string;
+
+      const changeRes = await apiRequest<{ message: string }>(baseUrl, '/auth/change-password', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword: nextPassword }),
+      });
+      expect(changeRes.status).toBe(400);
+      expect(changeRes.body.message).toBe('Use forgot password to set an application password');
+
+      const forgotRes = await post(baseUrl, '/auth/forgot-password', { email: googleOnlyUser.email });
+      expect(forgotRes.status).toBe(200);
+      expect(deliveries).toEqual([
+        { email: googleOnlyUser.email, code: expect.stringMatching(/^\d{6}$/), purpose: 'RESET_PASSWORD' },
+      ]);
+      const resetRes = await post(baseUrl, '/auth/reset-password', {
+        email: googleOnlyUser.email,
+        code: deliveries[0].code,
+        newPassword: nextPassword,
+      });
+      expect(resetRes.status).toBe(200);
+      expect((await me(baseUrl, token)).status).toBe(401);
+      const newToken = await login(baseUrl, googleOnlyUser.email, nextPassword);
+      expect((await me(baseUrl, newToken)).status).toBe(200);
     });
   });
 });
