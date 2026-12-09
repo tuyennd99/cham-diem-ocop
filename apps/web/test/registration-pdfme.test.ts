@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { it } from 'node:test';
 import { PRODUCT_REGISTRATION_TYPE, type RegistrationPrintData } from '@ocop/shared';
 import type { Font, Template } from '@pdfme/common';
@@ -17,11 +18,12 @@ import {
 } from '../src/lib/registration-pdfme';
 import blank from '../src/lib/registration-pdfme-template.json' with { type: 'json' };
 
+const BUNDLED_FONT_DIR = resolve(import.meta.dirname, '../../be/assets/fonts');
 const fontFiles = {
-  'Times New Roman': 'C:/Windows/Fonts/times.ttf',
-  'Times New Roman Bold': 'C:/Windows/Fonts/timesbd.ttf',
-  'Times New Roman Italic': 'C:/Windows/Fonts/timesi.ttf',
-  'Times New Roman Bold Italic': 'C:/Windows/Fonts/timesbi.ttf',
+  'Times New Roman': resolve(BUNDLED_FONT_DIR, 'Tinos-Regular.ttf'),
+  'Times New Roman Bold': resolve(BUNDLED_FONT_DIR, 'Tinos-Bold.ttf'),
+  'Times New Roman Italic': resolve(BUNDLED_FONT_DIR, 'Tinos-Italic.ttf'),
+  'Times New Roman Bold Italic': resolve(BUNDLED_FONT_DIR, 'Tinos-BoldItalic.ttf'),
 };
 const fontsAvailable = Object.values(fontFiles).every(existsSync);
 const font: Font = fontsAvailable

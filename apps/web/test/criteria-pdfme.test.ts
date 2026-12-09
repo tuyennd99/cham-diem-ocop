@@ -19,11 +19,12 @@ import { STATIC_CRITERIA_SETS } from '../src/lib/criteria-sets';
 import { assertPdfmeTextFits, buildPdfmeInputs, printedSchemaText } from '../src/lib/pdfme-a4';
 import { buildPdfmePrintHtml } from '../src/lib/pdfme-print-html';
 
+const BUNDLED_FONT_DIR = resolve(import.meta.dirname, '../../be/assets/fonts');
 const fontFiles = {
-  'Times New Roman': 'C:/Windows/Fonts/times.ttf',
-  'Times New Roman Bold': 'C:/Windows/Fonts/timesbd.ttf',
-  'Times New Roman Italic': 'C:/Windows/Fonts/timesi.ttf',
-  'Times New Roman Bold Italic': 'C:/Windows/Fonts/timesbi.ttf',
+  'Times New Roman': resolve(BUNDLED_FONT_DIR, 'Tinos-Regular.ttf'),
+  'Times New Roman Bold': resolve(BUNDLED_FONT_DIR, 'Tinos-Bold.ttf'),
+  'Times New Roman Italic': resolve(BUNDLED_FONT_DIR, 'Tinos-Italic.ttf'),
+  'Times New Roman Bold Italic': resolve(BUNDLED_FONT_DIR, 'Tinos-BoldItalic.ttf'),
 };
 const fontsAvailable = Object.values(fontFiles).every(existsSync);
 const font: Font = fontsAvailable
@@ -291,8 +292,11 @@ it(
         .some((f) => printedSchemaText(f).includes('*')),
       false,
     );
-    const printHtml = buildPdfmePrintHtml(independent.template, 'set-1');
+    const printHtml = buildPdfmePrintHtml(independent.template, 'set-1', font);
     assert.equal(printHtml.includes('\\'), false);
+    assert.ok(printHtml.includes('@font-face'));
+    assert.ok(printHtml.includes('OcopPrintSerif'));
+    assert.equal(printHtml.match(/data:font\/ttf;base64,/gu)?.length, 4);
 
     const { doc, imageCount } = await renderRealPdf(independent.template);
     assert.equal(doc.getPageCount(), 6);

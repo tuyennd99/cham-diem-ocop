@@ -1,4 +1,45 @@
-import type { Schema, Template } from '@pdfme/common';
+import type { Font, Schema, Template } from '@pdfme/common';
+
+const EMBEDDED_FONT_FACE_STYLES: ReadonlyArray<{
+  key: string;
+  weight: number;
+  style: 'normal' | 'italic';
+}> = [
+  { key: 'Times New Roman', weight: 400, style: 'normal' },
+  { key: 'Times New Roman Bold', weight: 700, style: 'normal' },
+  { key: 'Times New Roman Italic', weight: 400, style: 'italic' },
+  { key: 'Times New Roman Bold Italic', weight: 700, style: 'italic' },
+];
+
+function bytesToBase64(data: Uint8Array | ArrayBuffer | string): string | null {
+  if (typeof data === 'string') return null;
+  const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : data;
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) return null;
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
+  }
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function buildEmbeddedFontCss(font?: Font): string {
+  if (!font) return '';
+  const rules: string[] = [];
+  for (const spec of EMBEDDED_FONT_FACE_STYLES) {
+    const entry = font[spec.key];
+    if (!entry) continue;
+    const b64 = bytesToBase64(entry.data);
+    if (!b64) continue;
+    rules.push(
+      `@font-face{font-family:'OcopPrintSerif';src:url('data:font/ttf;base64,${b64}') format('truetype');font-weight:${spec.weight};font-style:${spec.style};font-display:block;}`,
+    );
+  }
+  return rules.join('');
+}
 
 interface BorderSides {
   top?: number;
@@ -134,7 +175,7 @@ function renderSchemaElement(raw: Schema): string {
       schema.content ?? '',
       schema.textFormat === 'inline-markdown',
     );
-    const textStyle = `font-family:'Times New Roman',Times,serif;font-size:${fontSize}pt;line-height:${lineHeight};font-weight:${isBold ? 700 : 400};font-style:${isItalic ? 'italic' : 'normal'};text-align:${align};color:${color};white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;`;
+    const textStyle = `font-family:'OcopPrintSerif','Times New Roman',Times,serif;font-size:${fontSize}pt;line-height:${lineHeight};font-weight:${isBold ? 700 : 400};font-style:${isItalic ? 'italic' : 'normal'};text-align:${align};color:${color};white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;`;
     if (vAlign) {
       return `<div style="${basePos}${borderCss}${padCss}${bgCss}${vAlign}"><div style="width:100%;${textStyle}">${innerHtml}</div></div>`;
     }
@@ -145,7 +186,8 @@ function renderSchemaElement(raw: Schema): string {
 }
 
 /** Build a standalone A4 HTML document from a validated pdfme template for direct browser printing without PDF download. */
-export function buildPdfmePrintHtml(template: Template, title: string): string {
+export function buildPdfmePrintHtml(template: Template, title: string, font?: Font): string {
+  const fontFaceCss = buildEmbeddedFontCss(font);
   const pagesHtml = template.schemas
     .map((pageSchemas, idx) => {
       const isLast = idx === template.schemas.length - 1;
@@ -163,6 +205,7 @@ export function buildPdfmePrintHtml(template: Template, title: string): string {
 <meta charset="utf-8" />
 <title>${escapeHtml(title)}</title>
 <style>
+  ${fontFaceCss}
   @page { size: 210mm 297mm; margin: 0; }
   html, body {
     margin: 0;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { it } from 'node:test';
 import type { RegistrationPrintData } from '@ocop/shared';
 import type { Font, Template } from '@pdfme/common';
@@ -12,17 +13,14 @@ import {
   normalizeMau03Commune,
   normalizeMau03Province,
 } from '../src/lib/mau-03-pdfme';
-import {
-  assertPdfmeTextFits,
-  buildPdfmeInputs,
-  validateA4PdfmeLayout,
-} from '../src/lib/pdfme-a4';
+import { assertPdfmeTextFits, buildPdfmeInputs, validateA4PdfmeLayout } from '../src/lib/pdfme-a4';
 
+const BUNDLED_FONT_DIR = resolve(import.meta.dirname, '../../be/assets/fonts');
 const fontFiles = {
-  'Times New Roman': 'C:/Windows/Fonts/times.ttf',
-  'Times New Roman Bold': 'C:/Windows/Fonts/timesbd.ttf',
-  'Times New Roman Italic': 'C:/Windows/Fonts/timesi.ttf',
-  'Times New Roman Bold Italic': 'C:/Windows/Fonts/timesbi.ttf',
+  'Times New Roman': resolve(BUNDLED_FONT_DIR, 'Tinos-Regular.ttf'),
+  'Times New Roman Bold': resolve(BUNDLED_FONT_DIR, 'Tinos-Bold.ttf'),
+  'Times New Roman Italic': resolve(BUNDLED_FONT_DIR, 'Tinos-Italic.ttf'),
+  'Times New Roman Bold Italic': resolve(BUNDLED_FONT_DIR, 'Tinos-BoldItalic.ttf'),
 };
 const fontsAvailable = Object.values(fontFiles).every(existsSync);
 const font: Font = fontsAvailable
@@ -303,7 +301,11 @@ it(
     assert.equal(longTemplate.schemas.length, 1);
     const longJoined = printedLines(longTemplate).join(' ').replace(/\s+/gu, ' ');
     assert.ok(longJoined.includes('ỦY BAN NHÂN DÂN ĐẶC KHU BẠCH LONG VĨ'));
-    assert.ok(longJoined.includes('Ủy ban nhân dân đặc khu Bạch Long Vĩ đề nghị Ủy ban nhân dân thành phố Hải Phòng'));
+    assert.ok(
+      longJoined.includes(
+        'Ủy ban nhân dân đặc khu Bạch Long Vĩ đề nghị Ủy ban nhân dân thành phố Hải Phòng',
+      ),
+    );
     assert.ok(longJoined.includes(longData.formData.entityName));
     assert.ok(longJoined.includes(longData.formData.contactAddress));
     assert.ok(longJoined.includes(longData.product.name));

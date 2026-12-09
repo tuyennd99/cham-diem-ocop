@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { it } from 'node:test';
 import type { RegistrationPrintData } from '@ocop/shared';
 import type { Font, Template } from '@pdfme/common';
@@ -15,11 +16,12 @@ import {
   validateA4PdfmeLayout,
 } from '../src/lib/pdfme-a4';
 
+const BUNDLED_FONT_DIR = resolve(import.meta.dirname, '../../be/assets/fonts');
 const fontFiles = {
-  'Times New Roman': 'C:/Windows/Fonts/times.ttf',
-  'Times New Roman Bold': 'C:/Windows/Fonts/timesbd.ttf',
-  'Times New Roman Italic': 'C:/Windows/Fonts/timesi.ttf',
-  'Times New Roman Bold Italic': 'C:/Windows/Fonts/timesbi.ttf',
+  'Times New Roman': resolve(BUNDLED_FONT_DIR, 'Tinos-Regular.ttf'),
+  'Times New Roman Bold': resolve(BUNDLED_FONT_DIR, 'Tinos-Bold.ttf'),
+  'Times New Roman Italic': resolve(BUNDLED_FONT_DIR, 'Tinos-Italic.ttf'),
+  'Times New Roman Bold Italic': resolve(BUNDLED_FONT_DIR, 'Tinos-BoldItalic.ttf'),
 };
 const fontsAvailable = Object.values(fontFiles).every(existsSync);
 const font: Font = fontsAvailable
@@ -243,7 +245,10 @@ it(
     longData.product.name = 'Sản phẩm OCOP có mô tả 10.000 ký tự *đặc biệt*';
     longData.product.description = longDesc;
     const longTemplate = await buildMau02Template(longData, font);
-    assert.ok(longTemplate.schemas.length > 3, 'Long description must spill onto continuation pages');
+    assert.ok(
+      longTemplate.schemas.length > 3,
+      'Long description must spill onto continuation pages',
+    );
     assert.equal(
       find(longTemplate, 'product_description_continuation_note')?.content,
       '(Mô tả chi tiết xem trang tiếp nối)',
@@ -263,7 +268,11 @@ it(
       .map((f) => f.content ?? '')
       .join('\n')
       .replace(/\s+/gu, '');
-    assert.equal(contText, longDesc.replace(/\s+/gu, ''), 'Every character of 10,000-char description must be preserved');
+    assert.equal(
+      contText,
+      longDesc.replace(/\s+/gu, ''),
+      'Every character of 10,000-char description must be preserved',
+    );
     await assertPdfmeTextFits(longTemplate, font);
   },
 );
