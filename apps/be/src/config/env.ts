@@ -46,8 +46,8 @@ export function isRegistrationOtpRequired(
   values: NodeJS.ProcessEnv = process.env,
 ): boolean {
   const raw = values.AUTH_REGISTRATION_OTP_REQUIRED?.trim().toLowerCase();
-  if (!raw || raw === 'true') return true;
-  if (raw === 'false') return false;
+  if (!raw || raw === 'false') return false;
+  if (raw === 'true') return true;
   throw new Error('AUTH_REGISTRATION_OTP_REQUIRED must be "true" or "false"');
 }
 

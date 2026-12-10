@@ -58,4 +58,14 @@ describe('PrintFontsService', () => {
       'Không thể đọc phông chữ in timesbd.ttf. Vui lòng kiểm tra PRINT_FONT_DIR',
     );
   });
+
+  it.each(['regular', 'bold', 'italic', 'boldItalic'])(
+    'falls back to bundled SIL OFL 1.1 Tinos %s font when PRINT_FONT_DIR is unset',
+    async (style) => {
+      delete process.env.PRINT_FONT_DIR;
+      const bytes = await service.getFont(style);
+      expect(bytes.length).toBeGreaterThan(100_000);
+      expect(bytes.subarray(0, 4).toString('hex')).toBe('00010000');
+    },
+  );
 });

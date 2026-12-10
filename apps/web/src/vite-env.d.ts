@@ -2,4 +2,5 @@
 
 interface ImportMetaEnv {
   readonly VITE_GOOGLE_CLIENT_ID?: string;
+  readonly VITE_AUTH_REGISTRATION_OTP_REQUIRED?: string;
 }

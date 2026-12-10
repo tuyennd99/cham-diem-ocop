@@ -99,6 +99,7 @@ export async function withTestApp(
     prisma: PrismaService;
     baseUrl: string;
   }) => Promise<void>,
+  options: { registrationOtpRequired?: boolean } = {},
 ): Promise<void> {
   const message = 'DATABASE_URL must point to a local database (localhost/127.0.0.1)';
   const rawDbUrl = process.env.DATABASE_URL;
@@ -137,6 +138,10 @@ export async function withTestApp(
     SMTP_FROM: 'test@example.invalid',
     STORAGE_PATH: resolve(storage, 'files'),
     DOTENV_CONFIG_PATH: resolve(storage, '.env'),
+    AUTH_REGISTRATION_OTP_REQUIRED:
+      options.registrationOtpRequired === undefined
+        ? undefined
+        : String(options.registrationOtpRequired),
     BOOTSTRAP_ADMIN_EMAIL: undefined,
     BOOTSTRAP_ADMIN_PASSWORD: undefined,
   };

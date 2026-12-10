@@ -892,6 +892,6 @@ describe('OCOP E2E honey flow, judge scoring, and public privacy (E2E-01..06, JD
         finalScore: 81.5,
         starRating: 4,
       });
-    });
+    }, { registrationOtpRequired: true });
   });
 });

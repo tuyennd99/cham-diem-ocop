@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useProductApprovalJudges } from '@/queries/admin-products';
-import { ADMIN_MODAL_ACTION } from '@/constants/consts';
+import { ADMIN_MODAL_ACTION, ALL } from '@/constants/consts';
 import { errorText } from '@/lib/api-error';
 import { displayProductCode } from '@/lib/print-format';
 import AlertError from '@/components/alert-error';
 import { FormField } from '@/components/form-field';
 import { MultiCombobox } from '@/components/multi-combobox';
+import { SimpleCombobox } from '@/components/simple-combobox';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -63,9 +64,11 @@ export function ProductReviewDialog({
   const sessionKey = open && isApprove ? `${product.id}:${mode}` : '';
   const [prevSessionKey, setPrevSessionKey] = useState('');
   const [editedJudgeIds, setEditedJudgeIds] = useState<string[] | null>(null);
+  const [selectedUnitId, setSelectedUnitId] = useState<string>(ALL);
   if (sessionKey !== prevSessionKey) {
     setPrevSessionKey(sessionKey);
     setEditedJudgeIds(null);
+    setSelectedUnitId(ALL);
   }
 
   const recommendedIds = useMemo(
@@ -74,21 +77,46 @@ export function ProductReviewDialog({
   );
   const selectedJudgeIds = editedJudgeIds ?? recommendedIds;
 
-  const judgeOptions = useMemo(
-    () =>
-      candidates.map((judge) => {
-        const unitName = judge.organizationUnit?.name;
-        const recommendedTag = judge.isRecommended ? ' (Đề xuất)' : '';
-        return {
-          value: judge.id,
-          label: `${judge.fullName}${unitName ? ` — ${unitName}` : ''}${recommendedTag}`,
-        };
-      }),
+  const unitOptions = useMemo(() => {
+    const unitMap = new Map<string, string>();
+    let hasUnassigned = false;
+    for (const candidate of candidates) {
+      if (candidate.organizationUnitId === null) {
+        hasUnassigned = true;
+      } else if (candidate.organizationUnit) {
+        unitMap.set(candidate.organizationUnit.id, candidate.organizationUnit.name);
+      }
+    }
+    const sortedUnits = Array.from(unitMap.entries())
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'vi'));
+
+    return [
+      { value: ALL, label: 'Tất cả đơn vị' },
+      ...sortedUnits,
+      ...(hasUnassigned ? [{ value: 'UNASSIGNED', label: 'Chưa gán đơn vị' }] : []),
+    ];
+  }, [candidates]);
+
+  const allJudgeOptions = useMemo(
+    () => candidates.map((judge) => ({ value: judge.id, label: judge.fullName })),
     [candidates],
   );
+  const filteredJudgeOptions = useMemo(() => {
+    if (selectedUnitId === ALL) return allJudgeOptions;
+    if (selectedUnitId === 'UNASSIGNED') {
+      return candidates
+        .filter((judge) => judge.organizationUnitId === null)
+        .map((judge) => ({ value: judge.id, label: judge.fullName }));
+    }
+    return candidates
+      .filter((judge) => judge.organizationUnitId === selectedUnitId)
+      .map((judge) => ({ value: judge.id, label: judge.fullName }));
+  }, [allJudgeOptions, candidates, selectedUnitId]);
 
   const recommendedCount = recommendedIds.length;
   const candidatesError = errorText(approvalJudgesQuery.error);
+  const unitFieldId = `${reasonFieldId}-unit`;
   const judgesFieldId = `${reasonFieldId}-judges`;
   const judgesError =
     approvalJudgesQuery.isSuccess && selectedJudgeIds.length === 0
@@ -144,35 +172,51 @@ export function ProductReviewDialog({
           }}
         >
           {isApprove && (
-            <FormField
-              label='Giám khảo chấm điểm'
-              htmlFor={judgesFieldId}
-              required
-              hint={
-                approvalJudgesQuery.isPending
-                  ? 'Đang tải danh sách giám khảo…'
-                  : recommendedCount > 0
-                    ? `Đã điền sẵn ${recommendedCount} giám khảo theo cơ quan chủ trì. Bạn có thể thêm hoặc bỏ bớt trước khi xác nhận.`
-                    : 'Chưa có giám khảo mặc định theo cơ quan chủ trì. Vui lòng chọn ít nhất một giám khảo để duyệt hồ sơ.'
-              }
-              error={judgesError}
-            >
-              <MultiCombobox
-                id={judgesFieldId}
-                aria-required={true}
-                aria-invalid={Boolean(judgesError) || undefined}
-                aria-describedby={judgesDescribedBy}
-                disabled={busy || approvalJudgesQuery.isPending || Boolean(candidatesError)}
-                options={judgeOptions}
-                value={selectedJudgeIds}
-                onChange={setEditedJudgeIds}
-                placeholder='Chọn giám khảo chấm điểm…'
-                searchPlaceholder='Tìm tên hoặc đơn vị giám khảo…'
-              />
-              {candidatesError ? (
-                <AlertError title='Không thể tải danh sách giám khảo' errors={[candidatesError]} />
-              ) : null}
-            </FormField>
+            <>
+              <FormField label='Đơn vị công tác' htmlFor={unitFieldId}>
+                <SimpleCombobox
+                  id={unitFieldId}
+                  options={unitOptions}
+                  value={selectedUnitId}
+                  onChange={setSelectedUnitId}
+                  disabled={busy || approvalJudgesQuery.isPending || Boolean(candidatesError)}
+                  placeholder='Tất cả đơn vị'
+                />
+              </FormField>
+              <FormField
+                label='Giám khảo chấm điểm'
+                htmlFor={judgesFieldId}
+                required
+                hint={
+                  approvalJudgesQuery.isPending
+                    ? 'Đang tải danh sách giám khảo…'
+                    : recommendedCount > 0
+                      ? `Đã điền sẵn ${recommendedCount} giám khảo theo cơ quan chủ trì. Bạn có thể thêm hoặc bỏ bớt trước khi xác nhận.`
+                      : 'Chưa có giám khảo mặc định theo cơ quan chủ trì. Vui lòng chọn ít nhất một giám khảo để duyệt hồ sơ.'
+                }
+                error={judgesError}
+              >
+                <MultiCombobox
+                  id={judgesFieldId}
+                  aria-required={true}
+                  aria-invalid={Boolean(judgesError) || undefined}
+                  aria-describedby={judgesDescribedBy}
+                  disabled={busy || approvalJudgesQuery.isPending || Boolean(candidatesError)}
+                  options={filteredJudgeOptions}
+                  allOptions={allJudgeOptions}
+                  value={selectedJudgeIds}
+                  onChange={setEditedJudgeIds}
+                  placeholder='Chọn giám khảo chấm điểm…'
+                  searchPlaceholder='Tìm tên giám khảo…'
+                />
+                {candidatesError ? (
+                  <AlertError
+                    title='Không thể tải danh sách giám khảo'
+                    errors={[candidatesError]}
+                  />
+                ) : null}
+              </FormField>
+            </>
           )}
           <FormField
             label={isReturn ? 'Lý do trả lại hồ sơ' : 'Ghi chú (tùy chọn)'}

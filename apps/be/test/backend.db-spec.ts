@@ -230,7 +230,7 @@ it('migrates and serves the isolated database with seed data', async () => {
     );
     expect(dashboard.status).toBe(200);
     expect(dashboard.body.data.judges).toEqual([]);
-  });
+  }, { registrationOtpRequired: true });
   expect(
     Object.keys(process.env).length === Object.keys(before).length &&
       Object.entries(before).every(
@@ -680,7 +680,7 @@ describe('HTTP production journey', () => {
           })
         ).status,
       ).toBe(401);
-    });
+    }, { registrationOtpRequired: true });
   });
 
   it('rejects an expired password-reset OTP over HTTP without changing the account', async () => {
@@ -803,6 +803,6 @@ describe('HTTP production journey', () => {
       await expect(prisma.user.findUniqueOrThrow({ where: { id: pending.id } })).resolves.toMatchObject({
         verified: true,
       });
-    });
+    }, { registrationOtpRequired: true });
   });
 });

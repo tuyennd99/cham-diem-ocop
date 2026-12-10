@@ -11,6 +11,7 @@ import {
   FileVideoIcon,
 } from 'lucide-react';
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from 'radix-ui';
+import { localizeErrorMessage, messageOf } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 import { useAsRef } from '@/hooks/use-as-ref';
 import { useLazyRef } from '@/hooks/use-lazy-ref';
@@ -446,7 +447,9 @@ function FileUpload(props: FileUploadProps) {
               store.dispatch({
                 type: 'SET_ERROR',
                 file,
-                error: error.message ?? 'Upload failed',
+                error: error.message
+                  ? localizeErrorMessage(error.message)
+                  : 'Tải tệp lên thất bại.',
               });
             },
           });
@@ -456,7 +459,7 @@ function FileUpload(props: FileUploadProps) {
           }
         }
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Upload failed';
+        const errorMessage = error instanceof Error ? messageOf(error) : 'Tải tệp lên thất bại.';
         for (const file of files) {
           store.dispatch({
             type: 'SET_ERROR',

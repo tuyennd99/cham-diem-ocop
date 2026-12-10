@@ -13,6 +13,7 @@ import { authApi } from '../../api';
 import { AUTH_FRAME_MODE, GOOGLE_AUTH_INTENT } from '../../constants/auth';
 import { validatePasswordBytes } from '../../lib/auth';
 import {
+  isRegistrationOtpRequired,
   submitRegistrationFlow,
   validateLoginEmail,
   validateRegisterForm,
@@ -26,6 +27,7 @@ import { clearPendingEmail, writePendingEmail } from './pending-email';
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  const registrationOtpRequired = isRegistrationOtpRequired();
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
 
@@ -81,14 +83,25 @@ export function RegisterPage() {
         tuyến và theo dõi kết quả chấm điểm minh bạch.
       </p>
       <ol className='auth-steps'>
-        <li className='auth-step'>
-          <span className='step-number'>BƯỚC 01 · KÍCH HOẠT</span>
-          <h3>Xác thực email nhận thông báo</h3>
-          <p>
-            Sau khi gửi biểu mẫu đăng ký, nhập mã gồm 6 chữ số được gửi tới hộp thư để kích hoạt tài
-            khoản người đăng ký.
-          </p>
-        </li>
+        {registrationOtpRequired ? (
+          <li className='auth-step'>
+            <span className='step-number'>BƯỚC 01 · KÍCH HOẠT</span>
+            <h3>Xác thực email nhận thông báo</h3>
+            <p>
+              Sau khi gửi biểu mẫu đăng ký, nhập mã gồm 6 chữ số được gửi tới hộp thư để kích hoạt
+              tài khoản người đăng ký.
+            </p>
+          </li>
+        ) : (
+          <li className='auth-step'>
+            <span className='step-number'>BƯỚC 01 · TẠO TÀI KHOẢN</span>
+            <h3>Đăng ký tài khoản người dùng</h3>
+            <p>
+              Điền thông tin đơn vị hoặc cá nhân và gửi biểu mẫu để tạo tài khoản người đăng ký
+              ngay.
+            </p>
+          </li>
+        )}
         <li className='auth-step'>
           <span className='step-number'>BƯỚC 02 · KHAI BÁO HỒ SƠ</span>
           <h3>Lập hồ sơ &amp; đính kèm minh chứng</h3>
@@ -186,7 +199,11 @@ export function RegisterPage() {
                 <FormField
                   label='Email'
                   required
-                  hint='Dùng để đăng nhập và nhận thông báo xác thực từ hệ thống.'
+                  hint={
+                    registrationOtpRequired
+                      ? 'Dùng để đăng nhập và nhận thông báo xác thực từ hệ thống.'
+                      : 'Dùng để đăng nhập và khôi phục mật khẩu khi cần.'
+                  }
                   htmlFor={`register-${field.name}`}
                   error={fieldErrors.email}
                 >
@@ -304,16 +321,20 @@ export function RegisterPage() {
                 </FormField>
               )}
             </form.Field>
-            {error && (
-              <div className='space-y-2'>
+            {error ? (
+              registrationOtpRequired ? (
+                <div className='space-y-2'>
+                  <AlertError title='Không thể hoàn tất đăng ký' errors={[error]} />
+                  <p className='text-sm'>
+                    <Link className='text-link' to='/verify-otp'>
+                      Xác thực email hoặc gửi lại mã →
+                    </Link>
+                  </p>
+                </div>
+              ) : (
                 <AlertError title='Không thể hoàn tất đăng ký' errors={[error]} />
-                <p className='text-sm'>
-                  <Link className='text-link' to='/verify-otp'>
-                    Xác thực email hoặc gửi lại mã →
-                  </Link>
-                </p>
-              </div>
-            )}
+              )
+            ) : null}
             <Button type='submit' className='auth-submit-btn' loading={busy} disabled={busy}>
               {busy ? 'Đang đăng ký…' : 'Đăng ký tài khoản'}
             </Button>
@@ -327,11 +348,13 @@ export function RegisterPage() {
             Đăng nhập
           </Link>
         </p>
-        <div className='auth-help-links'>
-          <Link className='text-link' to='/verify-otp'>
-            Đã đăng ký nhưng chưa nhập mã OTP? Xác thực email
-          </Link>
-        </div>
+        {registrationOtpRequired ? (
+          <div className='auth-help-links'>
+            <Link className='text-link' to='/verify-otp'>
+              Đã đăng ký nhưng chưa nhập mã OTP? Xác thực email
+            </Link>
+          </div>
+        ) : null}
       </div>
     </AuthFrame>
   );

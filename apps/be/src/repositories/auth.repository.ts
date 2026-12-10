@@ -97,7 +97,9 @@ export class AuthRepository {
     identity: { sub: string; email: string; authoritative: boolean },
     intent: GoogleAuthIntent,
     nextPending: Prisma.PendingAuthUncheckedCreateInput,
+    options: { allowGoogleLink?: boolean } = {},
   ) {
+    const allowGoogleLink = options.allowGoogleLink ?? false;
     return this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<PendingAuth[]>(Prisma.sql`
         SELECT * FROM ${databaseObject('pending_auth')}
@@ -149,6 +151,10 @@ export class AuthRepository {
         }
         await tx.pendingAuth.delete({ where: { id: challenge.id } });
         return { status: GOOGLE_CHALLENGE_STATUS.SESSION, user };
+      }
+      if (user && !allowGoogleLink) {
+        await tx.pendingAuth.delete({ where: { id: challenge.id } });
+        return { status: GOOGLE_CHALLENGE_STATUS.LINK_DISABLED };
       }
       const pending = await tx.pendingAuth.create({
         data: {

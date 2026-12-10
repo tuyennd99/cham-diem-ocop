@@ -29,6 +29,7 @@ export interface MultiComboboxProps {
   'aria-required'?: boolean;
   disabled?: boolean;
   options: MultiComboboxOption[];
+  allOptions?: MultiComboboxOption[];
   value: string[];
   onChange: (value: string[]) => void;
   placeholder?: string;
@@ -46,6 +47,7 @@ export function MultiCombobox({
   'aria-required': ariaRequired,
   disabled = false,
   options,
+  allOptions,
   value,
   onChange,
   placeholder = '— Chọn —',
@@ -54,7 +56,7 @@ export function MultiCombobox({
   className,
 }: MultiComboboxProps) {
   const selectedSet = new Set(value);
-  const selectedOptions = options.filter((option) => selectedSet.has(option.value));
+  const selectedOptions = (allOptions ?? options).filter((option) => selectedSet.has(option.value));
   const tagLimit =
     maxTagCount === undefined || !Number.isFinite(maxTagCount)
       ? selectedOptions.length

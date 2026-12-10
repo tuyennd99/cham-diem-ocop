@@ -215,14 +215,21 @@ async function main() {
   }
   const output =
     process.env.PRINT_CHECK_OUTPUT || join(require('node:os').tmpdir(), 'ocop-print-layout');
-  const fontDirectory =
-    process.env.PRINT_FONT_DIR || join(process.env.WINDIR || 'C:/Windows', 'Fonts');
-  const fontFiles = {
-    regular: 'times.ttf',
-    bold: 'timesbd.ttf',
-    italic: 'timesi.ttf',
-    boldItalic: 'timesbi.ttf',
-  };
+  const customFontDir = process.env.PRINT_FONT_DIR?.trim();
+  const fontDirectory = customFontDir || resolve(__dirname, '../../be/assets/fonts');
+  const fontFiles = customFontDir
+    ? {
+        regular: 'times.ttf',
+        bold: 'timesbd.ttf',
+        italic: 'timesi.ttf',
+        boldItalic: 'timesbi.ttf',
+      }
+    : {
+        regular: 'Tinos-Regular.ttf',
+        bold: 'Tinos-Bold.ttf',
+        italic: 'Tinos-Italic.ttf',
+        boldItalic: 'Tinos-BoldItalic.ttf',
+      };
   const fonts = Object.fromEntries(
     Object.entries(fontFiles).map(([key, file]) => [key, readFileSync(join(fontDirectory, file))]),
   );

@@ -384,6 +384,10 @@ try {
         Route.options.validateSearch({ legacy: 'true', registrationToken: 'never-a-search-field' }),
         { legacy: true },
       );
+      assert.throws(
+        () => Route.options.beforeLoad?.({ search: { legacy: true } }),
+        (error) => error.options?.to === '/login' && error.options?.replace === true,
+      );
       assert.deepEqual(await Route.options.loader({ deps: { legacy: false } }), {
         kind: 'legacy',
         email: 'legacy@example.invalid',

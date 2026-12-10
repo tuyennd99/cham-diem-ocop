@@ -7,7 +7,7 @@ import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { authApi } from '../../api';
-import { messageOf } from '../../lib/api-error';
+import { localizeErrorMessage, messageOf } from '../../lib/api-error';
 import { validatePasswordBytes } from '../../lib/auth';
 import { normalizeEmail } from '../../lib/utils';
 import { AuthFrame } from './AuthFrame';
@@ -26,7 +26,7 @@ export function ForgotPasswordPage() {
       try {
         const { data } = await authApi.forgotPassword(normalized);
         setEmail(normalized);
-        setNotice(data.message);
+        setNotice(localizeErrorMessage(data.message));
         setSent(true);
       } catch (cause) {
         setError(messageOf(cause));

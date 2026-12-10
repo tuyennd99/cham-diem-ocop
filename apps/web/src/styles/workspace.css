@@ -397,6 +397,12 @@ body:has(.application-shell) {
   color: var(--accent);
 }
 
+.auth-panel .account-form input:not([type='checkbox']):not([type='radio']):not(.otp-code-input) {
+  height: 48px;
+  min-height: 48px;
+  font-size: 15px;
+}
+
 .account-form .auth-submit-btn {
   width: 100%;
   min-height: 48px;

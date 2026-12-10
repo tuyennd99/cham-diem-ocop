@@ -29,6 +29,7 @@ export const GOOGLE_CHALLENGE_STATUS = {
   EMAIL_EXISTS: 'email_exists',
   UNAVAILABLE: 'unavailable',
   COLLISION: 'collision',
+  LINK_DISABLED: 'link_disabled',
   SESSION: 'session',
   PENDING: 'pending',
 } as const;

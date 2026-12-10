@@ -487,15 +487,18 @@ export function A4PdfmeEditor({
         return;
       }
       frameWin.addEventListener('afterprint', cleanup, { once: true });
-      window.setTimeout(() => {
+      void (async () => {
         try {
+          await (frameWin.document.fonts?.ready ?? Promise.resolve()).catch(() => undefined);
+          await new Promise((resolve) => window.setTimeout(resolve, 100));
+          if (cleaned) return;
           window.document.title = suggestedName;
           frameWin.focus();
           frameWin.print();
         } catch {
           cleanup();
         }
-      }, 100);
+      })();
       window.setTimeout(cleanup, 60_000);
     };
     iframe.srcdoc = html;
@@ -522,7 +525,7 @@ export function A4PdfmeEditor({
         )
           return;
         const suggestedName = exportFilename.replace(/\.pdf$/iu, '') || title;
-        printTemplateHtml(buildPdfmePrintHtml(template, suggestedName), suggestedName);
+        printTemplateHtml(buildPdfmePrintHtml(template, suggestedName, fonts.data), suggestedName);
         setNotice(`Đã mở hộp thoại in ${template.schemas.length} trang A4 từ bố cục đang xem.`);
         return;
       }
